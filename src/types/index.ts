@@ -1,0 +1,157 @@
+import { Division } from '../config/appConfig';
+
+export type AcademicYear = 'first_year' | 'second_year';
+
+export type TimePeriod = 'morning' | 'noon' | 'transition_1' | 'evening' | 'transition_2' | 'night';
+
+export type MealType = 'breakfast' | 'lunch' | 'snacks' | 'dinner';
+
+export interface DailyMenu {
+  id: string;
+  date: string; // YYYY-MM-DD
+  dayName: string; // Monday, Tuesday, etc.
+  breakfast: string[];
+  lunch: string[];
+  snacks: string[];
+  dinner: string[];
+  specialNote?: string;
+}
+
+export type ClassStatus = 'completed' | 'ongoing' | 'upcoming';
+
+export interface ClassSession {
+  id: string;
+  division: Division;
+  day: string; // 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday'
+  startTime: string; // '09:30'
+  endTime: string; // '11:00'
+  subject: string;
+  subjectCode: string;
+  faculty: string;
+  classroom: string;
+  sessionType?: 'Core Lecture' | 'Case Discussion' | 'Workshop' | 'Guest Session' | 'Tutorial' | string;
+  isRescheduled?: boolean;
+  isPlacementActivity?: boolean;
+  fullSubjectName?: string;
+}
+
+export type TaskType = 'Homework' | 'Pre-reads' | 'Assignment' | 'Case Study' | 'Other';
+export type TaskPriority = 'Low' | 'Medium' | 'High' | 'Urgent';
+export type TaskStatus = 'Not Started' | 'In Progress' | 'Completed';
+
+export interface StudentTask {
+  id: string;
+  title: string;
+  subject: string;
+  type: TaskType;
+  description: string;
+  dueDate: string; // YYYY-MM-DD
+  dueTime?: string; // HH:mm
+  priority: TaskPriority;
+  status: TaskStatus;
+  link?: string;
+  notes?: string;
+  createdAt: string;
+  completedAt?: string;
+}
+
+export interface DeadlineItem {
+  id: string;
+  title: string;
+  subject: string;
+  description?: string;
+  dueDate: string; // YYYY-MM-DD
+  dueTime: string; // HH:mm
+  priority: TaskPriority;
+  faculty?: string;
+  link?: string;
+  division?: Division | 'ALL';
+}
+
+export interface StudentGroup {
+  id: string;
+  division: Division;
+  groupName: string; // 'Group 1', 'Group 2'
+  members: string[];
+  leader?: string;
+  assignedProject?: string;
+}
+
+export interface ClubActivity {
+  id: string;
+  title: string;
+  clubName: string;
+  date: string; // YYYY-MM-DD
+  time: string; // '17:30 - 19:00'
+  location: string;
+  description: string;
+  registrationLink?: string;
+  isImportant?: boolean;
+}
+
+export interface CollegeHoliday {
+  id: string;
+  date: string; // YYYY-MM-DD
+  title: string;
+  description?: string;
+  type?: 'National' | 'Festival' | 'Term Break';
+}
+
+export interface Examination {
+  id: string;
+  examName: string; // 'Trimester I End Term Exam'
+  subject: string;
+  date: string; // YYYY-MM-DD
+  startTime: string; // '10:00'
+  endTime: string; // '12:00'
+  location: string; // 'Auditorium / Exam Hall B'
+  instructions?: string;
+}
+
+export interface ImportantContact {
+  id: string;
+  name: string;
+  designation: string;
+  department: string;
+  phoneNumber: string;
+  email: string;
+  office: string;
+}
+
+export interface PortalLink {
+  id: string;
+  name: string;
+  description: string;
+  url: string;
+  category: 'Administration' | 'Academic' | 'ERP' | 'Resources';
+  iconName: string;
+}
+
+export interface UserPreferences {
+  year?: AcademicYear;
+  division?: Division;
+  group?: string;
+  studentName?: string;
+  theme: 'light' | 'dark' | 'system';
+  deviceId: string;
+  simulatedTimePeriod?: TimePeriod | 'live';
+}
+
+export interface AttendanceRecord {
+  subjectCode: string;
+  subjectName: string;
+  attendedClasses: number;
+  totalClasses: number;
+  targetPercentage: number;
+  maxClassesTerm?: number;
+  credits?: number;
+}
+
+export interface BackupPayload {
+  version: number;
+  exportedAt: string;
+  deviceId: string;
+  preferences: UserPreferences;
+  tasks: StudentTask[];
+  attendance?: AttendanceRecord[];
+}
