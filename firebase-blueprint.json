@@ -1,0 +1,57 @@
+{
+  "entities": {
+    "CollegeSection": {
+      "title": "CollegeSection",
+      "description": "Shared college dataset slice such as timetable, mess menus, holidays, directory, or portals.",
+      "type": "object",
+      "properties": {
+        "sectionId": {
+          "type": "string",
+          "description": "Unique key identifier for this shared college section.",
+          "maxLength": 64
+        },
+        "items": {
+          "type": "array",
+          "description": "List of structured items representing this college section dataset."
+        },
+        "studyMaterialDriveUrl": {
+          "type": "string",
+          "description": "Centralized Google Drive URL for academic materials.",
+          "maxLength": 500
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp indicating when the admin last deployed this dataset.",
+          "maxLength": 64
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Email identifier of the administrator who performed the update.",
+          "maxLength": 128
+        }
+      },
+      "required": ["sectionId", "updatedAt"]
+    },
+    "TestConnection": {
+      "title": "TestConnection",
+      "description": "Verification probe for Firestore connectivity health check.",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "description": "Status message of the test probe."
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/college_sections/{sectionId}": {
+      "schema": "CollegeSection",
+      "description": "Synchronized real-time college dataset slices accessible to all students and maintained by admin."
+    },
+    "/test/{testId}": {
+      "schema": "TestConnection",
+      "description": "Diagnostic probe collection used for health verification on boot."
+    }
+  }
+}

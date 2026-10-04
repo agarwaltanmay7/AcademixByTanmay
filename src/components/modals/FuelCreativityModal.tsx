@@ -40,11 +40,11 @@ export const FuelCreativityModal: React.FC<FuelCreativityModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-neutral-950 dark:text-white flex items-center gap-1.5">
-                Fuel My Creativity
+                Support AcademiX
                 <Sparkles className="w-4 h-4 text-amber-500" />
               </h3>
               <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                Support student development & servers
+                Help cover cloud sync, hosting & campus updates by Tanmay
               </p>
             </div>
           </div>

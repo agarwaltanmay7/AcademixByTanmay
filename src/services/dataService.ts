@@ -21,6 +21,8 @@ import {
   INITIAL_PORTALS
 } from '../data/initialData';
 import { TIMETABLE_VERSION, WEEKLY_TIMETABLE } from '../data/timetableData';
+import { db, auth, handleFirestoreError, OperationType } from './firebase';
+import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
 
 export interface SharedCollegeData {
   menus: DailyMenu[];
@@ -42,9 +44,11 @@ const OFFICIAL_PDF_SYNC_KEY = 'academix_official_pdf_sync_2026_v3';
 class DataService {
   private data: SharedCollegeData;
   private listeners: Set<() => void> = new Set();
+  private isFirestoreInitialized: boolean = false;
 
   constructor() {
     this.data = this.loadFromStorage();
+    this.initFirestoreListener();
   }
 
   private loadFromStorage(): SharedCollegeData {
@@ -58,14 +62,14 @@ class DataService {
         if (parsed && Array.isArray(parsed.menus) && Array.isArray(parsed.timetable)) {
           let hasUpdated = false;
 
-          // If a new weekly timetable version was deployed to Netlify, sync it automatically!
+          // If a new weekly timetable version was deployed, sync it automatically
           if (storedTimetableVersion !== TIMETABLE_VERSION) {
             parsed.timetable = WEEKLY_TIMETABLE;
             localStorage.setItem(TIMETABLE_VERSION_STORAGE_KEY, TIMETABLE_VERSION);
             hasUpdated = true;
           }
 
-          // Automatically sync official PDFs (Mess Menu, Emergency Contacts, 2026 University Holidays)
+          // Automatically sync official PDFs if missing or outdated
           if (!isOfficialPdfSynced || !parsed.contacts || parsed.contacts.length < 20 || !parsed.holidays || parsed.holidays.length < 15) {
             parsed.menus = INITIAL_MENUS;
             parsed.contacts = INITIAL_CONTACTS;
@@ -74,34 +78,19 @@ class DataService {
             hasUpdated = true;
           }
 
-          // Ensure all 50 groups from official roster are present
           if (!parsed.groups || parsed.groups.length < 50) {
             parsed.groups = INITIAL_GROUPS;
             hasUpdated = true;
           }
 
-          // Auto-sync official SVKM SAP Portal & Study Material Google Drive URL
+          if (!parsed.activities || !Array.isArray(parsed.activities) || parsed.activities.length === 0) {
+            parsed.activities = INITIAL_ACTIVITIES;
+            hasUpdated = true;
+          }
+
           if (!parsed.studyMaterialDriveUrl || parsed.studyMaterialDriveUrl.includes('1nmims-hyd-mba-resources')) {
             parsed.studyMaterialDriveUrl = 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10?usp=sharing';
             hasUpdated = true;
-          }
-          if (Array.isArray(parsed.portals)) {
-            const sap = parsed.portals.find((p: any) => p.id === 'port-2' || p.name?.toLowerCase().includes('sap'));
-            if (sap && sap.url !== 'https://sdc-sppap1.svkm.ac.in:50001/irj/portal') {
-              sap.url = 'https://sdc-sppap1.svkm.ac.in:50001/irj/portal';
-              hasUpdated = true;
-            }
-            const hostel = parsed.portals.find((p: any) => p.id === 'port-3' || p.name?.toLowerCase().includes('hostel') || p.name?.toLowerCase().includes('leave'));
-            if (hostel && hostel.url !== 'https://www.nmimshyd.in/') {
-              hostel.url = 'https://www.nmimshyd.in/';
-              hasUpdated = true;
-            }
-            const library = parsed.portals.find((p: any) => p.id === 'port-4' || p.name?.toLowerCase().includes('library'));
-            if (library && library.url !== 'https://svkm.mapmyaccess.com') {
-              library.url = 'https://svkm.mapmyaccess.com';
-              library.name = "SVKM's Digital Library & EBSCO";
-              hasUpdated = true;
-            }
           }
 
           if (hasUpdated) {
@@ -131,6 +120,74 @@ class DataService {
       portals: INITIAL_PORTALS,
       studyMaterialDriveUrl: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10?usp=sharing'
     };
+  }
+
+  // Real-time Firestore sync: Any admin changes are automatically propagated to all users
+  private initFirestoreListener(): void {
+    if (this.isFirestoreInitialized) return;
+    this.isFirestoreInitialized = true;
+
+    try {
+      const sectionsCol = collection(db, 'college_sections');
+      onSnapshot(
+        sectionsCol,
+        (snapshot) => {
+          let hasCloudUpdates = false;
+
+          snapshot.forEach((docSnap) => {
+            const id = docSnap.id;
+            const docData = docSnap.data();
+            if (!docData) return;
+
+            if (id === 'menus' && Array.isArray(docData.items)) {
+              this.data.menus = docData.items;
+              hasCloudUpdates = true;
+            } else if (id === 'timetable' && Array.isArray(docData.items)) {
+              this.data.timetable = docData.items;
+              hasCloudUpdates = true;
+            } else if (id === 'groups' && Array.isArray(docData.items)) {
+              this.data.groups = docData.items;
+              hasCloudUpdates = true;
+            } else if (id === 'deadlines' && Array.isArray(docData.items)) {
+              this.data.deadlines = docData.items;
+              hasCloudUpdates = true;
+            } else if (id === 'activities' && Array.isArray(docData.items)) {
+              this.data.activities = docData.items;
+              hasCloudUpdates = true;
+            } else if (id === 'holidays' && Array.isArray(docData.items)) {
+              this.data.holidays = docData.items;
+              hasCloudUpdates = true;
+            } else if (id === 'examinations' && Array.isArray(docData.items)) {
+              this.data.examinations = docData.items;
+              hasCloudUpdates = true;
+            } else if (id === 'contacts' && Array.isArray(docData.items)) {
+              this.data.contacts = docData.items;
+              hasCloudUpdates = true;
+            } else if (id === 'portals' && Array.isArray(docData.items)) {
+              this.data.portals = docData.items;
+              hasCloudUpdates = true;
+            } else if (id === 'settings') {
+              if (typeof docData.studyMaterialDriveUrl === 'string') {
+                this.data.studyMaterialDriveUrl = docData.studyMaterialDriveUrl;
+                hasCloudUpdates = true;
+              }
+            }
+          });
+
+          if (hasCloudUpdates) {
+            try {
+              localStorage.setItem(SHARED_DATA_STORAGE_KEY, JSON.stringify(this.data));
+            } catch {}
+            this.notify();
+          }
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, 'college_sections');
+        }
+      );
+    } catch (err) {
+      console.warn('Failed to attach Firestore real-time listener:', err);
+    }
   }
 
   private saveToStorage(): void {
@@ -204,59 +261,175 @@ class DataService {
     return this.data.studyMaterialDriveUrl;
   }
 
-  // Update methods for Centralized Admin
-  public updateMenus(menus: DailyMenu[]): void {
+  // Update methods for Centralized Admin with Firestore persistence
+  public async updateMenus(menus: DailyMenu[]): Promise<void> {
     this.data.menus = menus;
     this.saveToStorage();
+    try {
+      await setDoc(doc(db, 'college_sections', 'menus'), {
+        sectionId: 'menus',
+        items: menus,
+        updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'college_sections/menus');
+    }
   }
 
-  public updateTimetable(timetable: ClassSession[]): void {
+  public async updateTimetable(timetable: ClassSession[]): Promise<void> {
     this.data.timetable = timetable;
     this.saveToStorage();
+    try {
+      await setDoc(doc(db, 'college_sections', 'timetable'), {
+        sectionId: 'timetable',
+        items: timetable,
+        updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'college_sections/timetable');
+    }
   }
 
-  public updateGroups(groups: StudentGroup[]): void {
+  public async updateGroups(groups: StudentGroup[]): Promise<void> {
     this.data.groups = groups;
     this.saveToStorage();
+    try {
+      await setDoc(doc(db, 'college_sections', 'groups'), {
+        sectionId: 'groups',
+        items: groups,
+        updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'college_sections/groups');
+    }
   }
 
-  public updateHolidays(holidays: CollegeHoliday[]): void {
+  public async updateHolidays(holidays: CollegeHoliday[]): Promise<void> {
     this.data.holidays = holidays;
     this.saveToStorage();
+    try {
+      await setDoc(doc(db, 'college_sections', 'holidays'), {
+        sectionId: 'holidays',
+        items: holidays,
+        updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'college_sections/holidays');
+    }
   }
 
-  public updateExaminations(examinations: Examination[]): void {
+  public async updateExaminations(examinations: Examination[]): Promise<void> {
     this.data.examinations = examinations;
     this.saveToStorage();
+    try {
+      await setDoc(doc(db, 'college_sections', 'examinations'), {
+        sectionId: 'examinations',
+        items: examinations,
+        updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'college_sections/examinations');
+    }
   }
 
-  public updateContacts(contacts: ImportantContact[]): void {
+  public async updateContacts(contacts: ImportantContact[]): Promise<void> {
     this.data.contacts = contacts;
     this.saveToStorage();
+    try {
+      await setDoc(doc(db, 'college_sections', 'contacts'), {
+        sectionId: 'contacts',
+        items: contacts,
+        updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'college_sections/contacts');
+    }
   }
 
-  public updatePortals(portals: PortalLink[]): void {
+  public async updatePortals(portals: PortalLink[]): Promise<void> {
     this.data.portals = portals;
     this.saveToStorage();
+    try {
+      await setDoc(doc(db, 'college_sections', 'portals'), {
+        sectionId: 'portals',
+        items: portals,
+        updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'college_sections/portals');
+    }
   }
 
-  public updateStudyMaterialUrl(url: string): void {
+  public async updateStudyMaterialUrl(url: string): Promise<void> {
     this.data.studyMaterialDriveUrl = url;
     this.saveToStorage();
+    try {
+      await setDoc(doc(db, 'college_sections', 'settings'), {
+        sectionId: 'settings',
+        studyMaterialDriveUrl: url,
+        updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'college_sections/settings');
+    }
   }
 
-  public updateActivities(activities: ClubActivity[]): void {
+  public async updateActivities(activities: ClubActivity[]): Promise<void> {
     this.data.activities = activities;
     this.saveToStorage();
+    try {
+      await setDoc(doc(db, 'college_sections', 'activities'), {
+        sectionId: 'activities',
+        items: activities,
+        updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'college_sections/activities');
+    }
   }
 
-  public updateDeadlines(deadlines: DeadlineItem[]): void {
+  public async updateDeadlines(deadlines: DeadlineItem[]): Promise<void> {
     this.data.deadlines = deadlines;
     this.saveToStorage();
+    try {
+      await setDoc(doc(db, 'college_sections', 'deadlines'), {
+        sectionId: 'deadlines',
+        items: deadlines,
+        updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'college_sections/deadlines');
+    }
+  }
+
+  // Push all current college data to Firestore (e.g. for initial cloud seed or reset)
+  public async syncAllToFirestore(): Promise<void> {
+    await Promise.all([
+      this.updateMenus(this.data.menus),
+      this.updateTimetable(this.data.timetable),
+      this.updateGroups(this.data.groups),
+      this.updateDeadlines(this.data.deadlines),
+      this.updateActivities(this.data.activities),
+      this.updateHolidays(this.data.holidays),
+      this.updateExaminations(this.data.examinations),
+      this.updateContacts(this.data.contacts),
+      this.updatePortals(this.data.portals),
+      this.updateStudyMaterialUrl(this.data.studyMaterialDriveUrl)
+    ]);
   }
 
   // Reset shared data to default initial data
-  public resetToDefaultCollegeData(): void {
+  public async resetToDefaultCollegeData(): Promise<void> {
     this.data = {
       menus: INITIAL_MENUS,
       timetable: INITIAL_TIMETABLE,
@@ -270,6 +443,11 @@ class DataService {
       studyMaterialDriveUrl: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10?usp=sharing'
     };
     this.saveToStorage();
+    try {
+      await this.syncAllToFirestore();
+    } catch (e) {
+      console.warn('Could not sync default data to cloud:', e);
+    }
   }
 }
 

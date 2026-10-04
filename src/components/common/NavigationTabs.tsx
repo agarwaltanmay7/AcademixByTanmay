@@ -60,18 +60,18 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
   const mobilePrimaryTabs: TabItem[] = [
     { id: 'today', label: 'Today', shortLabel: 'Today', icon: Compass },
     { id: 'timetable', label: 'Timetable', shortLabel: 'Schedule', icon: CalendarDays },
-    { id: 'tasks', label: 'Tasks', shortLabel: 'Tasks', icon: CheckSquare, badge: pendingTasksCount > 0 ? pendingTasksCount : undefined },
+    { id: 'attendance', label: 'Attendance', shortLabel: 'Attendance', icon: Target },
     { id: 'menu', label: 'Menu', shortLabel: 'Mess', icon: UtensilsCrossed }
   ];
 
   const moreTabs: TabItem[] = [
-    { id: 'attendance', label: 'Attendance Tracker', shortLabel: 'Attendance', icon: Target },
+    { id: 'tasks', label: 'Tasks & Case Study Pre-reads', shortLabel: 'Tasks', icon: CheckSquare, badge: pendingTasksCount > 0 ? pendingTasksCount : undefined },
     { id: 'group', label: 'My Group & Team Project', shortLabel: 'My Group', icon: Users },
     { id: 'exams', label: 'Exams & Academic Breaks', shortLabel: 'Exams', icon: Award },
     { id: 'directory', label: 'Campus Directory & Portals', shortLabel: 'Directory', icon: BookOpen }
   ];
 
-  const isMoreActive = ['attendance', 'group', 'exams', 'directory'].includes(activeTab);
+  const isMoreActive = ['tasks', 'group', 'exams', 'directory'].includes(activeTab);
 
   const handleSelectMoreTab = (tabId: TabId) => {
     onTabChange(tabId);
@@ -318,6 +318,7 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                                 : 'text-neutral-500 dark:text-neutral-400'
                             }`}
                           >
+                            {tab.id === 'tasks' && 'Personal assignments & pre-reads'}
                             {tab.id === 'group' && 'Team roster & assignment details'}
                             {tab.id === 'exams' && 'Mid-term dates & holiday calendar'}
                             {tab.id === 'directory' && 'Faculty, contacts & SVKM portals'}
@@ -342,7 +343,7 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                   >
                     <div className="flex items-center gap-2.5">
                       <Coffee className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                      <span>Fuel My Creativity (Donate via UPI)</span>
+                      <span>Support AcademiX (UPI Contribution)</span>
                     </div>
                     <span>☕ →</span>
                   </button>

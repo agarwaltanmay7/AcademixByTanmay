@@ -11,7 +11,7 @@ export const APP_CONFIG = {
   TAGLINE: 'Everything you need for your academic day.',
 
   // External & Internal configurable URLs
-  SECOND_YEAR_DASHBOARD_URL: 'https://nmims-hyd-mba2.internal.app',
+  SECOND_YEAR_DASHBOARD_URL: 'https://ronny-jacob.github.io/nmims-class-schedule/',
   STUDY_MATERIAL_DRIVE_URL: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10?usp=sharing',
   LEAVE_PORTAL_URL: 'https://www.nmimshyd.in/',
   STUDENT_PORTAL_URL: 'https://portal.svkm.ac.in',

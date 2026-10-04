@@ -12,7 +12,8 @@ import {
   Layers,
   Users,
   Check,
-  AlertTriangle
+  AlertTriangle,
+  ShieldCheck
 } from 'lucide-react';
 import { APP_CONFIG, Division } from '../../config/appConfig';
 import { TimePeriod } from '../../types';
@@ -40,6 +41,7 @@ interface SettingsModalProps {
   availableGroups: string[];
   groupMembers?: string[];
   onRerunOnboarding?: () => void;
+  onOpenAdmin?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -59,7 +61,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onRestoreSuccess,
   availableGroups,
   groupMembers,
-  onRerunOnboarding
+  onRerunOnboarding,
+  onOpenAdmin
 }) => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [restoreStatus, setRestoreStatus] = useState<{ message: string; isError: boolean } | null>(null);
@@ -368,7 +371,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 )}
               </div>
 
-              {/* 6. RESET ACADEMIX */}
+              {/* 6. ADMIN CONSOLE */}
+              {onOpenAdmin && (
+                <div className="pt-4 border-t border-neutral-100 dark:border-neutral-800">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                        College Administration
+                      </label>
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
+                        Manage dining menus, division timetables, exams, and broadcast live to all students.
+                      </p>
+                    </div>
+
+                    <motion.button
+                      whileTap={{ scale: 0.96 }}
+                      onClick={onOpenAdmin}
+                      className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-neutral-950 text-xs font-semibold shadow-xs cursor-pointer shrink-0 ml-3"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Admin Console</span>
+                    </motion.button>
+                  </div>
+                </div>
+              )}
+
+              {/* 7. RESET ACADEMIX */}
               <div className="pt-4 border-t border-neutral-100 dark:border-neutral-800">
                 <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-2">
                   Reset AcadeMIX

@@ -1,11 +1,13 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { MapPin, User, Clock, BookOpen, BarChart3, TrendingUp, Users, HeartHandshake, Laptop, Briefcase, AlertCircle } from 'lucide-react';
-import { ClassSession, ClassStatus } from '../../types';
+import { MapPin, User, Clock, BookOpen, BarChart3, TrendingUp, Users, HeartHandshake, Laptop, Briefcase, AlertCircle, CheckCircle2, XCircle } from 'lucide-react';
+import { ClassSession, ClassStatus, AttendanceRecord } from '../../types';
 
 interface ClassCardProps {
   session: ClassSession;
   status?: ClassStatus;
+  attendanceRecord?: AttendanceRecord;
+  onLogAttendance?: (subjectName: string, status: 'attended' | 'missed') => void;
 }
 
 // Student-friendly subject color accents & icons matching NMIMS timetable
@@ -74,7 +76,12 @@ const getSubjectTheme = (subject: string, isRescheduled?: boolean, isPlacementAc
   };
 };
 
-export const ClassCard: React.FC<ClassCardProps> = ({ session, status = 'upcoming' }) => {
+export const ClassCard: React.FC<ClassCardProps> = ({
+  session,
+  status = 'upcoming',
+  attendanceRecord,
+  onLogAttendance
+}) => {
   const theme = getSubjectTheme(session.subject, session.isRescheduled, session.isPlacementActivity);
   const SubjectIcon = theme.icon;
 
@@ -186,6 +193,57 @@ export const ClassCard: React.FC<ClassCardProps> = ({ session, status = 'upcomin
           </span>
         </div>
       </div>
+
+      {/* 1-Tap Attendance Logger */}
+      {onLogAttendance && !session.isPlacementActivity && (
+        <div className="mt-2.5 pt-2.5 border-t border-neutral-100 dark:border-neutral-800/80 flex flex-wrap items-center justify-between gap-2 pl-1.5">
+          <div className="flex items-center gap-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+            {attendanceRecord && attendanceRecord.totalClasses > 0 ? (
+              <span>
+                Term Status:{' '}
+                <strong
+                  className={
+                    attendanceRecord.attendedClasses / attendanceRecord.totalClasses >= 0.8
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }
+                >
+                  {Math.round((attendanceRecord.attendedClasses / attendanceRecord.totalClasses) * 100)}%
+                </strong>{' '}
+                ({attendanceRecord.attendedClasses}/{attendanceRecord.totalClasses})
+              </span>
+            ) : (
+              <span>Mark Attendance:</span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onLogAttendance(session.subject, 'attended');
+              }}
+              title="Mark session as Attended"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[11px] font-semibold transition-colors cursor-pointer active:scale-95"
+            >
+              <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+              <span>Attended</span>
+            </button>
+
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onLogAttendance(session.subject, 'missed');
+              }}
+              title="Mark session as Missed / Bunked"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/25 text-[11px] font-semibold transition-colors cursor-pointer active:scale-95"
+            >
+              <XCircle className="w-3 h-3 text-rose-600 dark:text-rose-400" />
+              <span>Missed</span>
+            </button>
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 };

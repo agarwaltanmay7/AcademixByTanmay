@@ -18,11 +18,16 @@ const SUBJECT_LIMITS: Record<string, { credits: number; maxClasses: number }> = 
   'Modelling & Optimization for Business Decisions': { credits: 3, maxClasses: 20 }
 };
 
-export const AttendanceView: React.FC = () => {
+interface AttendanceViewProps {
+  attendanceRecords?: AttendanceRecord[];
+  onLogAttendance?: (subjectName: string, status: 'attended' | 'missed') => void;
+}
+
+export const AttendanceView: React.FC<AttendanceViewProps> = ({ attendanceRecords }) => {
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
 
   useEffect(() => {
-    const stored = getStoredAttendance();
+    const stored = attendanceRecords && attendanceRecords.length > 0 ? attendanceRecords : getStoredAttendance();
     const timetable = sharedDataService.getTimetable();
     
     const EXCLUDED_SUBJECTS = new Set([

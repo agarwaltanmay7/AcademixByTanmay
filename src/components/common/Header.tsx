@@ -13,7 +13,6 @@ interface HeaderProps {
   activePeriod: TimePeriod;
   simulatedTimePeriod?: TimePeriod | 'live';
   onOpenSettings: () => void;
-  onOpenAdmin?: () => void;
   onToggleTimeSimulator: () => void;
   onToggleTheme: () => void;
 }
@@ -94,23 +93,25 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Zone 2: Middle contextual time & period preview (Desktop only) */}
-        <div className={`hidden md:flex items-center gap-3 text-xs text-neutral-600 dark:text-neutral-300 transition-opacity duration-300 ${isScrolled ? 'opacity-50' : 'opacity-100'}`}>
-          <span className="font-medium text-neutral-900 dark:text-neutral-100">{currentDateFormatted}</span>
+        {/* Zone 2: Middle contextual time & live status (Desktop only) */}
+        <div className={`hidden md:flex items-center gap-3 text-xs text-neutral-600 dark:text-neutral-300 transition-opacity duration-300 ${isScrolled ? 'opacity-60' : 'opacity-100'}`}>
+          <span className="font-semibold text-neutral-900 dark:text-neutral-100">{currentDateFormatted}</span>
           <span className="text-neutral-300 dark:text-neutral-700">·</span>
-          <span className="tabular-nums font-mono text-neutral-700 dark:text-neutral-300">{currentTimeString} IST</span>
+          <span className="tabular-nums font-mono font-medium text-neutral-800 dark:text-neutral-200">{currentTimeString} IST</span>
           <span className="text-neutral-300 dark:text-neutral-700">·</span>
-          <button
-            onClick={onToggleTimeSimulator}
-            title="Click to simulate or switch time-of-day phases"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 transition-colors cursor-pointer"
-          >
-            <Clock className="w-3 h-3 text-neutral-500" />
-            <span>{periodLabels[activePeriod]}</span>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-neutral-100 dark:bg-neutral-800/90 text-neutral-800 dark:text-neutral-200 border border-neutral-200/60 dark:border-neutral-700/50">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>{periodLabels[activePeriod]} Phase</span>
             {simulatedTimePeriod && simulatedTimePeriod !== 'live' && (
-              <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">(Simulated)</span>
+              <button
+                onClick={onToggleTimeSimulator}
+                title="Simulation active. Click to reset to live campus time"
+                className="ml-1 text-[10px] text-amber-600 dark:text-amber-400 font-bold hover:underline cursor-pointer"
+              >
+                (Reset Live)
+              </button>
             )}
-          </button>
+          </div>
         </div>
 
         {/* Zone 3: Actions (Admin & Settings & Theme) */}

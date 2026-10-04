@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { Calendar, Filter, Clock, MapPin, Sparkles, Info } from 'lucide-react';
 import { Division, APP_CONFIG } from '../../config/appConfig';
-import { ClassSession } from '../../types';
+import { ClassSession, AttendanceRecord } from '../../types';
 import { ClassCard } from '../cards/ClassCard';
 import { getClassStatus } from '../../utils/timeUtils';
 
@@ -11,19 +11,35 @@ interface TimetableViewProps {
   userDivision: Division;
   currentDay: string;
   currentTimeString: string;
+  attendanceRecords?: AttendanceRecord[];
+  onLogAttendance?: (subjectName: string, status: 'attended' | 'missed') => void;
 }
 
 export const TimetableView: React.FC<TimetableViewProps> = ({
   timetable,
   userDivision,
   currentDay,
-  currentTimeString
+  currentTimeString,
+  attendanceRecords,
+  onLogAttendance
 }) => {
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const [selectedDay, setSelectedDay] = useState<string>(
     days.includes(currentDay) ? currentDay : 'Monday'
   );
   const [selectedDivision, setSelectedDivision] = useState<Division>(userDivision);
+
+  const getRecordForSubject = (subjectName: string) => {
+    if (!attendanceRecords) return undefined;
+    const subNorm = subjectName.trim().toLowerCase();
+    return attendanceRecords.find(
+      (r) =>
+        r.subjectName.toLowerCase() === subNorm ||
+        r.subjectCode.toLowerCase() === subNorm ||
+        subNorm.includes(r.subjectName.toLowerCase()) ||
+        r.subjectName.toLowerCase().includes(subNorm)
+    );
+  };
 
   const classes = timetable
     .filter(
@@ -160,7 +176,15 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                 ? getClassStatus(session.startTime, session.endTime, currentTimeString)
                 : 'upcoming';
 
-              return <ClassCard key={session.id} session={session} status={status} />;
+              return (
+                <ClassCard
+                  key={session.id}
+                  session={session}
+                  status={status}
+                  attendanceRecord={getRecordForSubject(session.subject)}
+                  onLogAttendance={onLogAttendance}
+                />
+              );
             })}
           </div>
         )}

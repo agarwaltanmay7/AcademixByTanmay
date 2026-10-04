@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { motion } from 'motion/react';
 import {
   Clock,
@@ -28,7 +28,8 @@ import {
   CollegeHoliday,
   Examination,
   StudentGroup,
-  PortalLink
+  PortalLink,
+  AttendanceRecord
 } from '../../types';
 import {
   getContextualGreeting,
@@ -74,6 +75,8 @@ interface TimeDashboardProps {
   groups: StudentGroup[];
   portals: PortalLink[];
   studyMaterialDriveUrl: string;
+  attendanceRecords?: AttendanceRecord[];
+  onLogAttendance?: (subjectName: string, status: 'attended' | 'missed') => void;
   onNavigateTab: (tab: TabId) => void;
   onToggleTaskStatus: (taskId: string) => void;
 }
@@ -97,9 +100,22 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
   exams,
   portals,
   studyMaterialDriveUrl,
+  attendanceRecords,
+  onLogAttendance,
   onNavigateTab,
   onToggleTaskStatus
 }) => {
+  const getRecordForSubject = (subjectName: string) => {
+    if (!attendanceRecords) return undefined;
+    const subNorm = subjectName.trim().toLowerCase();
+    return attendanceRecords.find(
+      (r) =>
+        r.subjectName.toLowerCase() === subNorm ||
+        r.subjectCode.toLowerCase() === subNorm ||
+        subNorm.includes(r.subjectName.toLowerCase()) ||
+        r.subjectName.toLowerCase().includes(subNorm)
+    );
+  };
   const greeting = getContextualGreeting(activePeriod, studentName);
   const currentMeal = getCurrentMeal(menus, activePeriod, dayOfWeek);
   const todayClasses = getTodayClasses(timetable, division, dayOfWeek);
@@ -109,8 +125,83 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
   const tomorrowTasks = getTomorrowTasks(tasks, nextDateString);
   const taskProgress = calculateTaskProgress(tasks);
   const todayDeadlines = getTodayDeadlines(deadlines, division, dateString);
-  const todayActivities = getTodayActivities(activities, dateString);
   const nextExam = getNextExam(exams, dateString);
+
+  // Robust Club Activities sorting (Featured first, today's events, upcoming, then others)
+  const safeActivities = activities || [];
+  const sortedActivities = useMemo(() => {
+    return [...safeActivities].sort((a, b) => {
+      // 1. Featured first
+      if (a.isImportant && !b.isImportant) return -1;
+      if (!a.isImportant && b.isImportant) return 1;
+
+      // 2. Today's events next
+      const isTodayA = a.date === dateString ? 1 : 0;
+      const isTodayB = b.date === dateString ? 1 : 0;
+      if (isTodayA !== isTodayB) return isTodayB - isTodayA;
+
+      // 3. Upcoming (future) events next
+      const isFutureA = a.date >= dateString ? 1 : 0;
+      const isFutureB = b.date >= dateString ? 1 : 0;
+      if (isFutureA !== isFutureB) return isFutureB - isFutureA;
+
+      // 4. By date ascending
+      return a.date.localeCompare(b.date);
+    });
+  }, [safeActivities, dateString]);
+
+  const hasTodayActivity = sortedActivities.some((a) => a.date === dateString);
+
+  const renderClubEventsSection = (customTitle?: string) => {
+    const title =
+      customTitle ||
+      (hasTodayActivity
+        ? 'Clubs & Committees Today'
+        : 'Clubs & Committees Events');
+
+    return (
+      <div
+        id="clubs-events-box"
+        className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-md border border-white/40 dark:border-neutral-800/60 rounded-[2rem] p-5 sm:p-6 shadow-lg shadow-neutral-200/40 dark:shadow-none transition-all duration-300"
+      >
+        <div className="flex items-center justify-between mb-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-neutral-950 dark:text-neutral-50 leading-tight">
+                {title}
+              </h3>
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                Competitions, workshops & guest talks
+              </p>
+            </div>
+          </div>
+          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 shrink-0">
+            {sortedActivities.length} {sortedActivities.length === 1 ? 'event' : 'events'}
+          </span>
+        </div>
+
+        {sortedActivities.length === 0 ? (
+          <div className="py-8 text-center text-xs text-neutral-500 dark:text-neutral-400 bg-neutral-50/50 dark:bg-neutral-800/20 rounded-2xl border border-dashed border-neutral-200 dark:border-neutral-800 p-4">
+            <p className="font-semibold text-neutral-800 dark:text-neutral-200 mb-1">
+              No committee events currently scheduled
+            </p>
+            <p className="text-[11px] text-neutral-500">
+              New flagship events, guest lectures, and competitions will appear here once announced.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {sortedActivities.slice(0, 3).map((act) => (
+              <ActivityCard key={act.id} activity={act} />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   // Immediate next or ongoing lecture for the student
   const nextLecture =
@@ -306,6 +397,48 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
           </div>
         )}
 
+        {/* Upcoming Examination Alert Banner */}
+        {nextExam && (
+          <div className="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-neutral-100 dark:border-neutral-800/80">
+            <div className="p-3 sm:p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 dark:border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                  <Award className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                    <span>Upcoming Exam</span>
+                    <span>·</span>
+                    <span className="font-bold">
+                      {nextExam.daysAway === 0
+                        ? 'TODAY'
+                        : nextExam.daysAway === 1
+                        ? 'TOMORROW'
+                        : `in ${nextExam.daysAway} days`}
+                    </span>
+                  </div>
+                  <div className="text-xs sm:text-sm font-bold text-neutral-950 dark:text-white truncate">
+                    {nextExam.subject}{' '}
+                    <span className="font-normal text-neutral-600 dark:text-neutral-400">
+                      ({nextExam.examName})
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-neutral-700 dark:text-neutral-300 shrink-0">
+                <span className="font-mono bg-white/90 dark:bg-neutral-900/90 px-2.5 py-1 rounded-xl border border-amber-500/20 shadow-2xs">
+                  {nextExam.date} · {nextExam.startTime}–{nextExam.endTime}
+                </span>
+                <span className="inline-flex items-center gap-1 text-neutral-600 dark:text-neutral-400 bg-white/60 dark:bg-neutral-900/60 px-2.5 py-1 rounded-xl">
+                  <MapPin className="w-3 h-3 text-rose-500" />
+                  <span className="truncate max-w-[140px]">{nextExam.location}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Student Survival Shortcuts Bar (Horizontal scroll on phone) */}
         <div className="mt-3 sm:mt-4 flex overflow-x-auto no-scrollbar items-center gap-2 pt-2 -mx-1 px-1">
           <a
@@ -340,6 +473,21 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
           >
             <Users className="w-3.5 h-3.5 text-neutral-500" />
             <span>{groupName} Team</span>
+          </button>
+
+          <button
+            onClick={() => {
+              const el = document.getElementById('clubs-events-box');
+              if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el.classList.add('ring-2', 'ring-amber-500');
+                setTimeout(() => el.classList.remove('ring-2', 'ring-amber-500'), 1500);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-semibold border border-amber-500/20 transition-colors shrink-0 cursor-pointer min-h-[36px]"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+            <span>Clubs & Events ({sortedActivities.length})</span>
           </button>
         </div>
       </motion.section>
@@ -384,7 +532,15 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                 <div className="space-y-3">
                   {todayClasses.map((cls) => {
                     const status = getClassStatus(cls.startTime, cls.endTime, timeString);
-                    return <ClassCard key={cls.id} session={cls} status={status} />;
+                    return (
+                      <ClassCard
+                        key={cls.id}
+                        session={cls}
+                        status={status}
+                        attendanceRecord={getRecordForSubject(cls.subject)}
+                        onLogAttendance={onLogAttendance}
+                      />
+                    );
                   })}
                 </div>
               )}
@@ -439,18 +595,7 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
               )}
             </div>
 
-            {todayActivities.length > 0 && (
-              <div className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-md border border-white/40 dark:border-neutral-800/60 rounded-[2rem] p-6 shadow-lg shadow-neutral-200/40 dark:shadow-none">
-                <h3 className="text-sm font-bold text-neutral-950 dark:text-neutral-50 mb-3">
-                  Clubs & Committees Today
-                </h3>
-                <div className="space-y-3">
-                  {todayActivities.map((act) => (
-                    <ActivityCard key={act.id} activity={act} />
-                  ))}
-                </div>
-              </div>
-            )}
+            {renderClubEventsSection()}
           </div>
         </div>
       )}
@@ -494,7 +639,15 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                 <div className="space-y-3">
                   {remainingClasses.map((cls) => {
                     const status = getClassStatus(cls.startTime, cls.endTime, timeString);
-                    return <ClassCard key={cls.id} session={cls} status={status} />;
+                    return (
+                      <ClassCard
+                        key={cls.id}
+                        session={cls}
+                        status={status}
+                        attendanceRecord={getRecordForSubject(cls.subject)}
+                        onLogAttendance={onLogAttendance}
+                      />
+                    );
                   })}
                 </div>
               )}
@@ -538,6 +691,8 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                 </div>
               </div>
             )}
+
+            {renderClubEventsSection()}
           </div>
         </div>
       )}
@@ -580,6 +735,8 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                 </button>
               </div>
             </div>
+
+            {renderClubEventsSection()}
           </div>
         </div>
       )}
@@ -627,22 +784,7 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
           </div>
 
           <div className="space-y-6">
-            <div className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-md border border-white/40 dark:border-neutral-800/60 rounded-[2rem] p-6 shadow-lg shadow-neutral-200/40 dark:shadow-none">
-              <h3 className="text-sm font-bold text-neutral-950 dark:text-neutral-50 mb-3">
-                Evening Club & Committee Events
-              </h3>
-              {todayActivities.length === 0 ? (
-                <p className="text-xs text-neutral-500 dark:text-neutral-400 py-6 text-center">
-                  No committee activities scheduled for this evening.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {todayActivities.map((act) => (
-                    <ActivityCard key={act.id} activity={act} />
-                  ))}
-                </div>
-              )}
-            </div>
+            {renderClubEventsSection('Evening Club & Committee Events')}
 
             <div className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-md border border-white/40 dark:border-neutral-800/60 rounded-[2rem] p-6 shadow-lg shadow-neutral-200/40 dark:shadow-none">
               <div className="flex items-center justify-between mb-3">
@@ -715,6 +857,8 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                 </button>
               </div>
             </div>
+
+            {renderClubEventsSection()}
           </div>
         </div>
       )}
@@ -754,7 +898,13 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
               ) : (
                 <div className="space-y-3">
                   {tomorrowClasses.map((cls) => (
-                    <ClassCard key={cls.id} session={cls} status="upcoming" />
+                    <ClassCard
+                      key={cls.id}
+                      session={cls}
+                      status="upcoming"
+                      attendanceRecord={getRecordForSubject(cls.subject)}
+                      onLogAttendance={onLogAttendance}
+                    />
                   ))}
                 </div>
               )}
@@ -788,6 +938,8 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                 </div>
               )}
             </div>
+
+            {renderClubEventsSection()}
 
             <div className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-md border border-white/40 dark:border-neutral-800/60 rounded-[2rem] p-6 shadow-lg shadow-neutral-200/40 dark:shadow-none">
               <h3 className="text-sm font-bold text-neutral-950 dark:text-neutral-50 mb-3">

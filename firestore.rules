@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Hardened Admin role verification based on authenticated verified Google account
+    function isAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email == 'agarwaltanmay7@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isValidCollegeSection(data) {
+      return data.sectionId is string &&
+             data.sectionId.size() <= 64 &&
+             data.updatedAt is string &&
+             data.updatedAt.size() <= 64 &&
+             (!('items' in data) || (data.items is list && data.items.size() <= 600)) &&
+             (!('studyMaterialDriveUrl' in data) || (data.studyMaterialDriveUrl is string && data.studyMaterialDriveUrl.size() <= 500)) &&
+             (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
+    // Diagnostic health-check probe
+    match /test/{testId} {
+      allow get: if true;
+      allow write: if false;
+    }
+
+    // Shared college data collections (Timetable, Menus, Directory, Exams, Holidays, etc.)
+    match /college_sections/{sectionId} {
+      // Public read for all enrolled students accessing the portal
+      allow get, list: if true;
+
+      // Exclusive write access for verified college admin
+      allow create: if isAdmin() &&
+                       isValidId(sectionId) &&
+                       isValidCollegeSection(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(sectionId) &&
+                       isValidCollegeSection(incoming());
+
+      allow delete: if isAdmin() &&
+                       isValidId(sectionId);
+    }
+  }
+}

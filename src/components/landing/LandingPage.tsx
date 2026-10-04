@@ -4,14 +4,14 @@ import { ArrowRight, GraduationCap, Compass, ShieldCheck, ExternalLink, AlertCir
 
 interface LandingPageProps {
   onSelectFirstYear: () => void;
-  onSelectSecondYear: () => void;
+  onSelectSecondYear?: () => void;
   onOpenAdmin: () => void;
   onOpenFuel?: () => void;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   onSelectFirstYear,
-  onSelectSecondYear,
+  onSelectSecondYear: _onSelectSecondYear,
   onOpenAdmin,
   onOpenFuel
 }) => {
@@ -30,16 +30,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-
-
-            <motion.button
-              whileTap={{ scale: 0.94 }}
-              onClick={onOpenAdmin}
-              className="text-xs font-medium text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-neutral-400" />
-              <span>Admin Console</span>
-            </motion.button>
           </div>
         </div>
       </header>
@@ -128,14 +118,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
 
             <div className="mt-8 pt-6 border-t border-neutral-100 dark:border-neutral-800">
-              <motion.button
+              <motion.a
                 whileTap={{ scale: 0.97 }}
-                onClick={onSelectSecondYear}
+                href="https://ronny-jacob.github.io/nmims-class-schedule/"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-900 dark:text-white text-sm font-semibold transition-colors cursor-pointer border border-neutral-200 dark:border-neutral-700"
               >
                 <span>Enter Second Year</span>
-                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 text-neutral-500" />
-              </motion.button>
+                <ExternalLink className="w-4 h-4 transition-transform group-hover:translate-x-0.5 text-neutral-500" />
+              </motion.a>
             </div>
           </motion.div>
         </div>
@@ -180,15 +172,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <span>NMIMS School of Business Management, Hyderabad · AcadeMIX</span>
           </div>
 
-          {onOpenFuel && (
+          <div className="flex items-center gap-3">
             <button
-              onClick={onOpenFuel}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30 text-xs font-semibold transition-all cursor-pointer shadow-2xs"
+              onClick={onOpenAdmin}
+              className="text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-medium"
             >
-              <Coffee className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              <span>Fuel My Creativity</span>
+              <ShieldCheck className="w-3.5 h-3.5 text-neutral-400" />
+              <span>Admin Console</span>
             </button>
-          )}
+
+            {onOpenFuel && (
+              <button
+                onClick={onOpenFuel}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-xs font-semibold transition-all cursor-pointer shadow-2xs"
+              >
+                <Coffee className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <span>Support AcademiX</span>
+              </button>
+            )}
+          </div>
         </div>
       </footer>
     </div>

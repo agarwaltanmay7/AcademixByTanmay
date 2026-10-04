@@ -19,7 +19,8 @@ import {
   CollegeHoliday,
   Examination,
   ImportantContact,
-  PortalLink
+  PortalLink,
+  AttendanceRecord
 } from './types';
 import {
   getStoredYear,
@@ -36,9 +37,12 @@ import {
   saveStoredTasks,
   getStoredSimulatedTime,
   saveStoredSimulatedTime,
-  getOrCreateDeviceId
+  getOrCreateDeviceId,
+  getStoredAttendance,
+  saveStoredAttendance
 } from './services/storage';
 import { sharedDataService, SharedCollegeData } from './services/dataService';
+import { testFirestoreConnection } from './services/firebase';
 import { getCollegeDateTime, getCurrentTimePeriod } from './utils/timeUtils';
 import { triggerHaptic } from './utils/haptics';
 
@@ -60,11 +64,9 @@ import { AttendanceView } from './components/attendance/AttendanceView';
 import { FuelCreativityModal } from './components/modals/FuelCreativityModal';
 
 export default function App() {
-  // 1. Initial State from Storage
-  const [isBooting, setIsBooting] = useState(true);
+  // 1. Initial State from Storage (instant load, no artificial delay)
   useEffect(() => {
-    const timer = setTimeout(() => setIsBooting(false), 800);
-    return () => clearTimeout(timer);
+    testFirestoreConnection();
   }, []);
 
   const [year, setYear] = useState<AcademicYear | null>(() => getStoredYear());
@@ -108,8 +110,45 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // 4. User Personal Tasks
+  // 4. User Personal Tasks & Attendance
   const [tasks, setTasks] = useState<StudentTask[]>(() => getStoredTasks());
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>(() => getStoredAttendance());
+
+  const handleLogAttendance = (subjectName: string, status: 'attended' | 'missed') => {
+    triggerHaptic(status === 'attended' ? 'success' : 'medium');
+    setAttendance((prev) => {
+      const subNorm = subjectName.trim().toLowerCase();
+      let recordIndex = prev.findIndex(
+        (r) =>
+          r.subjectName.toLowerCase() === subNorm ||
+          r.subjectCode.toLowerCase() === subNorm ||
+          subNorm.includes(r.subjectName.toLowerCase()) ||
+          r.subjectName.toLowerCase().includes(subNorm)
+      );
+
+      let updated = [...prev];
+      if (recordIndex >= 0) {
+        const r = updated[recordIndex];
+        const newAttended = status === 'attended' ? r.attendedClasses + 1 : r.attendedClasses;
+        const newTotal = r.totalClasses + 1;
+        updated[recordIndex] = {
+          ...r,
+          attendedClasses: newAttended,
+          totalClasses: newTotal
+        };
+      } else {
+        updated.push({
+          subjectCode: subjectName,
+          subjectName: subjectName,
+          attendedClasses: status === 'attended' ? 1 : 0,
+          totalClasses: 1,
+          targetPercentage: 80
+        });
+      }
+      saveStoredAttendance(updated);
+      return updated;
+    });
+  };
 
   const handleToggleTaskStatus = (taskId: string) => {
     setTasks((prev) => {
@@ -230,13 +269,7 @@ export default function App() {
   };
 
   const handleSelectSecondYear = () => {
-    // Configurable redirect for second year as instructed
-    const confirmRedirect = window.confirm(
-      `AcadeMIX: Redirecting to Second Year MBA Portal at:\n${APP_CONFIG.SECOND_YEAR_DASHBOARD_URL}\n\nClick OK to continue.`
-    );
-    if (confirmRedirect) {
-      window.open(APP_CONFIG.SECOND_YEAR_DASHBOARD_URL, '_blank');
-    }
+    window.open(APP_CONFIG.SECOND_YEAR_DASHBOARD_URL, '_blank', 'noopener,noreferrer');
   };
 
   const handleOnboardingComplete = (div: Division, grp: string, name: string) => {
@@ -347,30 +380,15 @@ export default function App() {
 
       {/* Main Viewport Frame (Responsive: Mobile to Desktop 1440px) */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3.5 sm:py-8 pb-8 md:pb-12 pl-safe pr-safe">
-        {isBooting ? (
-          <div className="w-full h-full space-y-6 animate-pulse pt-2">
-            <div className="w-full h-48 sm:h-56 bg-neutral-200/60 dark:bg-neutral-800/60 rounded-[2rem]"></div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-              <div className="md:col-span-2 lg:col-span-2 space-y-4 sm:space-y-5">
-                <div className="w-full h-32 bg-neutral-200/60 dark:bg-neutral-800/60 rounded-[2rem]"></div>
-                <div className="w-full h-64 bg-neutral-200/60 dark:bg-neutral-800/60 rounded-[2rem]"></div>
-              </div>
-              <div className="md:col-span-2 lg:col-span-2 space-y-4 sm:space-y-5">
-                <div className="w-full h-48 bg-neutral-200/60 dark:bg-neutral-800/60 rounded-[2rem]"></div>
-                <div className="w-full h-48 bg-neutral-200/60 dark:bg-neutral-800/60 rounded-[2rem]"></div>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0, x: navDirection > 0 ? 20 : -20, y: 0 }}
-              animate={{ opacity: 1, x: 0, y: 0 }}
-              exit={{ opacity: 0, x: navDirection > 0 ? -20 : 20, y: 0 }}
-              transition={{ type: 'spring', stiffness: 280, damping: 28, mass: 0.8, bounce: 0 }}
-              className="will-change-transform"
-            >
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, x: navDirection > 0 ? 16 : -16, y: 0 }}
+            animate={{ opacity: 1, x: 0, y: 0 }}
+            exit={{ opacity: 0, x: navDirection > 0 ? -16 : 16, y: 0 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 30, mass: 0.8 }}
+            className="will-change-transform"
+          >
             {/* TAB 1: DYNAMIC TODAY DASHBOARD */}
             {activeTab === 'today' && (
               <TimeDashboard
@@ -458,14 +476,16 @@ export default function App() {
             )}
             {/* TAB 8: ATTENDANCE TRACKER */}
             {activeTab === 'attendance' && (
-              <AttendanceView />
+              <AttendanceView
+                attendanceRecords={attendance}
+                onLogAttendance={handleLogAttendance}
+              />
             )}
           </motion.div>
         </AnimatePresence>
-        )}
       </main>
 
-      {/* Bottom Footer with Made by Tanmay Agarwal (Div E) & Fuel My Creativity */}
+      {/* Bottom Footer with Made by Tanmay Agarwal (Div E) & Support AcademiX */}
       <footer className="w-full border-t border-neutral-200/40 dark:border-neutral-800/40 bg-white/50 dark:bg-neutral-950/50 backdrop-blur-xl py-4 text-xs text-neutral-500 dark:text-neutral-400 mb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:mb-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left pl-safe pr-safe">
           <div className="flex flex-col sm:flex-row items-center gap-2">
@@ -479,10 +499,10 @@ export default function App() {
           <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
             <button
               onClick={() => setIsFuelModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30 font-semibold transition-all cursor-pointer shadow-2xs hover:scale-102 active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30 font-semibold transition-all cursor-pointer shadow-2xs hover:scale-102 active:scale-95"
             >
               <Coffee className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              <span>Fuel My Creativity</span>
+              <span>Support AcademiX</span>
             </button>
             <span>·</span>
             <span>Division {division}</span>
@@ -512,6 +532,10 @@ export default function App() {
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
+        onOpenAdmin={() => {
+          setIsSettingsOpen(false);
+          setIsAdminOpen(true);
+        }}
         currentTheme={theme}
         onThemeChange={handleThemeChange}
         currentDivision={division}
