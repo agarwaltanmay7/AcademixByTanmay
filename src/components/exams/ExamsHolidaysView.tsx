@@ -1,24 +1,29 @@
-import React, { useState } from 'react';
-import { Award, Calendar, Clock, MapPin } from 'lucide-react';
-import { Examination, CollegeHoliday } from '../../types';
+import React, { useState, useMemo } from 'react';
+import { Award, Calendar, Clock, MapPin, Sparkles, Filter } from 'lucide-react';
+import { Examination, CollegeHoliday, ClubActivity } from '../../types';
 import { ExamCard } from '../cards/ExamCard';
 import { HolidayCard } from '../cards/HolidayCard';
+import { ActivityCard } from '../cards/ActivityCard';
 import { getUpcomingHolidays } from '../../utils/timeUtils';
 
 interface ExamsHolidaysViewProps {
   examinations: Examination[];
   holidays: CollegeHoliday[];
+  activities?: ClubActivity[];
   currentDateString: string;
 }
 
 export const ExamsHolidaysView: React.FC<ExamsHolidaysViewProps> = ({
   examinations,
   holidays,
+  activities = [],
   currentDateString
 }) => {
-  const [activeSubTab, setActiveSubTab] = useState<'exams' | 'holidays'>('exams');
+  const [activeSubTab, setActiveSubTab] = useState<'exams' | 'holidays' | 'events'>('exams');
 
   const [holidayFilter, setHolidayFilter] = useState<'upcoming' | 'all'>('upcoming');
+  const [eventFilter, setEventFilter] = useState<'upcoming' | 'all'>('upcoming');
+  const [selectedClub, setSelectedClub] = useState<string>('ALL');
 
   const upcomingHolidays = getUpcomingHolidays(holidays, currentDateString);
 
@@ -45,6 +50,47 @@ export const ExamsHolidaysView: React.FC<ExamsHolidaysViewProps> = ({
     })
     .sort((a, b) => a.date.localeCompare(b.date));
 
+  // Club & Committee Events filtering and sorting
+  const clubNames = useMemo(() => {
+    const set = new Set<string>();
+    activities.forEach((a) => {
+      if (a.clubName) set.add(a.clubName);
+    });
+    return Array.from(set).sort();
+  }, [activities]);
+
+  const sortedActivities = useMemo(() => {
+    return [...activities].sort((a, b) => {
+      const isPastA = a.date < currentDateString ? 1 : 0;
+      const isPastB = b.date < currentDateString ? 1 : 0;
+      if (isPastA !== isPastB) return isPastA - isPastB;
+
+      const isTodayA = a.date === currentDateString ? 1 : 0;
+      const isTodayB = b.date === currentDateString ? 1 : 0;
+      if (isTodayA !== isTodayB) return isTodayB - isTodayA;
+
+      if (a.isImportant && !b.isImportant) return -1;
+      if (!a.isImportant && b.isImportant) return 1;
+
+      if (isPastA === 1) return b.date.localeCompare(a.date);
+      return a.date.localeCompare(b.date);
+    });
+  }, [activities, currentDateString]);
+
+  const displayedActivities = useMemo(() => {
+    return sortedActivities.filter((act) => {
+      if (eventFilter === 'upcoming' && act.date < currentDateString) {
+        return false;
+      }
+      if (selectedClub !== 'ALL' && act.clubName !== selectedClub) {
+        return false;
+      }
+      return true;
+    });
+  }, [sortedActivities, eventFilter, selectedClub, currentDateString]);
+
+  const upcomingEventsCount = activities.filter((a) => a.date >= currentDateString).length;
+
   return (
     <div className="space-y-6 pb-16">
       {/* Header with Segmented Switcher */}
@@ -52,18 +98,18 @@ export const ExamsHolidaysView: React.FC<ExamsHolidaysViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-950 dark:text-white">
-              Examinations & Official Holidays
+              Examinations, Holidays & Events
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-              Official academic calendar shared for all MBA divisions
+              Official academic schedule, college holidays and club activities across NMIMS
             </p>
           </div>
 
           {/* Apple style sub-segmented control */}
-          <div className="w-full sm:w-auto grid grid-cols-2 p-1 bg-neutral-100 dark:bg-neutral-800 rounded-xl">
+          <div className="w-full sm:w-auto grid grid-cols-3 p-1 bg-neutral-100 dark:bg-neutral-800 rounded-xl gap-0.5">
             <button
               onClick={() => setActiveSubTab('exams')}
-              className={`px-3 sm:px-4 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer text-center min-h-[36px] flex items-center justify-center ${
+              className={`px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer text-center min-h-[36px] flex items-center justify-center ${
                 activeSubTab === 'exams'
                   ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 shadow-xs'
                   : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
@@ -74,13 +120,25 @@ export const ExamsHolidaysView: React.FC<ExamsHolidaysViewProps> = ({
 
             <button
               onClick={() => setActiveSubTab('holidays')}
-              className={`px-3 sm:px-4 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer text-center min-h-[36px] flex items-center justify-center ${
+              className={`px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer text-center min-h-[36px] flex items-center justify-center ${
                 activeSubTab === 'holidays'
                   ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 shadow-xs'
                   : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
               }`}
             >
               Holidays ({upcomingHolidays.length})
+            </button>
+
+            <button
+              onClick={() => setActiveSubTab('events')}
+              className={`px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer text-center min-h-[36px] flex items-center justify-center gap-1 ${
+                activeSubTab === 'events'
+                  ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 shadow-xs'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
+              }`}
+            >
+              <Sparkles className="w-3 h-3 text-amber-500" />
+              <span>Events ({activities.length})</span>
             </button>
           </div>
         </div>
@@ -115,7 +173,7 @@ export const ExamsHolidaysView: React.FC<ExamsHolidaysViewProps> = ({
                 className={`px-3 py-1 rounded-lg transition-colors cursor-pointer min-h-[28px] ${
                   holidayFilter === 'upcoming'
                     ? 'bg-white dark:bg-neutral-900 text-neutral-950 dark:text-white font-semibold shadow-2xs'
-                    : 'text-neutral-500 hover:text-neutral-900 dark:hover:text-white'
+                    : 'text-neutral-500 hover:text-neutral-950 dark:hover:text-white'
                 }`}
               >
                 Upcoming ({upcomingHolidays.length})
@@ -126,7 +184,7 @@ export const ExamsHolidaysView: React.FC<ExamsHolidaysViewProps> = ({
                 className={`px-3 py-1 rounded-lg transition-colors cursor-pointer min-h-[28px] ${
                   holidayFilter === 'all'
                     ? 'bg-white dark:bg-neutral-900 text-neutral-950 dark:text-white font-semibold shadow-2xs'
-                    : 'text-neutral-500 hover:text-neutral-900 dark:hover:text-white'
+                    : 'text-neutral-500 hover:text-neutral-950 dark:hover:text-white'
                 }`}
               >
                 All 2026 Holidays ({allHolidaysWithDays.length})
@@ -142,6 +200,82 @@ export const ExamsHolidaysView: React.FC<ExamsHolidaysViewProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
               {displayedHolidays.map((holiday) => (
                 <HolidayCard key={holiday.id} holiday={holiday} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* CLUBS & COMMITTEES EVENTS TAB */}
+      {activeSubTab === 'events' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
+            <div>
+              <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                Official guest lectures, competitions, workshops & committee sessions.
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto text-xs">
+              {/* Club Dropdown Filter */}
+              {clubNames.length > 1 && (
+                <select
+                  value={selectedClub}
+                  onChange={(e) => setSelectedClub(e.target.value)}
+                  className="px-2.5 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 border-none text-xs font-semibold cursor-pointer outline-none min-h-[28px]"
+                >
+                  <option value="ALL">All Clubs / Committees</option>
+                  {clubNames.map((club) => (
+                    <option key={club} value={club}>
+                      {club}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {/* Upcoming vs All Filter */}
+              <div className="flex items-center p-1 bg-neutral-100 dark:bg-neutral-800 rounded-xl">
+                <button
+                  onClick={() => setEventFilter('upcoming')}
+                  className={`px-3 py-1 rounded-lg transition-colors cursor-pointer min-h-[28px] ${
+                    eventFilter === 'upcoming'
+                      ? 'bg-white dark:bg-neutral-900 text-neutral-950 dark:text-white font-semibold shadow-2xs'
+                      : 'text-neutral-500 hover:text-neutral-950 dark:hover:text-white'
+                  }`}
+                >
+                  Upcoming ({upcomingEventsCount})
+                </button>
+
+                <button
+                  onClick={() => setEventFilter('all')}
+                  className={`px-3 py-1 rounded-lg transition-colors cursor-pointer min-h-[28px] ${
+                    eventFilter === 'all'
+                      ? 'bg-white dark:bg-neutral-900 text-neutral-950 dark:text-white font-semibold shadow-2xs'
+                      : 'text-neutral-500 hover:text-neutral-950 dark:hover:text-white'
+                  }`}
+                >
+                  All ({activities.length})
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {displayedActivities.length === 0 ? (
+            <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center text-xs text-neutral-500 dark:text-neutral-400">
+              <Sparkles className="w-8 h-8 text-neutral-400 mb-2 mx-auto opacity-50" />
+              <p className="font-semibold text-neutral-800 dark:text-neutral-200 mb-1">
+                No events match the selected filter
+              </p>
+              <p className="text-[11px] text-neutral-500">
+                {eventFilter === 'upcoming'
+                  ? 'Switch to "All" to view past workshops and guest sessions.'
+                  : 'Check back soon for new club announcements.'}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+              {displayedActivities.map((act) => (
+                <ActivityCard key={act.id} activity={act} />
               ))}
             </div>
           )}

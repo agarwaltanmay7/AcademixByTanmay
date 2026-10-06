@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Clock,
@@ -127,25 +127,30 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
   const todayDeadlines = getTodayDeadlines(deadlines, division, dateString);
   const nextExam = getNextExam(exams, dateString);
 
-  // Robust Club Activities sorting (Featured first, today's events, upcoming, then others)
+  // Robust Club Activities sorting (Today & upcoming first, featured, then past)
   const safeActivities = activities || [];
+  const [showAllActivities, setShowAllActivities] = useState(false);
+
   const sortedActivities = useMemo(() => {
     return [...safeActivities].sort((a, b) => {
-      // 1. Featured first
-      if (a.isImportant && !b.isImportant) return -1;
-      if (!a.isImportant && b.isImportant) return 1;
+      // 1. Active & upcoming events first (>= today), past events last
+      const isPastA = a.date < dateString ? 1 : 0;
+      const isPastB = b.date < dateString ? 1 : 0;
+      if (isPastA !== isPastB) return isPastA - isPastB;
 
       // 2. Today's events next
       const isTodayA = a.date === dateString ? 1 : 0;
       const isTodayB = b.date === dateString ? 1 : 0;
       if (isTodayA !== isTodayB) return isTodayB - isTodayA;
 
-      // 3. Upcoming (future) events next
-      const isFutureA = a.date >= dateString ? 1 : 0;
-      const isFutureB = b.date >= dateString ? 1 : 0;
-      if (isFutureA !== isFutureB) return isFutureB - isFutureA;
+      // 3. Featured / Important events next
+      if (a.isImportant && !b.isImportant) return -1;
+      if (!a.isImportant && b.isImportant) return 1;
 
-      // 4. By date ascending
+      // 4. By date ascending for upcoming events; descending for past events
+      if (isPastA === 1) {
+        return b.date.localeCompare(a.date);
+      }
       return a.date.localeCompare(b.date);
     });
   }, [safeActivities, dateString]);
@@ -158,6 +163,8 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
       (hasTodayActivity
         ? 'Clubs & Committees Today'
         : 'Clubs & Committees Events');
+
+    const visibleActivities = showAllActivities ? sortedActivities : sortedActivities.slice(0, 4);
 
     return (
       <div
@@ -178,9 +185,18 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
               </p>
             </div>
           </div>
-          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 shrink-0">
-            {sortedActivities.length} {sortedActivities.length === 1 ? 'event' : 'events'}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 shrink-0">
+              {sortedActivities.length} {sortedActivities.length === 1 ? 'event' : 'events'}
+            </span>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('exams')}
+              className="text-[11px] font-semibold text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer shrink-0 hover:underline"
+            >
+              All Events →
+            </button>
+          </div>
         </div>
 
         {sortedActivities.length === 0 ? (
@@ -194,9 +210,21 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
           </div>
         ) : (
           <div className="space-y-3">
-            {sortedActivities.slice(0, 3).map((act) => (
+            {visibleActivities.map((act) => (
               <ActivityCard key={act.id} activity={act} />
             ))}
+
+            {sortedActivities.length > 4 && (
+              <button
+                type="button"
+                onClick={() => setShowAllActivities(!showAllActivities)}
+                className="w-full py-2 text-center text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white bg-neutral-100/80 dark:bg-neutral-800/60 hover:bg-neutral-200/80 dark:hover:bg-neutral-700/60 rounded-xl transition-colors cursor-pointer"
+              >
+                {showAllActivities
+                  ? 'Show fewer events ▴'
+                  : `Show all ${sortedActivities.length} events ▾`}
+              </button>
+            )}
           </div>
         )}
       </div>

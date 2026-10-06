@@ -29,7 +29,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({ activity }) => {
           <h4 className="text-sm font-bold text-neutral-900 dark:text-neutral-100 leading-snug">
             {activity.title}
           </h4>
-          <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-1 leading-relaxed">
+          <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-1 leading-relaxed whitespace-pre-line">
             {activity.description}
           </p>
         </div>

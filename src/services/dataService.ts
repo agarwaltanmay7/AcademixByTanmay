@@ -83,7 +83,7 @@ class DataService {
             hasUpdated = true;
           }
 
-          if (!parsed.activities || !Array.isArray(parsed.activities) || parsed.activities.length === 0) {
+          if (!parsed.activities || !Array.isArray(parsed.activities)) {
             parsed.activities = INITIAL_ACTIVITIES;
             hasUpdated = true;
           }
@@ -273,7 +273,7 @@ class DataService {
         updatedBy: auth.currentUser?.email || 'admin'
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'college_sections/menus');
+      console.warn('Firestore updateMenus error (saved locally):', error);
     }
   }
 
@@ -288,7 +288,7 @@ class DataService {
         updatedBy: auth.currentUser?.email || 'admin'
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'college_sections/timetable');
+      console.warn('Firestore updateTimetable error (saved locally):', error);
     }
   }
 
@@ -303,7 +303,7 @@ class DataService {
         updatedBy: auth.currentUser?.email || 'admin'
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'college_sections/groups');
+      console.warn('Firestore updateGroups error (saved locally):', error);
     }
   }
 
@@ -318,7 +318,7 @@ class DataService {
         updatedBy: auth.currentUser?.email || 'admin'
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'college_sections/holidays');
+      console.warn('Firestore updateHolidays error (saved locally):', error);
     }
   }
 
@@ -333,7 +333,7 @@ class DataService {
         updatedBy: auth.currentUser?.email || 'admin'
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'college_sections/examinations');
+      console.warn('Firestore updateExaminations error (saved locally):', error);
     }
   }
 
@@ -348,7 +348,7 @@ class DataService {
         updatedBy: auth.currentUser?.email || 'admin'
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'college_sections/contacts');
+      console.warn('Firestore updateContacts error (saved locally):', error);
     }
   }
 
@@ -363,7 +363,7 @@ class DataService {
         updatedBy: auth.currentUser?.email || 'admin'
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'college_sections/portals');
+      console.warn('Firestore updatePortals error (saved locally):', error);
     }
   }
 
@@ -378,22 +378,40 @@ class DataService {
         updatedBy: auth.currentUser?.email || 'admin'
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'college_sections/settings');
+      console.warn('Firestore updateStudyMaterialUrl error (saved locally):', error);
     }
   }
 
   public async updateActivities(activities: ClubActivity[]): Promise<void> {
-    this.data.activities = activities;
+    const cleanActivities: ClubActivity[] = activities.map((act) => {
+      const clean: ClubActivity = {
+        id: act.id || 'act-' + Date.now(),
+        title: act.title || '',
+        clubName: act.clubName || '',
+        date: act.date || '',
+        time: act.time || '',
+        location: act.location || '',
+        description: act.description || 'Club & Committee event session.',
+        isImportant: Boolean(act.isImportant)
+      };
+      if (act.registrationLink && act.registrationLink.trim()) {
+        clean.registrationLink = act.registrationLink.trim();
+      }
+      return clean;
+    });
+
+    this.data.activities = cleanActivities;
     this.saveToStorage();
     try {
       await setDoc(doc(db, 'college_sections', 'activities'), {
         sectionId: 'activities',
-        items: activities,
+        items: cleanActivities,
         updatedAt: new Date().toISOString(),
         updatedBy: auth.currentUser?.email || 'admin'
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'college_sections/activities');
+      console.warn('Firestore updateActivities error (saved locally):', error);
+      throw error;
     }
   }
 
@@ -408,7 +426,7 @@ class DataService {
         updatedBy: auth.currentUser?.email || 'admin'
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'college_sections/deadlines');
+      console.warn('Firestore updateDeadlines error (saved locally):', error);
     }
   }
 

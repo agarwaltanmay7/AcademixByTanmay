@@ -53,7 +53,7 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
     { id: 'tasks', label: 'Tasks', icon: CheckSquare, badge: pendingTasksCount > 0 ? pendingTasksCount : undefined },
     { id: 'menu', label: 'Menu', icon: UtensilsCrossed },
     { id: 'group', label: 'My Group', icon: Users },
-    { id: 'exams', label: 'Exams & Breaks', icon: Award },
+    { id: 'exams', label: 'Exams & Events', icon: Award },
     { id: 'directory', label: 'Directory', icon: BookOpen }
   ];
 
@@ -67,7 +67,7 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
   const moreTabs: TabItem[] = [
     { id: 'tasks', label: 'Tasks & Case Study Pre-reads', shortLabel: 'Tasks', icon: CheckSquare, badge: pendingTasksCount > 0 ? pendingTasksCount : undefined },
     { id: 'group', label: 'My Group & Team Project', shortLabel: 'My Group', icon: Users },
-    { id: 'exams', label: 'Exams & Academic Breaks', shortLabel: 'Exams', icon: Award },
+    { id: 'exams', label: 'Exams, Holidays & Events', shortLabel: 'Events', icon: Award },
     { id: 'directory', label: 'Campus Directory & Portals', shortLabel: 'Directory', icon: BookOpen }
   ];
 
@@ -320,7 +320,7 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                           >
                             {tab.id === 'tasks' && 'Personal assignments & pre-reads'}
                             {tab.id === 'group' && 'Team roster & assignment details'}
-                            {tab.id === 'exams' && 'Mid-term dates & holiday calendar'}
+                            {tab.id === 'exams' && 'Mid-terms, holiday calendar & club events'}
                             {tab.id === 'directory' && 'Faculty, contacts & SVKM portals'}
                           </div>
                         </div>

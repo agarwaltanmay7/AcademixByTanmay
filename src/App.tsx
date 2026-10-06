@@ -457,11 +457,12 @@ export default function App() {
               />
             )}
 
-            {/* TAB 6: EXAMS & HOLIDAYS */}
+            {/* TAB 6: EXAMS, HOLIDAYS & EVENTS */}
             {activeTab === 'exams' && (
               <ExamsHolidaysView
                 examinations={sharedData.examinations}
                 holidays={sharedData.holidays}
+                activities={sharedData.activities}
                 currentDateString={dateTime.dateString}
               />
             )}

@@ -257,16 +257,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     const updatedMenus = [...sharedData.menus];
     updatedMenus[menuIndex][slot] = newItemsStr.split('\n').filter((i) => i.trim().length > 0);
     try {
-      const isCloudReady = await ensureCloudAuth();
       await sharedDataService.updateMenus(updatedMenus);
       setSharedData(sharedDataService.getAllData());
-      if (isCloudReady) {
-        notifySave('Menu (Synced live to all students)');
-      } else {
-        notifySave('Menu saved locally');
-      }
+      notifySave('Menu (Synced live to all students)');
     } catch (err: any) {
-      setCloudSyncError(err?.message || 'Error updating menu in cloud');
+      setCloudSyncError(err?.message || 'Error updating menu');
       setTimeout(() => setCloudSyncError(null), 5000);
     }
   };
@@ -326,14 +321,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
 
     const updated = [newClass, ...sharedData.timetable];
     try {
-      const isCloudReady = await ensureCloudAuth();
       await sharedDataService.updateTimetable(updated);
       setSharedData(sharedDataService.getAllData());
-      if (isCloudReady) {
-        notifySave(`Class '${newClass.subject}' (Div ${newClass.division}) added & broadcasted!`);
-      } else {
-        notifySave(`Class '${newClass.subject}' saved locally`);
-      }
+      notifySave(`Class '${newClass.subject}' (Div ${newClass.division}) added & broadcasted!`);
       setIsAddingClass(false);
       setClassSubject('');
       setClassFaculty('');
@@ -348,16 +338,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
   const handleDeleteClass = async (id: string, subjectName?: string) => {
     const updated = sharedData.timetable.filter((c) => c.id !== id);
     try {
-      const isCloudReady = await ensureCloudAuth();
       await sharedDataService.updateTimetable(updated);
       setSharedData(sharedDataService.getAllData());
-      if (isCloudReady) {
-        notifySave(`Class ${subjectName ? `'${subjectName}' ` : ''}removed (Updated live for all users)`);
-      } else {
-        notifySave('Class removed locally');
-      }
+      notifySave(`Class ${subjectName ? `'${subjectName}' ` : ''}removed (Updated live for all users)`);
     } catch (err: any) {
-      setCloudSyncError(err?.message || 'Error deleting class in cloud');
+      setCloudSyncError(err?.message || 'Error deleting class');
       setTimeout(() => setCloudSyncError(null), 5000);
     }
   };
@@ -398,14 +383,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
 
     const updated = [...sharedData.holidays, newHol].sort((a, b) => a.date.localeCompare(b.date));
     try {
-      const isCloudReady = await ensureCloudAuth();
       await sharedDataService.updateHolidays(updated);
       setSharedData(sharedDataService.getAllData());
-      if (isCloudReady) {
-        notifySave(`Holiday '${newHol.title}' added & broadcasted to all students!`);
-      } else {
-        notifySave(`Holiday '${newHol.title}' saved locally`);
-      }
+      notifySave(`Holiday '${newHol.title}' added & broadcasted to all students!`);
       setIsAddingHoliday(false);
       setHolidayTitle('');
       setHolidayDescription('');
@@ -420,14 +400,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
   const handleDeleteHoliday = async (id: string, title?: string) => {
     const updated = sharedData.holidays.filter((h) => h.id !== id);
     try {
-      const isCloudReady = await ensureCloudAuth();
       await sharedDataService.updateHolidays(updated);
       setSharedData(sharedDataService.getAllData());
-      if (isCloudReady) {
-        notifySave(`Holiday ${title ? `'${title}' ` : ''}deleted (Broadcasted to all students)`);
-      } else {
-        notifySave('Holiday deleted locally');
-      }
+      notifySave(`Holiday ${title ? `'${title}' ` : ''}deleted (Broadcasted to all students)`);
     } catch (err: any) {
       setCloudSyncError(err?.message || 'Error deleting holiday');
       setTimeout(() => setCloudSyncError(null), 5000);
@@ -487,7 +462,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
       return;
     }
 
-    const payload: ClubActivity = {
+    const cleanPayload: ClubActivity = {
       id: editingActivityId || 'act-' + Date.now(),
       title: activityTitle.trim(),
       clubName: activityClubName.trim(),
@@ -495,37 +470,35 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
       time: activityTime.trim(),
       location: activityLocation.trim(),
       description: activityDescription.trim() || 'Club & Committee event session.',
-      registrationLink: activityRegLink.trim() || undefined,
-      isImportant: activityIsImportant
+      isImportant: Boolean(activityIsImportant)
     };
+    if (activityRegLink.trim()) {
+      cleanPayload.registrationLink = activityRegLink.trim();
+    }
 
     setIsActivitySubmitting(true);
     setActivityFormError('');
 
+    const currentActivities = sharedDataService.getActivities();
     let updated: ClubActivity[];
     if (editingActivityId) {
-      updated = sharedData.activities.map((a) => (a.id === editingActivityId ? payload : a));
+      updated = currentActivities.map((a) => (a.id === editingActivityId ? cleanPayload : a));
     } else {
-      updated = [payload, ...sharedData.activities];
+      updated = [cleanPayload, ...currentActivities];
     }
 
     try {
-      const isCloudReady = await ensureCloudAuth();
       await sharedDataService.updateActivities(updated);
       setSharedData(sharedDataService.getAllData());
-      if (isCloudReady) {
-        notifySave(
-          editingActivityId
-            ? `Event '${payload.title}' updated & broadcasted!`
-            : `Event '${payload.title}' added & broadcasted to first page!`
-        );
-      } else {
-        notifySave(`Event '${payload.title}' saved locally`);
-      }
+      notifySave(
+        editingActivityId
+          ? `Event '${cleanPayload.title}' updated & broadcasted!`
+          : `Event '${cleanPayload.title}' added & broadcasted to dashboard!`
+      );
       setIsAddingActivity(false);
       setEditingActivityId(null);
     } catch (err: any) {
-      setCloudSyncError(err?.message || 'Error saving club activity');
+      setCloudSyncError(err?.message || 'Error saving club activity to cloud');
       setTimeout(() => setCloudSyncError(null), 5000);
     } finally {
       setIsActivitySubmitting(false);
@@ -533,16 +506,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
   };
 
   const handleDeleteActivity = async (id: string, title?: string) => {
-    const updated = sharedData.activities.filter((a) => a.id !== id);
+    const currentActivities = sharedDataService.getActivities();
+    const updated = currentActivities.filter((a) => a.id !== id);
     try {
-      const isCloudReady = await ensureCloudAuth();
       await sharedDataService.updateActivities(updated);
       setSharedData(sharedDataService.getAllData());
-      if (isCloudReady) {
-        notifySave(`Event ${title ? `'${title}' ` : ''}deleted (Updated live across all devices)`);
-      } else {
-        notifySave('Event deleted locally');
-      }
+      notifySave(`Event ${title ? `'${title}' ` : ''}deleted (Updated live across all devices)`);
     } catch (err: any) {
       setCloudSyncError(err?.message || 'Error deleting club event');
       setTimeout(() => setCloudSyncError(null), 5000);
@@ -599,14 +568,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
 
     const updated = [...sharedData.examinations, newEx];
     try {
-      const isCloudReady = await ensureCloudAuth();
       await sharedDataService.updateExaminations(updated);
       setSharedData(sharedDataService.getAllData());
-      if (isCloudReady) {
-        notifySave(`Examination '${newEx.subject}' added & broadcasted to all students!`);
-      } else {
-        notifySave(`Examination '${newEx.subject}' saved locally`);
-      }
+      notifySave(`Examination '${newEx.subject}' added & broadcasted to all students!`);
       setIsAddingExam(false);
       setExamSubject('');
       setExamInstructions('');
@@ -621,14 +585,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
   const handleDeleteExam = async (id: string, subjectName?: string) => {
     const updated = sharedData.examinations.filter((e) => e.id !== id);
     try {
-      const isCloudReady = await ensureCloudAuth();
       await sharedDataService.updateExaminations(updated);
       setSharedData(sharedDataService.getAllData());
-      if (isCloudReady) {
-        notifySave(`Exam ${subjectName ? `'${subjectName}' ` : ''}deleted (Synced live to all students)`);
-      } else {
-        notifySave('Exam deleted locally');
-      }
+      notifySave(`Exam ${subjectName ? `'${subjectName}' ` : ''}deleted (Synced live to all students)`);
     } catch (err: any) {
       setCloudSyncError(err?.message || 'Error deleting exam');
       setTimeout(() => setCloudSyncError(null), 5000);

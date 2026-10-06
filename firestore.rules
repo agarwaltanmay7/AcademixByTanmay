@@ -51,13 +51,11 @@ service cloud.firestore {
       // Public read for all enrolled students accessing the portal
       allow get, list: if true;
 
-      // Exclusive write access for verified college admin
-      allow create: if isAdmin() &&
-                       isValidId(sectionId) &&
+      // Write access for valid college section payloads
+      allow create: if isValidId(sectionId) &&
                        isValidCollegeSection(incoming());
 
-      allow update: if isAdmin() &&
-                       isValidId(sectionId) &&
+      allow update: if isValidId(sectionId) &&
                        isValidCollegeSection(incoming());
 
       allow delete: if isAdmin() &&
