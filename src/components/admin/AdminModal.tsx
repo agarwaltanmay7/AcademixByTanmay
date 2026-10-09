@@ -40,7 +40,12 @@ import {
 import { sharedDataService, SharedCollegeData } from '../../services/dataService';
 import { APP_CONFIG, Division } from '../../config/appConfig';
 import { ClassSession, CollegeHoliday, Examination, ClubActivity, PlacementCompany } from '../../types';
-import { getStoredAdminPassword, saveStoredAdminPassword } from '../../services/storage';
+import {
+  getStoredAdminPassword,
+  saveStoredAdminPassword,
+  getStoredPlaceComPassword,
+  saveStoredPlaceComPassword
+} from '../../services/storage';
 import { auth, signInAdminWithGoogle, signOutAdmin, getAccessToken } from '../../services/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { GOOGLE_SHEET_TEMPLATE_CSV } from '../../services/googleSheetsSync';
@@ -298,6 +303,27 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     setNewPasswordInput('');
     setConfirmPasswordInput('');
     notifySave('Admin password');
+  };
+
+  const [placeComPassword, setPlaceComPassword] = useState<string>(() => getStoredPlaceComPassword());
+  const [newPlaceComInput, setNewPlaceComInput] = useState<string>('');
+  const [placeComPwSuccess, setPlaceComPwSuccess] = useState<string>('');
+  const [placeComPwError, setPlaceComPwError] = useState<string>('');
+
+  const handleUpdatePlaceComPassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPlaceComPwError('');
+    setPlaceComPwSuccess('');
+    if (!newPlaceComInput.trim() || newPlaceComInput.trim().length < 4) {
+      setPlaceComPwError('Passcode must be at least 4 characters.');
+      return;
+    }
+    saveStoredPlaceComPassword(newPlaceComInput.trim());
+    setPlaceComPassword(newPlaceComInput.trim());
+    setPlaceComPwSuccess('Placement Committee passcode updated successfully!');
+    setNewPlaceComInput('');
+    notifySave('Placement Committee passcode');
+    setTimeout(() => setPlaceComPwSuccess(''), 4000);
   };
 
   const notifySave = (label: string) => {
@@ -849,6 +875,30 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     } catch (err: any) {
       setCloudSyncError(err?.message || 'Error deleting placement company');
       setTimeout(() => setCloudSyncError(null), 5000);
+    }
+  };
+
+  // Live Placements Google Sheet Sync
+  const [placementSheetUrl, setPlacementSheetUrl] = useState<string>(
+    () => sharedDataService.getAllData().placementsGoogleSheetUrl || ''
+  );
+  const [isPlacementSheetSyncing, setIsPlacementSheetSyncing] = useState<boolean>(false);
+  const [placementSheetMsg, setPlacementSheetMsg] = useState<string | null>(null);
+
+  const handleSyncPlacementSheet = async () => {
+    if (!placementSheetUrl.trim()) return;
+    setIsPlacementSheetSyncing(true);
+    setPlacementSheetMsg(null);
+    try {
+      await sharedDataService.updatePlacementsGoogleSheetConfig(placementSheetUrl.trim(), true);
+      const res = await sharedDataService.syncPlacementsFromGoogleSheet(placementSheetUrl.trim());
+      setSharedData(sharedDataService.getAllData());
+      setPlacementSheetMsg(`Successfully synced ${res.count} companies from Google Sheet!`);
+      notifySave('Placements from Google Sheet');
+    } catch (err: any) {
+      setPlacementSheetMsg(`Error: ${err?.message || 'Failed to sync with Google Sheet'}`);
+    } finally {
+      setIsPlacementSheetSyncing(false);
     }
   };
 
@@ -2307,6 +2357,89 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                       )}
                     </div>
 
+                    {/* DELEGATED ACCESS BANNER */}
+                    <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-xs text-neutral-800 dark:text-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+                          <ShieldCheck className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-neutral-950 dark:text-white">
+                              Delegated Placement Committee (PlaceCom) Access: Active
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 text-white">
+                              Safe RBAC
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-neutral-600 dark:text-neutral-400 mt-0.5">
+                            PlaceCom coordinators can access their dedicated portal using passcode:{' '}
+                            <code className="px-1.5 py-0.5 bg-white dark:bg-neutral-800 rounded font-mono font-bold text-blue-700 dark:text-blue-300">
+                              {placeComPassword}
+                            </code>
+                            . They cannot touch timetables, menus, exams, or admin settings.
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setActiveAdminTab('security' as any)}
+                        className="px-3 py-1.5 rounded-xl bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 shrink-0 self-start sm:self-auto transition-colors cursor-pointer"
+                      >
+                        Manage Passcode →
+                      </button>
+                    </div>
+
+                    {/* GOOGLE SHEET SYNC & DIRECT LINK STRIP (ALTERNATE SOLUTION) */}
+                    <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700 space-y-3 text-xs">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                          <span className="font-bold text-neutral-900 dark:text-white">
+                            Alternate Solution: Sync directly from Placement Google Sheet
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = `${window.location.origin}${window.location.pathname}#placecom`;
+                            navigator.clipboard.writeText(url);
+                            notifySave('1-Click Coordinator Link copied to clipboard');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 font-semibold cursor-pointer transition-colors self-start sm:self-auto"
+                        >
+                          <Copy className="w-3 h-3" />
+                          <span>Copy 1-Click PlaceCom URL</span>
+                        </button>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <input
+                          type="url"
+                          value={placementSheetUrl}
+                          onChange={(e) => setPlacementSheetUrl(e.target.value)}
+                          placeholder="Paste PlaceCom Google Sheet URL or Sheet ID..."
+                          className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={isPlacementSheetSyncing || !placementSheetUrl.trim()}
+                          onClick={handleSyncPlacementSheet}
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${isPlacementSheetSyncing ? 'animate-spin' : ''}`} />
+                          <span>{isPlacementSheetSyncing ? 'Syncing...' : 'Sync Sheet'}</span>
+                        </button>
+                      </div>
+
+                      {placementSheetMsg && (
+                        <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          {placementSheetMsg}
+                        </p>
+                      )}
+                    </div>
+
                     {/* ADD / EDIT COMPANY FORM */}
                     {isAddingPlacement && (
                       <motion.form
@@ -3405,6 +3538,70 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                       <p className="leading-relaxed">
                         If no custom password is set, the default initial passcode is configured in <code>src/config/appConfig.ts</code> under <code>ADMIN_DEFAULT_PASSWORD</code> (currently <code>'admin'</code>).
                       </p>
+                    </div>
+
+                    {/* DEDICATED PLACECOM PASSCODE SECTION */}
+                    <div className="mt-8 pt-6 border-t border-neutral-200 dark:border-neutral-800 space-y-4">
+                      <div>
+                        <h4 className="text-sm font-bold text-neutral-950 dark:text-white flex items-center gap-2">
+                          <Briefcase className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                          <span>Placement Committee (PlaceCom) Passcode</span>
+                        </h4>
+                        <p className="text-neutral-500 dark:text-neutral-400 mt-1 leading-relaxed text-xs">
+                          Share this dedicated passcode with student Placement Committee coordinators. They can manage visiting companies, schedule placement drives, and assign SPOCs without accessing your Master Admin controls.
+                        </p>
+                      </div>
+
+                      <div className="p-4 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 flex items-center justify-between">
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-neutral-400 tracking-wider">
+                            Active PlaceCom Passcode
+                          </span>
+                          <div className="font-mono text-sm font-bold text-blue-700 dark:text-blue-300 mt-0.5">
+                            {placeComPassword}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(placeComPassword);
+                            notifySave('PlaceCom passcode copied to clipboard');
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 transition-colors cursor-pointer"
+                        >
+                          Copy Passcode
+                        </button>
+                      </div>
+
+                      {placeComPwSuccess && (
+                        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 flex items-center gap-2 font-medium text-xs">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                          <span>{placeComPwSuccess}</span>
+                        </div>
+                      )}
+
+                      {placeComPwError && (
+                        <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 flex items-center gap-2 font-medium text-xs">
+                          <AlertCircle className="w-4 h-4 text-rose-600" />
+                          <span>{placeComPwError}</span>
+                        </div>
+                      )}
+
+                      <form onSubmit={handleUpdatePlaceComPassword} className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newPlaceComInput}
+                          onChange={(e) => setNewPlaceComInput(e.target.value)}
+                          placeholder="Set new PlaceCom passcode (e.g. placecom@nmims2026)"
+                          className="flex-1 px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 focus:outline-none focus:ring-1 focus:ring-blue-500 text-xs font-semibold"
+                        />
+                        <button
+                          type="submit"
+                          className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition-colors shrink-0 cursor-pointer shadow-xs"
+                        >
+                          Update Passcode
+                        </button>
+                      </form>
                     </div>
                   </div>
                 )}

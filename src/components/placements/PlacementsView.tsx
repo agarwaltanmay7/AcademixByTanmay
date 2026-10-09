@@ -23,12 +23,14 @@ interface PlacementsViewProps {
   placements: PlacementCompany[];
   currentDateString?: string;
   onOpenAdmin?: () => void;
+  onOpenPlaceCom?: () => void;
 }
 
 export const PlacementsView: React.FC<PlacementsViewProps> = ({
   placements = [],
   currentDateString = '2026-10-08',
-  onOpenAdmin
+  onOpenAdmin,
+  onOpenPlaceCom
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSector, setSelectedSector] = useState<string>('ALL');
@@ -94,6 +96,18 @@ export const PlacementsView: React.FC<PlacementsViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onOpenPlaceCom && (
+              <button
+                type="button"
+                onClick={onOpenPlaceCom}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-colors shadow-sm cursor-pointer"
+                title="Open Placement Committee Management Console"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-blue-200" />
+                <span>PlaceCom Portal</span>
+              </button>
+            )}
+
             <a
               href="https://app.joinsuperset.com"
               target="_blank"

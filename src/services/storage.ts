@@ -13,6 +13,7 @@ const STORAGE_KEYS = {
   PREFERENCES: 'academix_preferences',
   SIMULATED_TIME: 'academix_simulated_time',
   ADMIN_PASSWORD: 'academix_admin_password',
+  PLACECOM_PASSWORD: 'academix_placecom_password',
   USER_ATTENDANCE: 'academix_user_attendance'
 };
 
@@ -30,6 +31,23 @@ export function saveStoredAdminPassword(password: string): void {
     localStorage.setItem(STORAGE_KEYS.ADMIN_PASSWORD, password);
   } catch (err) {
     console.warn('Failed to save admin password', err);
+  }
+}
+
+// Placement Committee (PlaceCom) custom password management
+export function getStoredPlaceComPassword(): string {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.PLACECOM_PASSWORD) || APP_CONFIG.PLACECOM_DEFAULT_PASSWORD;
+  } catch {
+    return APP_CONFIG.PLACECOM_DEFAULT_PASSWORD;
+  }
+}
+
+export function saveStoredPlaceComPassword(password: string): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.PLACECOM_PASSWORD, password);
+  } catch (err) {
+    console.warn('Failed to save PlaceCom password', err);
   }
 }
 

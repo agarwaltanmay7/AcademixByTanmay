@@ -12,7 +12,8 @@ import {
   ChevronRight,
   TrendingUp,
   Building,
-  GraduationCap
+  GraduationCap,
+  Lock
 } from 'lucide-react';
 import { PlacementCompany } from '../../types';
 import { PlacementCompanyCard } from '../cards/PlacementCompanyCard';
@@ -22,13 +23,15 @@ interface SipPlacementsSectionProps {
   currentDateString?: string;
   onNavigateTab?: (tabId: any) => void;
   showAllInitially?: boolean;
+  onOpenPlaceCom?: () => void;
 }
 
 export const SipPlacementsSection: React.FC<SipPlacementsSectionProps> = ({
   placements = [],
   currentDateString = '2026-10-08',
   onNavigateTab,
-  showAllInitially = true
+  showAllInitially = true,
+  onOpenPlaceCom
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSector, setSelectedSector] = useState<string>('ALL');
@@ -124,7 +127,19 @@ export const SipPlacementsSection: React.FC<SipPlacementsSectionProps> = ({
         </div>
 
         {/* Top Badges / Navigation */}
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {onOpenPlaceCom && (
+            <button
+              type="button"
+              onClick={onOpenPlaceCom}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-xs font-semibold border border-blue-200 dark:border-blue-800 transition-colors cursor-pointer"
+              title="Placement Committee (PlaceCom) Coordinator Access"
+            >
+              <Lock className="w-3.5 h-3.5 text-blue-500" />
+              <span>PlaceCom Login</span>
+            </button>
+          )}
+
           <a
             href="https://app.joinsuperset.com"
             target="_blank"

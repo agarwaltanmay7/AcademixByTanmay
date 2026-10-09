@@ -1,19 +1,21 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, GraduationCap, Compass, ShieldCheck, ExternalLink, AlertCircle, Coffee } from 'lucide-react';
+import { ArrowRight, GraduationCap, Compass, ShieldCheck, ExternalLink, AlertCircle, Coffee, Briefcase } from 'lucide-react';
 
 interface LandingPageProps {
   onSelectFirstYear: () => void;
   onSelectSecondYear?: () => void;
   onOpenAdmin: () => void;
   onOpenFuel?: () => void;
+  onOpenPlaceCom?: () => void;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   onSelectFirstYear,
   onSelectSecondYear: _onSelectSecondYear,
   onOpenAdmin,
-  onOpenFuel
+  onOpenFuel,
+  onOpenPlaceCom
 }) => {
   return (
     <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 flex flex-col justify-between selection:bg-neutral-200 dark:selection:bg-neutral-800 transition-colors">
@@ -173,6 +175,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="flex items-center gap-3">
+            {onOpenPlaceCom && (
+              <button
+                onClick={onOpenPlaceCom}
+                className="text-neutral-500 hover:text-blue-600 dark:text-neutral-400 dark:hover:text-blue-400 transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-medium"
+              >
+                <Briefcase className="w-3.5 h-3.5 text-blue-500" />
+                <span>PlaceCom Portal</span>
+              </button>
+            )}
+
             <button
               onClick={onOpenAdmin}
               className="text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-medium"

@@ -25,7 +25,14 @@ import {
 import { TIMETABLE_VERSION, WEEKLY_TIMETABLE } from '../data/timetableData';
 import { db, auth, handleFirestoreError, OperationType } from './firebase';
 import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { fetchClubActivitiesFromGoogleSheet } from './googleSheetsSync';
+import {
+  fetchClubActivitiesFromGoogleSheet,
+  fetchPlacementsFromGoogleSheet
+} from './googleSheetsSync';
+import {
+  saveStoredPlaceComPassword,
+  getStoredPlaceComPassword
+} from './storage';
 
 export interface SharedCollegeData {
   menus: DailyMenu[];
@@ -42,6 +49,10 @@ export interface SharedCollegeData {
   clubsGoogleSheetUrl?: string;
   clubsGoogleSheetLastSynced?: string;
   clubsGoogleSheetAutoSync?: boolean;
+  placecomPassword?: string;
+  placementsGoogleSheetUrl?: string;
+  placementsGoogleSheetLastSynced?: string;
+  placementsGoogleSheetAutoSync?: boolean;
 }
 
 const SHARED_DATA_STORAGE_KEY = 'academix_shared_college_data_v2';
@@ -200,6 +211,23 @@ class DataService {
               }
               if (typeof docData.clubsGoogleSheetAutoSync === 'boolean') {
                 this.data.clubsGoogleSheetAutoSync = docData.clubsGoogleSheetAutoSync;
+                hasCloudUpdates = true;
+              }
+              if (typeof docData.placecomPassword === 'string') {
+                this.data.placecomPassword = docData.placecomPassword;
+                saveStoredPlaceComPassword(docData.placecomPassword);
+                hasCloudUpdates = true;
+              }
+              if (typeof docData.placementsGoogleSheetUrl === 'string') {
+                this.data.placementsGoogleSheetUrl = docData.placementsGoogleSheetUrl;
+                hasCloudUpdates = true;
+              }
+              if (typeof docData.placementsGoogleSheetLastSynced === 'string') {
+                this.data.placementsGoogleSheetLastSynced = docData.placementsGoogleSheetLastSynced;
+                hasCloudUpdates = true;
+              }
+              if (typeof docData.placementsGoogleSheetAutoSync === 'boolean') {
+                this.data.placementsGoogleSheetAutoSync = docData.placementsGoogleSheetAutoSync;
                 hasCloudUpdates = true;
               }
             }
@@ -561,17 +589,123 @@ class DataService {
 
     this.data.placements = cleanPlacements;
     this.saveToStorage();
+    this.notify();
     try {
       await setDoc(doc(db, 'college_sections', 'placements'), {
         sectionId: 'placements',
         items: cleanPlacements,
         updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'placecom'
+      });
+    } catch (error) {
+      console.warn('Firestore updatePlacements notice (saved locally and in memory):', error);
+    }
+  }
+
+  public async updatePlaceComPassword(password: string): Promise<void> {
+    const cleanPw = password.trim();
+    saveStoredPlaceComPassword(cleanPw);
+    this.data.placecomPassword = cleanPw;
+    this.saveToStorage();
+    this.notify();
+    try {
+      await setDoc(doc(db, 'college_sections', 'settings'), {
+        sectionId: 'settings',
+        studyMaterialDriveUrl: this.data.studyMaterialDriveUrl || '',
+        clubsGoogleSheetUrl: this.data.clubsGoogleSheetUrl || '',
+        clubsGoogleSheetAutoSync: Boolean(this.data.clubsGoogleSheetAutoSync),
+        clubsGoogleSheetLastSynced: this.data.clubsGoogleSheetLastSynced || '',
+        placecomPassword: cleanPw,
+        placementsGoogleSheetUrl: this.data.placementsGoogleSheetUrl || '',
+        placementsGoogleSheetAutoSync: Boolean(this.data.placementsGoogleSheetAutoSync),
+        placementsGoogleSheetLastSynced: this.data.placementsGoogleSheetLastSynced || '',
+        updatedAt: new Date().toISOString(),
         updatedBy: auth.currentUser?.email || 'admin'
       });
     } catch (error) {
-      console.warn('Firestore updatePlacements error (saved locally):', error);
-      throw error;
+      console.warn('Firestore updatePlaceComPassword notice (saved locally):', error);
     }
+  }
+
+  public async updatePlacementsGoogleSheetConfig(url: string, autoSync: boolean): Promise<void> {
+    this.data.placementsGoogleSheetUrl = url.trim();
+    this.data.placementsGoogleSheetAutoSync = autoSync;
+    this.saveToStorage();
+    this.notify();
+    try {
+      await setDoc(doc(db, 'college_sections', 'settings'), {
+        sectionId: 'settings',
+        studyMaterialDriveUrl: this.data.studyMaterialDriveUrl || '',
+        clubsGoogleSheetUrl: this.data.clubsGoogleSheetUrl || '',
+        clubsGoogleSheetAutoSync: Boolean(this.data.clubsGoogleSheetAutoSync),
+        clubsGoogleSheetLastSynced: this.data.clubsGoogleSheetLastSynced || '',
+        placecomPassword: this.data.placecomPassword || getStoredPlaceComPassword(),
+        placementsGoogleSheetUrl: url.trim(),
+        placementsGoogleSheetAutoSync: autoSync,
+        placementsGoogleSheetLastSynced: this.data.placementsGoogleSheetLastSynced || '',
+        updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+    } catch (error) {
+      console.warn('Firestore updatePlacementsGoogleSheetConfig error (saved locally):', error);
+    }
+  }
+
+  public async syncPlacementsFromGoogleSheet(
+    urlOrId?: string
+  ): Promise<{ placements: PlacementCompany[]; count: number; warnings: string[] }> {
+    const targetUrl = urlOrId || this.data.placementsGoogleSheetUrl;
+    if (!targetUrl) {
+      throw new Error('No Google Sheet URL provided. Please paste the PlaceCom Google Sheet URL.');
+    }
+
+    const result = await fetchPlacementsFromGoogleSheet(targetUrl);
+    if (result.error) {
+      throw new Error(result.error);
+    }
+
+    if (result.placements.length === 0) {
+      return { placements: this.data.placements, count: 0, warnings: result.warnings };
+    }
+
+    const sheetPlacements = result.placements;
+    const sheetIds = new Set(sheetPlacements.map((p) => p.id));
+
+    // Preserve non-sheet manual placements
+    const nonSheetPlacements = this.data.placements.filter(
+      (p) => !sheetIds.has(p.id) && !p.id.startsWith('place-sheet-')
+    );
+    const combined = [...sheetPlacements, ...nonSheetPlacements];
+
+    await this.updatePlacements(combined);
+
+    const nowIso = new Date().toISOString();
+    this.data.placementsGoogleSheetLastSynced = nowIso;
+    if (urlOrId && urlOrId !== this.data.placementsGoogleSheetUrl) {
+      this.data.placementsGoogleSheetUrl = urlOrId.trim();
+    }
+    this.saveToStorage();
+    this.notify();
+
+    try {
+      await setDoc(doc(db, 'college_sections', 'settings'), {
+        sectionId: 'settings',
+        studyMaterialDriveUrl: this.data.studyMaterialDriveUrl || '',
+        clubsGoogleSheetUrl: this.data.clubsGoogleSheetUrl || '',
+        clubsGoogleSheetAutoSync: Boolean(this.data.clubsGoogleSheetAutoSync),
+        clubsGoogleSheetLastSynced: this.data.clubsGoogleSheetLastSynced || '',
+        placecomPassword: this.data.placecomPassword || getStoredPlaceComPassword(),
+        placementsGoogleSheetUrl: this.data.placementsGoogleSheetUrl || '',
+        placementsGoogleSheetAutoSync: Boolean(this.data.placementsGoogleSheetAutoSync),
+        placementsGoogleSheetLastSynced: nowIso,
+        updatedAt: nowIso,
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+    } catch (err) {
+      console.warn('Firestore settings update warning:', err);
+    }
+
+    return { placements: combined, count: sheetPlacements.length, warnings: result.warnings };
   }
 
   public async updateDeadlines(deadlines: DeadlineItem[]): Promise<void> {

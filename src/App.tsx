@@ -62,6 +62,7 @@ import { SettingsModal } from './components/settings/SettingsModal';
 import { AdminModal } from './components/admin/AdminModal';
 import { AttendanceView } from './components/attendance/AttendanceView';
 import { PlacementsView } from './components/placements/PlacementsView';
+import { PlaceComPortalModal } from './components/placements/PlaceComPortalModal';
 import { FuelCreativityModal } from './components/modals/FuelCreativityModal';
 
 export default function App() {
@@ -98,6 +99,7 @@ export default function App() {
   };
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [isPlaceComOpen, setIsPlaceComOpen] = useState(false);
   const [isFuelModalOpen, setIsFuelModalOpen] = useState(false);
 
   // 3. Shared College Data
@@ -118,6 +120,24 @@ export default function App() {
       });
     }
   }, [sharedData.clubsGoogleSheetAutoSync, sharedData.clubsGoogleSheetUrl]);
+
+  useEffect(() => {
+    if (sharedData.placementsGoogleSheetAutoSync && sharedData.placementsGoogleSheetUrl) {
+      sharedDataService.syncPlacementsFromGoogleSheet().catch((err) => {
+        console.warn('Auto-sync from placements Google Sheet notice:', err);
+      });
+    }
+  }, [sharedData.placementsGoogleSheetAutoSync, sharedData.placementsGoogleSheetUrl]);
+
+  // Support 1-Click Direct PlaceCom Coordinator URL
+  useEffect(() => {
+    if (
+      window.location.hash.toLowerCase().includes('placecom') ||
+      window.location.search.toLowerCase().includes('placecom=true')
+    ) {
+      setIsPlaceComOpen(true);
+    }
+  }, []);
 
   // 4. User Personal Tasks & Attendance
   const [tasks, setTasks] = useState<StudentTask[]>(() => getStoredTasks());
@@ -332,8 +352,17 @@ export default function App() {
           onSelectSecondYear={handleSelectSecondYear}
           onOpenAdmin={() => setIsAdminOpen(true)}
           onOpenFuel={() => setIsFuelModalOpen(true)}
+          onOpenPlaceCom={() => setIsPlaceComOpen(true)}
         />
         <AdminModal isOpen={isAdminOpen} onClose={() => setIsAdminOpen(false)} />
+        <PlaceComPortalModal
+          isOpen={isPlaceComOpen}
+          onClose={() => setIsPlaceComOpen(false)}
+          placements={sharedData.placements}
+          onPlacementsUpdated={(updated) => {
+            setSharedData((prev) => ({ ...prev, placements: updated }));
+          }}
+        />
         <FuelCreativityModal isOpen={isFuelModalOpen} onClose={() => setIsFuelModalOpen(false)} />
       </>
     );
@@ -352,6 +381,14 @@ export default function App() {
           }}
         />
         <AdminModal isOpen={isAdminOpen} onClose={() => setIsAdminOpen(false)} />
+        <PlaceComPortalModal
+          isOpen={isPlaceComOpen}
+          onClose={() => setIsPlaceComOpen(false)}
+          placements={sharedData.placements}
+          onPlacementsUpdated={(updated) => {
+            setSharedData((prev) => ({ ...prev, placements: updated }));
+          }}
+        />
         <FuelCreativityModal isOpen={isFuelModalOpen} onClose={() => setIsFuelModalOpen(false)} />
       </>
     );
@@ -385,6 +422,7 @@ export default function App() {
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenAdmin={() => setIsAdminOpen(true)}
         onOpenFuel={() => setIsFuelModalOpen(true)}
+        onOpenPlaceCom={() => setIsPlaceComOpen(true)}
       />
 
       {/* Main Viewport Frame (Responsive: Mobile to Desktop 1440px) */}
@@ -425,6 +463,7 @@ export default function App() {
                 studyMaterialDriveUrl={sharedData.studyMaterialDriveUrl}
                 onNavigateTab={handleNavigateTab}
                 onToggleTaskStatus={handleToggleTaskStatus}
+                onOpenPlaceCom={() => setIsPlaceComOpen(true)}
               />
             )}
 
@@ -434,6 +473,7 @@ export default function App() {
                 placements={sharedData.placements}
                 currentDateString={dateTime.dateString}
                 onOpenAdmin={() => setIsAdminOpen(true)}
+                onOpenPlaceCom={() => setIsPlaceComOpen(true)}
               />
             )}
 
@@ -559,10 +599,6 @@ export default function App() {
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
-        onOpenAdmin={() => {
-          setIsSettingsOpen(false);
-          setIsAdminOpen(true);
-        }}
         currentTheme={theme}
         onThemeChange={handleThemeChange}
         currentDivision={division}
@@ -607,12 +643,30 @@ export default function App() {
           setDivision(null);
           setGroup(null);
         }}
+        onOpenAdmin={() => {
+          setIsSettingsOpen(false);
+          setIsAdminOpen(true);
+        }}
+        onOpenPlaceCom={() => {
+          setIsSettingsOpen(false);
+          setIsPlaceComOpen(true);
+        }}
       />
 
       {/* Admin Management Modal */}
       <AdminModal
         isOpen={isAdminOpen}
         onClose={() => setIsAdminOpen(false)}
+      />
+
+      {/* Placement Committee (PlaceCom) Delegated Access Modal */}
+      <PlaceComPortalModal
+        isOpen={isPlaceComOpen}
+        onClose={() => setIsPlaceComOpen(false)}
+        placements={sharedData.placements}
+        onPlacementsUpdated={(updated) => {
+          setSharedData((prev) => ({ ...prev, placements: updated }));
+        }}
       />
 
       {/* Fuel My Creativity Modal */}

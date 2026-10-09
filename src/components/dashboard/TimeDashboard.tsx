@@ -83,6 +83,7 @@ interface TimeDashboardProps {
   onLogAttendance?: (subjectName: string, status: 'attended' | 'missed') => void;
   onNavigateTab: (tab: TabId) => void;
   onToggleTaskStatus: (taskId: string) => void;
+  onOpenPlaceCom?: () => void;
 }
 
 export const TimeDashboard: React.FC<TimeDashboardProps> = ({
@@ -108,7 +109,8 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
   attendanceRecords,
   onLogAttendance,
   onNavigateTab,
-  onToggleTaskStatus
+  onToggleTaskStatus,
+  onOpenPlaceCom
 }) => {
   const getRecordForSubject = (subjectName: string) => {
     if (!attendanceRecords) return undefined;
@@ -242,6 +244,7 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
         placements={placements}
         currentDateString={dateString}
         onNavigateTab={onNavigateTab}
+        onOpenPlaceCom={onOpenPlaceCom}
       />
     );
   };

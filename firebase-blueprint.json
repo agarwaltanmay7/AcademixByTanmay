@@ -19,6 +19,25 @@
           "description": "Centralized Google Drive URL for academic materials.",
           "maxLength": 500
         },
+        "placecomPassword": {
+          "type": "string",
+          "description": "Delegated passcode for student Placement Committee access.",
+          "maxLength": 64
+        },
+        "placementsGoogleSheetUrl": {
+          "type": "string",
+          "description": "Live Google Sheet URL configured for SIP and Placements.",
+          "maxLength": 500
+        },
+        "placementsGoogleSheetLastSynced": {
+          "type": "string",
+          "description": "Timestamp when Placements Google Sheet was last synchronized.",
+          "maxLength": 64
+        },
+        "placementsGoogleSheetAutoSync": {
+          "type": "boolean",
+          "description": "Whether to auto-sync placements from Google Sheet on page load."
+        },
         "updatedAt": {
           "type": "string",
           "description": "ISO timestamp indicating when the admin last deployed this dataset.",

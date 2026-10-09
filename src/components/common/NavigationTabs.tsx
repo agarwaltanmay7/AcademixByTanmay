@@ -27,6 +27,7 @@ interface NavigationTabsProps {
   onOpenSettings?: () => void;
   onOpenAdmin?: () => void;
   onOpenFuel?: () => void;
+  onOpenPlaceCom?: () => void;
 }
 
 interface TabItem {
@@ -43,7 +44,8 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
   pendingTasksCount = 0,
   onOpenSettings,
   onOpenAdmin,
-  onOpenFuel
+  onOpenFuel,
+  onOpenPlaceCom
 }) => {
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
 
@@ -365,6 +367,22 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                       <span>Student Settings & Preferences</span>
                     </div>
                     <span>Open →</span>
+                  </button>
+                )}
+
+                {onOpenPlaceCom && (
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      onOpenPlaceCom();
+                    }}
+                    className="w-full flex items-center justify-between p-3 rounded-2xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-800 dark:text-blue-300 border border-blue-500/20 text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Briefcase className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <span>Placement Committee (PlaceCom) Portal</span>
+                    </div>
+                    <span>Access →</span>
                   </button>
                 )}
 

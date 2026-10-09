@@ -40,6 +40,10 @@ service cloud.firestore {
              (!('clubsGoogleSheetUrl' in data) || (data.clubsGoogleSheetUrl is string && data.clubsGoogleSheetUrl.size() <= 500)) &&
              (!('clubsGoogleSheetLastSynced' in data) || (data.clubsGoogleSheetLastSynced is string && data.clubsGoogleSheetLastSynced.size() <= 64)) &&
              (!('clubsGoogleSheetAutoSync' in data) || (data.clubsGoogleSheetAutoSync is bool)) &&
+             (!('placecomPassword' in data) || (data.placecomPassword is string && data.placecomPassword.size() <= 64)) &&
+             (!('placementsGoogleSheetUrl' in data) || (data.placementsGoogleSheetUrl is string && data.placementsGoogleSheetUrl.size() <= 500)) &&
+             (!('placementsGoogleSheetLastSynced' in data) || (data.placementsGoogleSheetLastSynced is string && data.placementsGoogleSheetLastSynced.size() <= 64)) &&
+             (!('placementsGoogleSheetAutoSync' in data) || (data.placementsGoogleSheetAutoSync is bool)) &&
              (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
     }
 

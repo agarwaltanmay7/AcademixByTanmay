@@ -21,6 +21,9 @@ export const APP_CONFIG = {
   // Master Admin Passcode (Configurable)
   ADMIN_DEFAULT_PASSWORD: 'Yamnat7@academix',
 
+  // Placement Committee Dedicated Passcode (Configurable by Admin)
+  PLACECOM_DEFAULT_PASSWORD: 'placecom@nmims2026',
+
   // Timezone configuration (Indian Standard Time)
   COLLEGE_TIMEZONE: 'Asia/Kolkata',
 

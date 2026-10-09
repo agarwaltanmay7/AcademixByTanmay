@@ -13,7 +13,8 @@ import {
   Users,
   Check,
   AlertTriangle,
-  ShieldCheck
+  ShieldCheck,
+  Briefcase
 } from 'lucide-react';
 import { APP_CONFIG, Division } from '../../config/appConfig';
 import { TimePeriod } from '../../types';
@@ -42,6 +43,7 @@ interface SettingsModalProps {
   groupMembers?: string[];
   onRerunOnboarding?: () => void;
   onOpenAdmin?: () => void;
+  onOpenPlaceCom?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -62,7 +64,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   availableGroups,
   groupMembers,
   onRerunOnboarding,
-  onOpenAdmin
+  onOpenAdmin,
+  onOpenPlaceCom
 }) => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [restoreStatus, setRestoreStatus] = useState<{ message: string; isError: boolean } | null>(null);
@@ -371,7 +374,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 )}
               </div>
 
-              {/* 6. ADMIN CONSOLE */}
+              {/* 6. COMMITTEES & ADMIN CONSOLES */}
+              {onOpenPlaceCom && (
+                <div className="pt-4 border-t border-neutral-100 dark:border-neutral-800">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                        Placement Committee (PlaceCom)
+                      </label>
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
+                        Delegated access for student PlaceCom coordinators to schedule drives, deadlines & SPOCs.
+                      </p>
+                    </div>
+
+                    <motion.button
+                      whileTap={{ scale: 0.96 }}
+                      onClick={() => {
+                        onClose();
+                        onOpenPlaceCom();
+                      }}
+                      className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs cursor-pointer shrink-0 ml-3"
+                    >
+                      <Briefcase className="w-3.5 h-3.5" />
+                      <span>PlaceCom Portal</span>
+                    </motion.button>
+                  </div>
+                </div>
+              )}
+
               {onOpenAdmin && (
                 <div className="pt-4 border-t border-neutral-100 dark:border-neutral-800">
                   <div className="flex items-center justify-between">
