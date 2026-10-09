@@ -15,7 +15,8 @@ import {
   Users,
   Compass,
   Zap,
-  Info
+  Info,
+  Briefcase
 } from 'lucide-react';
 import { Division } from '../../config/appConfig';
 import {
@@ -52,6 +53,8 @@ import { DeadlineCard } from '../cards/DeadlineCard';
 import { ActivityCard } from '../cards/ActivityCard';
 import { StudyMaterialCard } from '../cards/StudyMaterialCard';
 import { TabId } from '../common/NavigationTabs';
+import { PlacementCompany } from '../../types';
+import { SipPlacementsSection } from './SipPlacementsSection';
 
 interface TimeDashboardProps {
   division: Division;
@@ -74,6 +77,7 @@ interface TimeDashboardProps {
   exams: Examination[];
   groups: StudentGroup[];
   portals: PortalLink[];
+  placements?: PlacementCompany[];
   studyMaterialDriveUrl: string;
   attendanceRecords?: AttendanceRecord[];
   onLogAttendance?: (subjectName: string, status: 'attended' | 'missed') => void;
@@ -99,6 +103,7 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
   activities,
   exams,
   portals,
+  placements = [],
   studyMaterialDriveUrl,
   attendanceRecords,
   onLogAttendance,
@@ -228,6 +233,16 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
           </div>
         )}
       </div>
+    );
+  };
+
+  const renderSipPlacementsSection = () => {
+    return (
+      <SipPlacementsSection
+        placements={placements}
+        currentDateString={dateString}
+        onNavigateTab={onNavigateTab}
+      />
     );
   };
 
@@ -501,6 +516,23 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
           >
             <Users className="w-3.5 h-3.5 text-neutral-500" />
             <span>{groupName} Team</span>
+          </button>
+
+          <button
+            onClick={() => {
+              const el = document.getElementById('sip-placements-section');
+              if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                el.classList.add('ring-2', 'ring-blue-500');
+                setTimeout(() => el.classList.remove('ring-2', 'ring-blue-500'), 1500);
+              } else {
+                onNavigateTab('placements');
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-800 dark:text-blue-300 text-xs font-semibold border border-blue-500/20 transition-colors shrink-0 cursor-pointer min-h-[36px]"
+          >
+            <Briefcase className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <span>SIP & Placements ({placements.length})</span>
           </button>
 
           <button
@@ -993,7 +1025,12 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
         </div>
       )}
 
-      {/* 3. PROMINENT STUDY MATERIAL & CASE DRIVE */}
+      {/* 3. DEDICATED SIP & PLACEMENTS SECTION FOR FIRST YEAR DASHBOARD */}
+      <div id="sip-placements-section" className="mt-8 sm:mt-10 scroll-mt-24">
+        {renderSipPlacementsSection()}
+      </div>
+
+      {/* 4. PROMINENT STUDY MATERIAL & CASE DRIVE */}
       <StudyMaterialCard driveUrl={studyMaterialDriveUrl} />
     </motion.div>
   );

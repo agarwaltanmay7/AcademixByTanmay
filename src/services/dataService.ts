@@ -7,7 +7,8 @@ import {
   CollegeHoliday,
   Examination,
   ImportantContact,
-  PortalLink
+  PortalLink,
+  PlacementCompany
 } from '../types';
 import {
   INITIAL_MENUS,
@@ -18,11 +19,13 @@ import {
   INITIAL_HOLIDAYS,
   INITIAL_EXAMINATIONS,
   INITIAL_CONTACTS,
-  INITIAL_PORTALS
+  INITIAL_PORTALS,
+  INITIAL_PLACEMENTS
 } from '../data/initialData';
 import { TIMETABLE_VERSION, WEEKLY_TIMETABLE } from '../data/timetableData';
 import { db, auth, handleFirestoreError, OperationType } from './firebase';
 import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { fetchClubActivitiesFromGoogleSheet } from './googleSheetsSync';
 
 export interface SharedCollegeData {
   menus: DailyMenu[];
@@ -34,7 +37,11 @@ export interface SharedCollegeData {
   examinations: Examination[];
   contacts: ImportantContact[];
   portals: PortalLink[];
+  placements: PlacementCompany[];
   studyMaterialDriveUrl: string;
+  clubsGoogleSheetUrl?: string;
+  clubsGoogleSheetLastSynced?: string;
+  clubsGoogleSheetAutoSync?: boolean;
 }
 
 const SHARED_DATA_STORAGE_KEY = 'academix_shared_college_data_v2';
@@ -88,6 +95,11 @@ class DataService {
             hasUpdated = true;
           }
 
+          if (!parsed.placements || !Array.isArray(parsed.placements) || parsed.placements.length === 0) {
+            parsed.placements = INITIAL_PLACEMENTS;
+            hasUpdated = true;
+          }
+
           if (!parsed.studyMaterialDriveUrl || parsed.studyMaterialDriveUrl.includes('1nmims-hyd-mba-resources')) {
             parsed.studyMaterialDriveUrl = 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10?usp=sharing';
             hasUpdated = true;
@@ -118,7 +130,11 @@ class DataService {
       examinations: INITIAL_EXAMINATIONS,
       contacts: INITIAL_CONTACTS,
       portals: INITIAL_PORTALS,
-      studyMaterialDriveUrl: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10?usp=sharing'
+      placements: INITIAL_PLACEMENTS,
+      studyMaterialDriveUrl: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10?usp=sharing',
+      clubsGoogleSheetUrl: '',
+      clubsGoogleSheetLastSynced: '',
+      clubsGoogleSheetAutoSync: false
     };
   }
 
@@ -166,9 +182,24 @@ class DataService {
             } else if (id === 'portals' && Array.isArray(docData.items)) {
               this.data.portals = docData.items;
               hasCloudUpdates = true;
+            } else if (id === 'placements' && Array.isArray(docData.items)) {
+              this.data.placements = docData.items;
+              hasCloudUpdates = true;
             } else if (id === 'settings') {
               if (typeof docData.studyMaterialDriveUrl === 'string') {
                 this.data.studyMaterialDriveUrl = docData.studyMaterialDriveUrl;
+                hasCloudUpdates = true;
+              }
+              if (typeof docData.clubsGoogleSheetUrl === 'string') {
+                this.data.clubsGoogleSheetUrl = docData.clubsGoogleSheetUrl;
+                hasCloudUpdates = true;
+              }
+              if (typeof docData.clubsGoogleSheetLastSynced === 'string') {
+                this.data.clubsGoogleSheetLastSynced = docData.clubsGoogleSheetLastSynced;
+                hasCloudUpdates = true;
+              }
+              if (typeof docData.clubsGoogleSheetAutoSync === 'boolean') {
+                this.data.clubsGoogleSheetAutoSync = docData.clubsGoogleSheetAutoSync;
                 hasCloudUpdates = true;
               }
             }
@@ -374,12 +405,86 @@ class DataService {
       await setDoc(doc(db, 'college_sections', 'settings'), {
         sectionId: 'settings',
         studyMaterialDriveUrl: url,
+        clubsGoogleSheetUrl: this.data.clubsGoogleSheetUrl || '',
+        clubsGoogleSheetAutoSync: Boolean(this.data.clubsGoogleSheetAutoSync),
+        clubsGoogleSheetLastSynced: this.data.clubsGoogleSheetLastSynced || '',
         updatedAt: new Date().toISOString(),
         updatedBy: auth.currentUser?.email || 'admin'
       });
     } catch (error) {
       console.warn('Firestore updateStudyMaterialUrl error (saved locally):', error);
     }
+  }
+
+  public async updateClubsGoogleSheetConfig(url: string, autoSync: boolean = false): Promise<void> {
+    this.data.clubsGoogleSheetUrl = url.trim();
+    this.data.clubsGoogleSheetAutoSync = autoSync;
+    this.saveToStorage();
+    try {
+      await setDoc(doc(db, 'college_sections', 'settings'), {
+        sectionId: 'settings',
+        studyMaterialDriveUrl: this.data.studyMaterialDriveUrl || '',
+        clubsGoogleSheetUrl: url.trim(),
+        clubsGoogleSheetAutoSync: autoSync,
+        clubsGoogleSheetLastSynced: this.data.clubsGoogleSheetLastSynced || '',
+        updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+    } catch (error) {
+      console.warn('Firestore updateClubsGoogleSheetConfig error (saved locally):', error);
+    }
+  }
+
+  public async syncActivitiesFromGoogleSheet(
+    urlOrId?: string
+  ): Promise<{ activities: ClubActivity[]; count: number; warnings: string[] }> {
+    const targetUrl = urlOrId || this.data.clubsGoogleSheetUrl;
+    if (!targetUrl) {
+      throw new Error('No Google Sheet URL provided or configured.');
+    }
+
+    const result = await fetchClubActivitiesFromGoogleSheet(targetUrl);
+    if (result.error) {
+      throw new Error(result.error);
+    }
+
+    if (result.activities.length === 0) {
+      return { activities: this.data.activities, count: 0, warnings: result.warnings };
+    }
+
+    const sheetActivities = result.activities;
+    const sheetIds = new Set(sheetActivities.map((a) => a.id));
+
+    // Preserve non-sheet manual activities
+    const nonSheetActivities = this.data.activities.filter(
+      (a) => !sheetIds.has(a.id) && !a.id.startsWith('act-sheet-')
+    );
+    const combined = [...sheetActivities, ...nonSheetActivities];
+
+    await this.updateActivities(combined);
+
+    const nowIso = new Date().toISOString();
+    this.data.clubsGoogleSheetLastSynced = nowIso;
+    if (urlOrId && urlOrId !== this.data.clubsGoogleSheetUrl) {
+      this.data.clubsGoogleSheetUrl = urlOrId.trim();
+    }
+    this.saveToStorage();
+
+    try {
+      await setDoc(doc(db, 'college_sections', 'settings'), {
+        sectionId: 'settings',
+        studyMaterialDriveUrl: this.data.studyMaterialDriveUrl || '',
+        clubsGoogleSheetUrl: this.data.clubsGoogleSheetUrl || '',
+        clubsGoogleSheetAutoSync: Boolean(this.data.clubsGoogleSheetAutoSync),
+        clubsGoogleSheetLastSynced: nowIso,
+        updatedAt: nowIso,
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+    } catch (error) {
+      console.warn('Failed to update settings sync timestamp to Firestore:', error);
+    }
+
+    return { activities: combined, count: sheetActivities.length, warnings: result.warnings };
   }
 
   public async updateActivities(activities: ClubActivity[]): Promise<void> {
@@ -415,6 +520,60 @@ class DataService {
     }
   }
 
+  public getPlacements(): PlacementCompany[] {
+    return this.data.placements || [];
+  }
+
+  public async updatePlacements(placements: PlacementCompany[]): Promise<void> {
+    const cleanPlacements: PlacementCompany[] = placements.map((p) => {
+      const clean: PlacementCompany = {
+        id: p.id || 'place-' + Date.now(),
+        companyName: p.companyName || '',
+        sector: p.sector || 'General Management',
+        role: p.role || 'Summer Intern',
+        stipendOrCtc: p.stipendOrCtc || '',
+        location: p.location || '',
+        eligibility: p.eligibility || 'First Year MBA',
+        driveDate: p.driveDate || '',
+        driveTime: p.driveTime || '',
+        driveVenue: p.driveVenue || '',
+        driveScheduleNotes: p.driveScheduleNotes || '',
+        formDeadlineDate: p.formDeadlineDate || '',
+        formDeadlineTime: p.formDeadlineTime || '',
+        spoc: {
+          name: p.spoc?.name || 'PlaceCom Coordinator',
+          role: p.spoc?.role || 'Placement SPOC',
+          phone: p.spoc?.phone || '',
+          email: p.spoc?.email || '',
+          roomOrLocation: p.spoc?.roomOrLocation || ''
+        },
+        status: p.status || 'Applications Open',
+        batchTarget: p.batchTarget || 'first_year',
+        isImportant: Boolean(p.isImportant)
+      };
+      if (p.logoUrl?.trim()) clean.logoUrl = p.logoUrl.trim();
+      if (p.applicationLink?.trim()) clean.applicationLink = p.applicationLink.trim();
+      if (p.jobDescriptionLink?.trim()) clean.jobDescriptionLink = p.jobDescriptionLink.trim();
+      if (p.pptLink?.trim()) clean.pptLink = p.pptLink.trim();
+      if (p.websiteLink?.trim()) clean.websiteLink = p.websiteLink.trim();
+      return clean;
+    });
+
+    this.data.placements = cleanPlacements;
+    this.saveToStorage();
+    try {
+      await setDoc(doc(db, 'college_sections', 'placements'), {
+        sectionId: 'placements',
+        items: cleanPlacements,
+        updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+    } catch (error) {
+      console.warn('Firestore updatePlacements error (saved locally):', error);
+      throw error;
+    }
+  }
+
   public async updateDeadlines(deadlines: DeadlineItem[]): Promise<void> {
     this.data.deadlines = deadlines;
     this.saveToStorage();
@@ -442,6 +601,7 @@ class DataService {
       this.updateExaminations(this.data.examinations),
       this.updateContacts(this.data.contacts),
       this.updatePortals(this.data.portals),
+      this.updatePlacements(this.data.placements),
       this.updateStudyMaterialUrl(this.data.studyMaterialDriveUrl)
     ]);
   }
@@ -458,6 +618,7 @@ class DataService {
       examinations: INITIAL_EXAMINATIONS,
       contacts: INITIAL_CONTACTS,
       portals: INITIAL_PORTALS,
+      placements: INITIAL_PLACEMENTS,
       studyMaterialDriveUrl: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10?usp=sharing'
     };
     this.saveToStorage();

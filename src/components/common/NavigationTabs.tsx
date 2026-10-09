@@ -14,10 +14,11 @@ import {
   Settings,
   ShieldCheck,
   Coffee,
-  Target
+  Target,
+  Briefcase
 } from 'lucide-react';
 
-export type TabId = 'today' | 'timetable' | 'tasks' | 'menu' | 'group' | 'exams' | 'directory' | 'attendance';
+export type TabId = 'today' | 'timetable' | 'attendance' | 'placements' | 'tasks' | 'menu' | 'group' | 'exams' | 'directory';
 
 interface NavigationTabsProps {
   activeTab: TabId;
@@ -50,6 +51,7 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
     { id: 'today', label: 'Today', icon: Compass },
     { id: 'timetable', label: 'Timetable', icon: CalendarDays },
     { id: 'attendance', label: 'Attendance', icon: Target },
+    { id: 'placements', label: 'SIP & Placements', icon: Briefcase },
     { id: 'tasks', label: 'Tasks', icon: CheckSquare, badge: pendingTasksCount > 0 ? pendingTasksCount : undefined },
     { id: 'menu', label: 'Menu', icon: UtensilsCrossed },
     { id: 'group', label: 'My Group', icon: Users },
@@ -65,13 +67,14 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
   ];
 
   const moreTabs: TabItem[] = [
+    { id: 'placements', label: 'SIP & Placements', shortLabel: 'SIP & Placements', icon: Briefcase },
     { id: 'tasks', label: 'Tasks & Case Study Pre-reads', shortLabel: 'Tasks', icon: CheckSquare, badge: pendingTasksCount > 0 ? pendingTasksCount : undefined },
     { id: 'group', label: 'My Group & Team Project', shortLabel: 'My Group', icon: Users },
     { id: 'exams', label: 'Exams, Holidays & Events', shortLabel: 'Events', icon: Award },
     { id: 'directory', label: 'Campus Directory & Portals', shortLabel: 'Directory', icon: BookOpen }
   ];
 
-  const isMoreActive = ['tasks', 'group', 'exams', 'directory'].includes(activeTab);
+  const isMoreActive = ['placements', 'tasks', 'group', 'exams', 'directory'].includes(activeTab);
 
   const handleSelectMoreTab = (tabId: TabId) => {
     onTabChange(tabId);

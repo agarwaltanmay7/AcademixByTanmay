@@ -27,14 +27,28 @@ import {
   MapPin,
   BookOpen,
   Pencil,
-  ExternalLink
+  ExternalLink,
+  FileSpreadsheet,
+  RefreshCw,
+  Copy,
+  Check,
+  Download,
+  Info,
+  Briefcase,
+  Building
 } from 'lucide-react';
 import { sharedDataService, SharedCollegeData } from '../../services/dataService';
 import { APP_CONFIG, Division } from '../../config/appConfig';
-import { ClassSession, CollegeHoliday, Examination, ClubActivity } from '../../types';
+import { ClassSession, CollegeHoliday, Examination, ClubActivity, PlacementCompany } from '../../types';
 import { getStoredAdminPassword, saveStoredAdminPassword } from '../../services/storage';
-import { auth, signInAdminWithGoogle, signOutAdmin } from '../../services/firebase';
+import { auth, signInAdminWithGoogle, signOutAdmin, getAccessToken } from '../../services/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
+import { GOOGLE_SHEET_TEMPLATE_CSV } from '../../services/googleSheetsSync';
+import {
+  createClubEventsSpreadsheet,
+  listUserSpreadsheets,
+  GoogleDriveSpreadsheet
+} from '../../services/googleWorkspaceService';
 
 interface AdminModalProps {
   isOpen: boolean;
@@ -123,9 +137,51 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
   const [activityFormError, setActivityFormError] = useState<string>('');
   const [isActivitySubmitting, setIsActivitySubmitting] = useState<boolean>(false);
 
+  // Clubs & Committees Google Sheet Sync State
+  const [sheetUrlInput, setSheetUrlInput] = useState<string>(sharedDataService.getAllData().clubsGoogleSheetUrl || '');
+  const [isSheetSyncing, setIsSheetSyncing] = useState<boolean>(false);
+  const [isCreatingSheet, setIsCreatingSheet] = useState<boolean>(false);
+  const [isListingDriveSheets, setIsListingDriveSheets] = useState<boolean>(false);
+  const [driveSheetsList, setDriveSheetsList] = useState<GoogleDriveSpreadsheet[]>([]);
+  const [showDrivePicker, setShowDrivePicker] = useState<boolean>(false);
+  const [sheetSyncSuccess, setSheetSyncSuccess] = useState<string | null>(null);
+  const [sheetSyncError, setSheetSyncError] = useState<string | null>(null);
+  const [sheetAutoSync, setSheetAutoSync] = useState<boolean>(Boolean(sharedDataService.getAllData().clubsGoogleSheetAutoSync));
+  const [showSheetInstructions, setShowSheetInstructions] = useState<boolean>(false);
+  const [isCopiedTemplate, setIsCopiedTemplate] = useState<boolean>(false);
+
   const [activeAdminTab, setActiveAdminTab] = useState<
-    'menus' | 'timetable' | 'groups' | 'clubs' | 'exams' | 'holidays' | 'contacts' | 'config' | 'security'
+    'menus' | 'timetable' | 'groups' | 'clubs' | 'placements' | 'exams' | 'holidays' | 'contacts' | 'config' | 'security'
   >('menus');
+
+  // SIP & Placements Form State
+  const [isAddingPlacement, setIsAddingPlacement] = useState<boolean>(false);
+  const [editingPlacementId, setEditingPlacementId] = useState<string | null>(null);
+  const [placeCompanyName, setPlaceCompanyName] = useState<string>('');
+  const [placeSector, setPlaceSector] = useState<string>('Management Consulting');
+  const [placeRole, setPlaceRole] = useState<string>('Summer Associate');
+  const [placeStipend, setPlaceStipend] = useState<string>('₹2,00,000 / month');
+  const [placeLocation, setPlaceLocation] = useState<string>('Mumbai / Bengaluru');
+  const [placeEligibility, setPlaceEligibility] = useState<string>('All First Year MBA');
+  const [placeDriveDate, setPlaceDriveDate] = useState<string>('2026-10-25');
+  const [placeDriveTime, setPlaceDriveTime] = useState<string>('09:00 AM onwards');
+  const [placeDriveVenue, setPlaceDriveVenue] = useState<string>('Campus Placement Cell');
+  const [placeDriveNotes, setPlaceDriveNotes] = useState<string>('');
+  const [placeFormDeadlineDate, setPlaceFormDeadlineDate] = useState<string>('2026-10-20');
+  const [placeFormDeadlineTime, setPlaceFormDeadlineTime] = useState<string>('23:59');
+  const [placeAppUrl, setPlaceAppUrl] = useState<string>('');
+  const [placeJdUrl, setPlaceJdUrl] = useState<string>('');
+  const [placePptUrl, setPlacePptUrl] = useState<string>('');
+  const [placeWebsiteUrl, setPlaceWebsiteUrl] = useState<string>('');
+  const [placeSpocName, setPlaceSpocName] = useState<string>('');
+  const [placeSpocRole, setPlaceSpocRole] = useState<string>('Senior PlaceCom SPOC');
+  const [placeSpocPhone, setPlaceSpocPhone] = useState<string>('');
+  const [placeSpocEmail, setPlaceSpocEmail] = useState<string>('');
+  const [placeSpocRoom, setPlaceSpocRoom] = useState<string>('');
+  const [placeStatus, setPlaceStatus] = useState<PlacementCompany['status']>('Applications Open');
+  const [placeIsImportant, setPlaceIsImportant] = useState<boolean>(false);
+  const [placementFormError, setPlacementFormError] = useState<string>('');
+  const [isPlacementSubmitting, setIsPlacementSubmitting] = useState<boolean>(false);
 
   const [sharedData, setSharedData] = useState<SharedCollegeData>(sharedDataService.getAllData());
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
@@ -515,6 +571,284 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     } catch (err: any) {
       setCloudSyncError(err?.message || 'Error deleting club event');
       setTimeout(() => setCloudSyncError(null), 5000);
+      setSharedData(sharedDataService.getAllData());
+      notifySave(`Event ${title ? `'${title}' ` : ''}deleted locally`);
+    }
+  };
+
+  const handleSyncGoogleSheet = async () => {
+    const targetUrl = sheetUrlInput.trim() || sharedData.clubsGoogleSheetUrl?.trim();
+    if (!targetUrl) {
+      setSheetSyncError('Please enter a Google Sheet URL or ID.');
+      return;
+    }
+    setIsSheetSyncing(true);
+    setSheetSyncError(null);
+    setSheetSyncSuccess(null);
+
+    try {
+      const res = await sharedDataService.syncActivitiesFromGoogleSheet(targetUrl);
+      setSharedData(sharedDataService.getAllData());
+      setSheetSyncSuccess(`Successfully imported & broadcasted ${res.count} events from Google Sheet! Live across all devices.`);
+      notifySave(`Synced ${res.count} events from Google Sheet`);
+      setTimeout(() => setSheetSyncSuccess(null), 6000);
+    } catch (err: any) {
+      setSheetSyncError(err?.message || 'Failed to sync with Google Sheet. Ensure the sheet has "Anyone with the link can view" enabled.');
+      setTimeout(() => setSheetSyncError(null), 8000);
+    } finally {
+      setIsSheetSyncing(false);
+    }
+  };
+
+  const handleSaveSheetConfig = async () => {
+    try {
+      await sharedDataService.updateClubsGoogleSheetConfig(sheetUrlInput.trim(), sheetAutoSync);
+      setSharedData(sharedDataService.getAllData());
+      notifySave('Google Sheet settings saved successfully');
+    } catch (err: any) {
+      setSheetSyncError(err?.message || 'Error saving settings');
+    }
+  };
+
+  const handleCopySheetTemplate = () => {
+    navigator.clipboard.writeText(GOOGLE_SHEET_TEMPLATE_CSV);
+    setIsCopiedTemplate(true);
+    setTimeout(() => setIsCopiedTemplate(false), 2500);
+  };
+
+  const handleDownloadStarterCsv = () => {
+    const blob = new Blob([GOOGLE_SHEET_TEMPLATE_CSV], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Academix_Clubs_and_Committees_Template.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCreateSheetInDrive = async () => {
+    let token = await getAccessToken();
+    if (!token && !adminUser) {
+      try {
+        await signInAdminWithGoogle();
+        token = await getAccessToken();
+      } catch (e: any) {
+        setSheetSyncError('Please sign in with Google to create the sheet in your Google Drive.');
+        return;
+      }
+    }
+    token = await getAccessToken();
+    if (!token) {
+      setSheetSyncError('Google authentication required. Click "Sign in with Google" at top right of Admin modal.');
+      return;
+    }
+
+    setIsCreatingSheet(true);
+    setSheetSyncError(null);
+    setSheetSyncSuccess(null);
+    try {
+      const res = await createClubEventsSpreadsheet(token);
+      setSheetUrlInput(res.spreadsheetUrl);
+      await sharedDataService.updateClubsGoogleSheetConfig(res.spreadsheetUrl, true);
+      // Automatically run first sync
+      await sharedDataService.syncActivitiesFromGoogleSheet(res.spreadsheetUrl);
+      setSharedData(sharedDataService.getAllData());
+      setSheetSyncSuccess(`Google Sheet "${res.title}" created in your Google Drive! Linked and synced.`);
+      notifySave('Created & linked Google Sheet in your Drive');
+    } catch (err: any) {
+      setSheetSyncError(err?.message || 'Failed to create Google Sheet in Drive');
+    } finally {
+      setIsCreatingSheet(false);
+    }
+  };
+
+  const handleFetchDriveSheets = async () => {
+    let token = await getAccessToken();
+    if (!token && !adminUser) {
+      try {
+        await signInAdminWithGoogle();
+        token = await getAccessToken();
+      } catch (e: any) {
+        setSheetSyncError('Please sign in with Google to browse your Google Drive spreadsheets.');
+        return;
+      }
+    }
+    token = await getAccessToken();
+    if (!token) {
+      setSheetSyncError('Please sign in with Google to view your spreadsheets.');
+      return;
+    }
+
+    setIsListingDriveSheets(true);
+    setSheetSyncError(null);
+    try {
+      const sheets = await listUserSpreadsheets(token);
+      setDriveSheetsList(sheets);
+      setShowDrivePicker(true);
+      if (sheets.length === 0) {
+        setSheetSyncSuccess('No existing spreadsheets found in Drive. Click "Create in Google Drive" to make one!');
+      }
+    } catch (err: any) {
+      setSheetSyncError(err?.message || 'Failed to list Google Spreadsheets from your Drive');
+    } finally {
+      setIsListingDriveSheets(false);
+    }
+  };
+
+  // SIP & Placements Handlers
+  const handleOpenAddPlacement = () => {
+    setPlacementFormError('');
+    setEditingPlacementId(null);
+    setPlaceCompanyName('');
+    setPlaceSector('Management Consulting');
+    setPlaceRole('Summer Associate');
+    setPlaceStipend('₹2,00,000 / month');
+    setPlaceLocation('Mumbai / Bengaluru');
+    setPlaceEligibility('All First Year MBA');
+    setPlaceDriveDate('2026-10-25');
+    setPlaceDriveTime('09:00 AM onwards');
+    setPlaceDriveVenue('Campus Placement Cell');
+    setPlaceDriveNotes('');
+    setPlaceFormDeadlineDate('2026-10-20');
+    setPlaceFormDeadlineTime('23:59');
+    setPlaceAppUrl('');
+    setPlaceJdUrl('');
+    setPlacePptUrl('');
+    setPlaceWebsiteUrl('');
+    setPlaceSpocName('');
+    setPlaceSpocRole('Senior PlaceCom SPOC');
+    setPlaceSpocPhone('');
+    setPlaceSpocEmail('');
+    setPlaceSpocRoom('');
+    setPlaceStatus('Applications Open');
+    setPlaceIsImportant(false);
+    setIsAddingPlacement(true);
+  };
+
+  const handleOpenEditPlacement = (p: PlacementCompany) => {
+    setPlacementFormError('');
+    setEditingPlacementId(p.id);
+    setPlaceCompanyName(p.companyName);
+    setPlaceSector(p.sector);
+    setPlaceRole(p.role);
+    setPlaceStipend(p.stipendOrCtc || '');
+    setPlaceLocation(p.location || '');
+    setPlaceEligibility(p.eligibility || '');
+    setPlaceDriveDate(p.driveDate);
+    setPlaceDriveTime(p.driveTime || '');
+    setPlaceDriveVenue(p.driveVenue || '');
+    setPlaceDriveNotes(p.driveScheduleNotes || '');
+    setPlaceFormDeadlineDate(p.formDeadlineDate);
+    setPlaceFormDeadlineTime(p.formDeadlineTime || '');
+    setPlaceAppUrl(p.applicationLink || '');
+    setPlaceJdUrl(p.jobDescriptionLink || '');
+    setPlacePptUrl(p.pptLink || '');
+    setPlaceWebsiteUrl(p.websiteLink || '');
+    setPlaceSpocName(p.spoc?.name || '');
+    setPlaceSpocRole(p.spoc?.role || '');
+    setPlaceSpocPhone(p.spoc?.phone || '');
+    setPlaceSpocEmail(p.spoc?.email || '');
+    setPlaceSpocRoom(p.spoc?.roomOrLocation || '');
+    setPlaceStatus(p.status);
+    setPlaceIsImportant(Boolean(p.isImportant));
+    setIsAddingPlacement(true);
+  };
+
+  const handleSavePlacement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!placeCompanyName.trim()) {
+      setPlacementFormError('Please enter the Company Name.');
+      return;
+    }
+    if (!placeRole.trim()) {
+      setPlacementFormError('Please specify the Job Role / Title.');
+      return;
+    }
+    if (!placeDriveDate) {
+      setPlacementFormError('Please specify the Placement Drive Date.');
+      return;
+    }
+    if (!placeFormDeadlineDate) {
+      setPlacementFormError('Please specify the Application Form Deadline Date.');
+      return;
+    }
+    if (!placeSpocName.trim()) {
+      setPlacementFormError('Please specify the Company SPOC name.');
+      return;
+    }
+
+    const payload: PlacementCompany = {
+      id: editingPlacementId || 'place-' + Date.now(),
+      companyName: placeCompanyName.trim(),
+      sector: placeSector.trim() || 'General Management',
+      role: placeRole.trim(),
+      stipendOrCtc: placeStipend.trim(),
+      location: placeLocation.trim(),
+      eligibility: placeEligibility.trim() || 'First Year MBA',
+      driveDate: placeDriveDate,
+      driveTime: placeDriveTime.trim(),
+      driveVenue: placeDriveVenue.trim(),
+      driveScheduleNotes: placeDriveNotes.trim(),
+      formDeadlineDate: placeFormDeadlineDate,
+      formDeadlineTime: placeFormDeadlineTime.trim() || '23:59',
+      spoc: {
+        name: placeSpocName.trim(),
+        role: placeSpocRole.trim() || 'PlaceCom Coordinator',
+        phone: placeSpocPhone.trim(),
+        email: placeSpocEmail.trim(),
+        roomOrLocation: placeSpocRoom.trim()
+      },
+      status: placeStatus,
+      batchTarget: 'first_year',
+      isImportant: placeIsImportant
+    };
+
+    if (placeAppUrl.trim()) payload.applicationLink = placeAppUrl.trim();
+    if (placeJdUrl.trim()) payload.jobDescriptionLink = placeJdUrl.trim();
+    if (placePptUrl.trim()) payload.pptLink = placePptUrl.trim();
+    if (placeWebsiteUrl.trim()) payload.websiteLink = placeWebsiteUrl.trim();
+
+    setIsPlacementSubmitting(true);
+    setPlacementFormError('');
+
+    const currentPlacements = sharedDataService.getPlacements();
+    let updated: PlacementCompany[];
+    if (editingPlacementId) {
+      updated = currentPlacements.map((p) => (p.id === editingPlacementId ? payload : p));
+    } else {
+      updated = [payload, ...currentPlacements];
+    }
+
+    try {
+      await sharedDataService.updatePlacements(updated);
+      setSharedData(sharedDataService.getAllData());
+      notifySave(
+        editingPlacementId
+          ? `Company '${payload.companyName}' details updated & broadcasted!`
+          : `Company '${payload.companyName}' added to SIP & Placements!`
+      );
+      setIsAddingPlacement(false);
+      setEditingPlacementId(null);
+    } catch (err: any) {
+      setCloudSyncError(err?.message || 'Error saving placement company');
+      setTimeout(() => setCloudSyncError(null), 5000);
+    } finally {
+      setIsPlacementSubmitting(false);
+    }
+  };
+
+  const handleDeletePlacement = async (id: string, name?: string) => {
+    const currentPlacements = sharedDataService.getPlacements();
+    const updated = currentPlacements.filter((p) => p.id !== id);
+    try {
+      await sharedDataService.updatePlacements(updated);
+      setSharedData(sharedDataService.getAllData());
+      notifySave(`Company ${name ? `'${name}' ` : ''}removed from Placements`);
+    } catch (err: any) {
+      setCloudSyncError(err?.message || 'Error deleting placement company');
+      setTimeout(() => setCloudSyncError(null), 5000);
     }
   };
 
@@ -835,6 +1169,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                     { id: 'timetable', label: 'Division Timetables', icon: Calendar },
                     { id: 'groups', label: 'Student Groups', icon: Users },
                     { id: 'clubs', label: 'Clubs & Events', icon: Sparkles },
+                    { id: 'placements', label: 'SIP & Placements', icon: Briefcase },
                     { id: 'exams', label: 'Examinations', icon: Award },
                     { id: 'holidays', label: 'Holiday Calendar', icon: Calendar },
                     { id: 'contacts', label: 'Important Contacts', icon: Phone },
@@ -1330,6 +1665,319 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                       )}
                     </div>
 
+                    {/* GOOGLE SHEET LIVE SYNC CARD */}
+                    <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-emerald-500/5 via-neutral-50 to-neutral-50 dark:from-emerald-500/10 dark:via-neutral-900/40 dark:to-neutral-900/40 border border-emerald-500/20 dark:border-emerald-500/30 space-y-3.5 shadow-xs">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                            <FileSpreadsheet className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <h4 className="text-xs sm:text-sm font-bold text-neutral-950 dark:text-white">
+                                Google Sheet Live Sync for Club Heads
+                              </h4>
+                              {sharedData.clubsGoogleSheetLastSynced && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                  Active Sync
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                              Send one Google Sheet to Club & Committee Heads. When they add event rows, sync here in 1 click!
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
+                          <button
+                            type="button"
+                            onClick={handleCreateSheetInDrive}
+                            disabled={isCreatingSheet}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-xs cursor-pointer transition-all disabled:opacity-50"
+                            title="Create a formatted master sheet in your Google Drive automatically"
+                          >
+                            <Sparkles className={`w-3.5 h-3.5 ${isCreatingSheet ? 'animate-spin' : ''}`} />
+                            <span>{isCreatingSheet ? 'Creating in Drive...' : 'Create in My Google Drive'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={handleFetchDriveSheets}
+                            disabled={isListingDriveSheets}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-neutral-700 dark:text-neutral-200 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-700 cursor-pointer transition-colors disabled:opacity-50"
+                            title="Browse existing Google Sheets in your Drive"
+                          >
+                            <FileSpreadsheet className={`w-3 h-3 text-emerald-600 ${isListingDriveSheets ? 'animate-spin' : ''}`} />
+                            <span>Browse Drive</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={handleDownloadStarterCsv}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-neutral-700 dark:text-neutral-200 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-700 cursor-pointer transition-colors"
+                            title="Download sample CSV file to open in Excel or Google Sheets"
+                          >
+                            <Download className="w-3 h-3 text-neutral-500" />
+                            <span>Download CSV</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={handleCopySheetTemplate}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 cursor-pointer transition-colors"
+                            title="Copy required column headers and sample data"
+                          >
+                            {isCopiedTemplate ? (
+                              <>
+                                <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                                <span>Copied!</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" />
+                                <span>Copy Format</span>
+                              </>
+                            )}
+                          </button>
+
+                          <a
+                            href="https://sheets.new"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-neutral-600 dark:text-neutral-300 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
+                            title="Create a new blank sheet on Google Sheets in a new tab"
+                          >
+                            <span>sheets.new</span>
+                            <ExternalLink className="w-2.5 h-2.5 text-neutral-400" />
+                          </a>
+
+                          <button
+                            type="button"
+                            onClick={() => setShowSheetInstructions(!showSheetInstructions)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-neutral-600 dark:text-neutral-300 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-700 cursor-pointer transition-colors"
+                          >
+                            <Info className="w-3 h-3 text-neutral-500" />
+                            <span>{showSheetInstructions ? 'Hide Help' : 'Help & Setup'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* GOOGLE DRIVE SHEETS PICKER (POPUP LIST) */}
+                      {showDrivePicker && (
+                        <div className="p-3.5 rounded-xl bg-white dark:bg-neutral-900 border border-emerald-500/30 space-y-2.5 shadow-sm">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                              Select a Spreadsheet from your Google Drive:
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setShowDrivePicker(false)}
+                              className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 text-xs p-1 cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          {driveSheetsList.length === 0 ? (
+                            <p className="text-xs text-neutral-500 py-2">No spreadsheets found in your Google Drive.</p>
+                          ) : (
+                            <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1 divide-y divide-neutral-100 dark:divide-neutral-800">
+                              {driveSheetsList.map((s) => (
+                                <div key={s.id} className="pt-1.5 flex items-center justify-between gap-2 text-xs">
+                                  <div className="min-w-0 flex-1">
+                                    <p className="font-semibold text-neutral-900 dark:text-white truncate">{s.name}</p>
+                                    <p className="text-[10px] text-neutral-400 font-mono truncate">{s.id}</p>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <a
+                                      href={s.webViewLink || `https://docs.google.com/spreadsheets/d/${s.id}/edit`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+                                      title="Open in new tab"
+                                    >
+                                      <ExternalLink className="w-3.5 h-3.5" />
+                                    </a>
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        const url = `https://docs.google.com/spreadsheets/d/${s.id}/edit`;
+                                        setSheetUrlInput(url);
+                                        setShowDrivePicker(false);
+                                        await sharedDataService.updateClubsGoogleSheetConfig(url, true);
+                                        await sharedDataService.syncActivitiesFromGoogleSheet(url);
+                                        setSharedData(sharedDataService.getAllData());
+                                        notifySave(`Linked "${s.name}" to Academix`);
+                                      }}
+                                      className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
+                                    >
+                                      Use Sheet
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* CURRENT LINKED SHEET STATUS CARD */}
+                      {sheetUrlInput && (
+                        <div className="p-3 rounded-xl bg-white dark:bg-neutral-900/80 border border-neutral-200 dark:border-neutral-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+                              <FileSpreadsheet className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                                <span>Master Google Sheet File</span>
+                                <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                                  Connected
+                                </span>
+                              </div>
+                              <p className="text-[10px] text-neutral-500 dark:text-neutral-400 font-mono truncate max-w-md">
+                                {sheetUrlInput}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <a
+                              href={sheetUrlInput.startsWith('http') ? sheetUrlInput : `https://docs.google.com/spreadsheets/d/${sheetUrlInput}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 transition-colors"
+                            >
+                              <span>Open Google Sheet</span>
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* URL Input & Sync Action Row */}
+                      <div className="space-y-2">
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <div className="relative flex-1">
+                            <input
+                              type="text"
+                              value={sheetUrlInput}
+                              onChange={(e) => setSheetUrlInput(e.target.value)}
+                              placeholder="Paste Google Sheet URL (e.g., https://docs.google.com/spreadsheets/d/...)"
+                              className="w-full pl-3 pr-8 py-2 rounded-xl text-xs bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 font-mono"
+                            />
+                            {sheetUrlInput && (
+                              <a
+                                href={sheetUrlInput.startsWith('http') ? sheetUrlInput : `https://docs.google.com/spreadsheets/d/${sheetUrlInput}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-emerald-600 transition-colors"
+                                title="Open Google Sheet in new tab"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handleSyncGoogleSheet}
+                              disabled={isSheetSyncing || !sheetUrlInput.trim()}
+                              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                            >
+                              <RefreshCw className={`w-3.5 h-3.5 ${isSheetSyncing ? 'animate-spin' : ''}`} />
+                              <span>{isSheetSyncing ? 'Syncing...' : 'Sync from Sheet Now'}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={handleSaveSheetConfig}
+                              className="px-3 py-2 rounded-xl text-xs font-semibold text-neutral-700 dark:text-neutral-200 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-700 cursor-pointer transition-colors shrink-0"
+                            >
+                              Save Link
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Options & Status Row */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                          <label className="flex items-center gap-2 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={sheetAutoSync}
+                              onChange={(e) => {
+                                const val = e.target.checked;
+                                setSheetAutoSync(val);
+                                sharedDataService.updateClubsGoogleSheetConfig(sheetUrlInput.trim(), val);
+                              }}
+                              className="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500"
+                            />
+                            <span>Auto-refresh events from Google Sheet when students open the app</span>
+                          </label>
+
+                          {sharedData.clubsGoogleSheetLastSynced && (
+                            <span className="text-[10px] text-neutral-400">
+                              Last Synced: {new Date(sharedData.clubsGoogleSheetLastSynced).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Success / Error Messages */}
+                      {sheetSyncSuccess && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-medium flex items-center gap-2"
+                        >
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <span>{sheetSyncSuccess}</span>
+                        </motion.div>
+                      )}
+
+                      {sheetSyncError && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-medium flex items-center gap-2"
+                        >
+                          <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                          <span>{sheetSyncError}</span>
+                        </motion.div>
+                      )}
+
+                      {/* Expandable Instructions Box */}
+                      {showSheetInstructions && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          className="p-3.5 rounded-xl bg-white/80 dark:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-700 text-xs space-y-2"
+                        >
+                          <div className="font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                            <span>Quick 3-Step Setup for Club & Committee Heads:</span>
+                          </div>
+                          <ol className="list-decimal pl-4 space-y-1.5 text-neutral-600 dark:text-neutral-300 text-[11px] leading-relaxed">
+                            <li>
+                              <strong>Create a Google Sheet</strong> with these columns: <code className="px-1 py-0.5 rounded bg-neutral-100 dark:bg-neutral-900 font-mono text-[10px]">Event Title | Club Name | Date | Time | Location | Description | Registration Link | Important</code>. Or click <em>"Copy Template Format"</em> above and paste it directly into cell A1.
+                            </li>
+                            <li>
+                              <strong>Share with Club Heads:</strong> Click <em>Share</em> in Google Sheets and invite your Club & Committee Heads with <strong>"Editor"</strong> permissions so they can add/update their sessions.
+                            </li>
+                            <li>
+                              <strong>Grant Viewer Access:</strong> Under General Access, set to <strong>"Anyone with the link can view"</strong> so Academix can read the events safely without requiring students to log into Google accounts.
+                            </li>
+                            <li>
+                              <strong>Paste & Sync:</strong> Paste the link in the box above and click <em>"Sync from Sheet Now"</em>. All club events are immediately broadcast to every student's dashboard!
+                            </li>
+                          </ol>
+                        </motion.div>
+                      )}
+                    </div>
+
                     {/* PROMPT FORM FOR ADD / EDIT */}
                     {isAddingActivity && (
                       <motion.form
@@ -1621,6 +2269,454 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                               >
                                 <Trash2 className="w-4 h-4" />
                               </motion.button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* SIP & PLACEMENTS */}
+                {activeAdminTab === 'placements' && (
+                  <div className="space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-neutral-100 dark:border-neutral-800">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-bold text-neutral-950 dark:text-white">
+                            SIP & Placements Management
+                          </h3>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-700 dark:text-blue-300">
+                            {sharedData.placements?.length || 0} Companies
+                          </span>
+                        </div>
+                        <p className="text-xs text-neutral-500">
+                          Add visiting companies, schedule placement drives, set form deadlines, and designate PlaceCom SPOCs for First Year MBA.
+                        </p>
+                      </div>
+
+                      {!isAddingPlacement && (
+                        <motion.button
+                          whileTap={{ scale: 0.95 }}
+                          onClick={handleOpenAddPlacement}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 text-xs font-semibold cursor-pointer shadow-xs hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors self-start sm:self-auto shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>+ Add Visiting Company</span>
+                        </motion.button>
+                      )}
+                    </div>
+
+                    {/* ADD / EDIT COMPANY FORM */}
+                    {isAddingPlacement && (
+                      <motion.form
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        onSubmit={handleSavePlacement}
+                        className="p-4 sm:p-5 rounded-2xl bg-neutral-50 dark:bg-neutral-800/60 border-2 border-neutral-300 dark:border-neutral-700 space-y-4 shadow-sm"
+                      >
+                        <div className="flex items-center justify-between pb-3 border-b border-neutral-200/80 dark:border-neutral-700/80">
+                          <div className="flex items-center gap-2">
+                            <Briefcase className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                            <h4 className="text-sm font-bold text-neutral-950 dark:text-white">
+                              {editingPlacementId ? 'Edit Visiting Company' : 'Add New Visiting Company'}
+                            </h4>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsAddingPlacement(false);
+                              setEditingPlacementId(null);
+                              setPlacementFormError('');
+                            }}
+                            className="text-xs text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer p-1"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+
+                        {placementFormError && (
+                          <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-medium flex items-center gap-2">
+                            <AlertCircle className="w-4 h-4 shrink-0" />
+                            <span>{placementFormError}</span>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                          {/* Company Name */}
+                          <div>
+                            <label className="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Company Name *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={placeCompanyName}
+                              onChange={(e) => setPlaceCompanyName(e.target.value)}
+                              placeholder="e.g. McKinsey & Company"
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white"
+                            />
+                          </div>
+
+                          {/* Role */}
+                          <div>
+                            <label className="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Role / Job Title *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={placeRole}
+                              onChange={(e) => setPlaceRole(e.target.value)}
+                              placeholder="e.g. Summer Associate"
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white"
+                            />
+                          </div>
+
+                          {/* Sector */}
+                          <div>
+                            <label className="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Domain / Sector
+                            </label>
+                            <select
+                              value={placeSector}
+                              onChange={(e) => setPlaceSector(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white cursor-pointer"
+                            >
+                              <option value="Management Consulting">Management Consulting</option>
+                              <option value="Investment Banking & Finance">Investment Banking & Finance</option>
+                              <option value="FMCG & Consumer Goods">FMCG & Consumer Goods</option>
+                              <option value="Product & Tech">Product & Tech</option>
+                              <option value="General Management">General Management</option>
+                              <option value="Operations & Supply Chain">Operations & Supply Chain</option>
+                              <option value="Analytics & Strategy">Analytics & Strategy</option>
+                            </select>
+                          </div>
+
+                          {/* Stipend */}
+                          <div>
+                            <label className="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Stipend / Package
+                            </label>
+                            <input
+                              type="text"
+                              value={placeStipend}
+                              onChange={(e) => setPlaceStipend(e.target.value)}
+                              placeholder="e.g. ₹2,00,000 / month"
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white"
+                            />
+                          </div>
+
+                          {/* Location */}
+                          <div>
+                            <label className="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Job Location
+                            </label>
+                            <input
+                              type="text"
+                              value={placeLocation}
+                              onChange={(e) => setPlaceLocation(e.target.value)}
+                              placeholder="e.g. Mumbai / Bengaluru"
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white"
+                            />
+                          </div>
+
+                          {/* Eligibility */}
+                          <div>
+                            <label className="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Eligibility Criteria
+                            </label>
+                            <input
+                              type="text"
+                              value={placeEligibility}
+                              onChange={(e) => setPlaceEligibility(e.target.value)}
+                              placeholder="e.g. All First Year MBA, Min 60%"
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white"
+                            />
+                          </div>
+
+                          {/* Placement Drive Date */}
+                          <div>
+                            <label className="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Placement Drive Date *
+                            </label>
+                            <input
+                              type="date"
+                              required
+                              value={placeDriveDate}
+                              onChange={(e) => setPlaceDriveDate(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white"
+                            />
+                          </div>
+
+                          {/* Drive Timing */}
+                          <div>
+                            <label className="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Drive Timing
+                            </label>
+                            <input
+                              type="text"
+                              value={placeDriveTime}
+                              onChange={(e) => setPlaceDriveTime(e.target.value)}
+                              placeholder="e.g. 09:00 AM onwards"
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white"
+                            />
+                          </div>
+
+                          {/* Venue */}
+                          <div>
+                            <label className="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Venue / Hall
+                            </label>
+                            <input
+                              type="text"
+                              value={placeDriveVenue}
+                              onChange={(e) => setPlaceDriveVenue(e.target.value)}
+                              placeholder="e.g. Board Room 1 / Zoom"
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white"
+                            />
+                          </div>
+
+                          {/* Form Deadline Date */}
+                          <div>
+                            <label className="block font-semibold text-amber-600 dark:text-amber-400 mb-1">
+                              Form Submission Deadline Date *
+                            </label>
+                            <input
+                              type="date"
+                              required
+                              value={placeFormDeadlineDate}
+                              onChange={(e) => setPlaceFormDeadlineDate(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-amber-300 dark:border-amber-700 text-neutral-900 dark:text-white"
+                            />
+                          </div>
+
+                          {/* Form Deadline Time */}
+                          <div>
+                            <label className="block font-semibold text-amber-600 dark:text-amber-400 mb-1">
+                              Deadline Time (HH:mm)
+                            </label>
+                            <input
+                              type="time"
+                              value={placeFormDeadlineTime}
+                              onChange={(e) => setPlaceFormDeadlineTime(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-amber-300 dark:border-amber-700 text-neutral-900 dark:text-white"
+                            />
+                          </div>
+
+                          {/* Status */}
+                          <div>
+                            <label className="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Process Status
+                            </label>
+                            <select
+                              value={placeStatus}
+                              onChange={(e) => setPlaceStatus(e.target.value as any)}
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white cursor-pointer"
+                            >
+                              <option value="Applications Open">Applications Open</option>
+                              <option value="Shortlist Released">Shortlist Released</option>
+                              <option value="Drive Scheduled">Drive Scheduled</option>
+                              <option value="Process Completed">Process Completed</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        {/* SPOC SECTION */}
+                        <div className="p-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 space-y-3">
+                          <h5 className="font-bold text-xs text-neutral-900 dark:text-white flex items-center gap-1.5">
+                            <Users className="w-3.5 h-3.5 text-blue-600" />
+                            <span>SPOC (Single Point Of Contact) Details</span>
+                          </h5>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                            <div>
+                              <label className="block font-medium text-neutral-600 dark:text-neutral-400 mb-1">SPOC Name *</label>
+                              <input
+                                type="text"
+                                required
+                                value={placeSpocName}
+                                onChange={(e) => setPlaceSpocName(e.target.value)}
+                                placeholder="e.g. Rohan Verma"
+                                className="w-full px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-medium text-neutral-600 dark:text-neutral-400 mb-1">SPOC Role</label>
+                              <input
+                                type="text"
+                                value={placeSpocRole}
+                                onChange={(e) => setPlaceSpocRole(e.target.value)}
+                                placeholder="e.g. Senior PlaceCom SPOC"
+                                className="w-full px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-medium text-neutral-600 dark:text-neutral-400 mb-1">Phone / WhatsApp</label>
+                              <input
+                                type="text"
+                                value={placeSpocPhone}
+                                onChange={(e) => setPlaceSpocPhone(e.target.value)}
+                                placeholder="+91 98765 43210"
+                                className="w-full px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-medium text-neutral-600 dark:text-neutral-400 mb-1">Email / Room</label>
+                              <input
+                                type="text"
+                                value={placeSpocEmail}
+                                onChange={(e) => setPlaceSpocEmail(e.target.value)}
+                                placeholder="rohan.placecom@nmims.edu"
+                                className="w-full px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* IMPORTANT LINKS SECTION */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                          <div>
+                            <label className="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Application Form Link (Google Form / Portal)
+                            </label>
+                            <input
+                              type="url"
+                              value={placeAppUrl}
+                              onChange={(e) => setPlaceAppUrl(e.target.value)}
+                              placeholder="https://forms.gle/..."
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Job Description (JD) Drive Link
+                            </label>
+                            <input
+                              type="url"
+                              value={placeJdUrl}
+                              onChange={(e) => setPlaceJdUrl(e.target.value)}
+                              placeholder="https://drive.google.com/..."
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Drive Schedule Details / Rounds */}
+                        <div className="text-xs">
+                          <label className="block font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                            Drive Schedule Details & Round Notes
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={placeDriveNotes}
+                            onChange={(e) => setPlaceDriveNotes(e.target.value)}
+                            placeholder="e.g. PPT on Oct 14 at 5 PM. Round 1 Online Aptitude, followed by 3 rounds of Case Interviews."
+                            className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white"
+                          />
+                        </div>
+
+                        <div className="flex items-center gap-2 pt-1 text-xs">
+                          <label className="flex items-center gap-2 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={placeIsImportant}
+                              onChange={(e) => setPlaceIsImportant(e.target.checked)}
+                              className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
+                            />
+                            <span className="font-semibold text-neutral-800 dark:text-neutral-200">
+                              Highlight as Marquee / Tier 1 Recruiter
+                            </span>
+                          </label>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-200/80 dark:border-neutral-700/80">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsAddingPlacement(false);
+                              setEditingPlacementId(null);
+                            }}
+                            className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={isPlacementSubmitting}
+                            className="px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-xs transition-colors disabled:opacity-50"
+                          >
+                            {isPlacementSubmitting
+                              ? 'Saving & Broadcasting...'
+                              : editingPlacementId
+                              ? 'Update Company'
+                              : 'Add & Broadcast Company'}
+                          </button>
+                        </div>
+                      </motion.form>
+                    )}
+
+                    {/* LIST OF VISITING COMPANIES */}
+                    {sharedData.placements?.length === 0 ? (
+                      <div className="p-8 text-center text-xs text-neutral-500 bg-neutral-50/50 dark:bg-neutral-800/20 rounded-2xl border border-dashed border-neutral-200 dark:border-neutral-800">
+                        No placement companies added yet. Click "+ Add Visiting Company" above.
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {sharedData.placements.map((comp) => (
+                          <div
+                            key={comp.id}
+                            className="p-4 rounded-2xl bg-neutral-50/50 dark:bg-neutral-800/30 border border-neutral-200 dark:border-neutral-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                          >
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex items-center gap-2">
+                                <h4 className="font-bold text-sm text-neutral-900 dark:text-white truncate">
+                                  {comp.companyName}
+                                </h4>
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-200 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-300">
+                                  {comp.sector}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-700 dark:text-blue-300">
+                                  {comp.status}
+                                </span>
+                              </div>
+                              <p className="font-medium text-neutral-700 dark:text-neutral-300">
+                                {comp.role} {comp.stipendOrCtc ? `• ${comp.stipendOrCtc}` : ''}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-500">
+                                <span>📅 Drive: {comp.driveDate}</span>
+                                <span>⏰ Form Deadline: {comp.formDeadlineDate} ({comp.formDeadlineTime || '23:59'})</span>
+                                <span>👤 SPOC: {comp.spoc.name} ({comp.spoc.phone})</span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                              {comp.applicationLink && (
+                                <a
+                                  href={comp.applicationLink}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="p-2 rounded-xl text-neutral-400 hover:text-blue-600 transition-colors"
+                                  title="Open Application Form"
+                                >
+                                  <ExternalLink className="w-4 h-4" />
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditPlacement(comp)}
+                                className="p-2 rounded-xl text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors cursor-pointer"
+                                title="Edit Company"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeletePlacement(comp.id, comp.companyName)}
+                                className="p-2 rounded-xl text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                title="Delete Company"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
                             </div>
                           </div>
                         ))}

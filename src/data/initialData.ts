@@ -1,4 +1,4 @@
-import { DailyMenu, ClassSession, StudentGroup, DeadlineItem, ClubActivity, CollegeHoliday, Examination, ImportantContact, PortalLink } from '../types';
+import { DailyMenu, ClassSession, StudentGroup, DeadlineItem, ClubActivity, CollegeHoliday, Examination, ImportantContact, PortalLink, PlacementCompany } from '../types';
 import { APP_CONFIG } from '../config/appConfig';
 
 export const INITIAL_MENUS: DailyMenu[] = [
@@ -1210,5 +1210,178 @@ export const INITIAL_PORTALS: PortalLink[] = [
     url: 'https://app.joinsuperset.com',
     category: 'Administration',
     iconName: 'Briefcase'
+  }
+];
+
+export const INITIAL_PLACEMENTS: PlacementCompany[] = [
+  {
+    id: 'place-mckinsey',
+    companyName: 'McKinsey & Company',
+    sector: 'Management Consulting',
+    role: 'Summer Associate — Management Consulting',
+    stipendOrCtc: '₹2,50,000 / month',
+    location: 'Mumbai / Gurugram / Bengaluru',
+    eligibility: 'All First Year MBA (Min 60% in Grad, No Backlogs)',
+    driveDate: '2026-10-16',
+    driveTime: '09:00 AM – 06:00 PM',
+    driveVenue: 'Board Room 1 & Virtual Breakout Suites',
+    driveScheduleNotes: 'Pre-Placement Talk (PPT) on Oct 14 at 5:00 PM. Round 1 Problem Solving Test, followed by 3 rounds of Partner Case Interviews.',
+    formDeadlineDate: '2026-10-12',
+    formDeadlineTime: '23:59',
+    applicationLink: 'https://forms.gle/sample-mckinsey-sip-2026',
+    jobDescriptionLink: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10',
+    pptLink: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10',
+    websiteLink: 'https://www.mckinsey.com/careers',
+    spoc: {
+      name: 'Rohan Verma',
+      role: 'Senior PlaceCom Member',
+      phone: '+91 98765 43210',
+      email: 'rohan.placecom@nmims.edu',
+      roomOrLocation: 'PlaceCom Secretariat, Ground Floor'
+    },
+    status: 'Applications Open',
+    batchTarget: 'first_year',
+    isImportant: true
+  },
+  {
+    id: 'place-gs',
+    companyName: 'Goldman Sachs',
+    sector: 'Investment Banking & Global Markets',
+    role: 'Summer Analyst — Investment Banking',
+    stipendOrCtc: '₹2,00,000 / month',
+    location: 'Mumbai / Bengaluru',
+    eligibility: 'First Year MBA (Finance / General), CFA candidates preferred',
+    driveDate: '2026-10-19',
+    driveTime: '08:30 AM onwards',
+    driveVenue: 'Auditorium 2 & Bloomberg Finance Lab',
+    driveScheduleNotes: 'Online Numerical & Financial Valuation Assessment, followed by Technical Superday (3 Rounds with Managing Directors).',
+    formDeadlineDate: '2026-10-14',
+    formDeadlineTime: '18:00',
+    applicationLink: 'https://forms.gle/sample-gs-sip-2026',
+    jobDescriptionLink: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10',
+    pptLink: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10',
+    websiteLink: 'https://www.goldmansachs.com/careers',
+    spoc: {
+      name: 'Priya Kulkarni',
+      role: 'Finance Placement SPOC',
+      phone: '+91 98234 56789',
+      email: 'priya.placecom@nmims.edu',
+      roomOrLocation: 'Hostel 2, Room 304'
+    },
+    status: 'Applications Open',
+    batchTarget: 'first_year',
+    isImportant: true
+  },
+  {
+    id: 'place-hul',
+    companyName: 'Hindustan Unilever Limited (HUL)',
+    sector: 'FMCG & Consumer Goods',
+    role: 'UFLP Summer Intern — Sales & Marketing',
+    stipendOrCtc: '₹1,75,000 / month',
+    location: 'Mumbai (Head Office) / Pan-India',
+    eligibility: 'All Divisions (Marketing & General Mgmt)',
+    driveDate: '2026-10-22',
+    driveTime: '10:00 AM onwards',
+    driveVenue: 'Seminar Hall 1',
+    driveScheduleNotes: 'Changemaker Challenge shortlisted candidates + Live Brand Case Simulation & Leadership Interaction.',
+    formDeadlineDate: '2026-10-15',
+    formDeadlineTime: '23:59',
+    applicationLink: 'https://forms.gle/sample-hul-uflp-2026',
+    jobDescriptionLink: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10',
+    websiteLink: 'https://www.hul.co.in/careers',
+    spoc: {
+      name: 'Aditya Shenoy',
+      role: 'FMCG Cluster SPOC',
+      phone: '+91 97112 34567',
+      email: 'aditya.placecom@nmims.edu',
+      roomOrLocation: 'Hostel 1, Room 112'
+    },
+    status: 'Applications Open',
+    batchTarget: 'first_year',
+    isImportant: true
+  },
+  {
+    id: 'place-msft',
+    companyName: 'Microsoft',
+    sector: 'Product & Tech',
+    role: 'Product Management Summer Intern (Copilot & Cloud)',
+    stipendOrCtc: '₹2,00,000 / month + Perks',
+    location: 'Hyderabad / Bengaluru',
+    eligibility: 'All First Year (Engineering / Tech background or product interest)',
+    driveDate: '2026-10-26',
+    driveTime: '09:30 AM onwards',
+    driveVenue: 'Computer Lab 3 & MS Teams',
+    driveScheduleNotes: 'Product teardown challenge submission by Oct 20, followed by 3 rounds of PM Loops (Execution, Strategy, Culture).',
+    formDeadlineDate: '2026-10-18',
+    formDeadlineTime: '20:00',
+    applicationLink: 'https://forms.gle/sample-msft-pm-2026',
+    jobDescriptionLink: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10',
+    websiteLink: 'https://careers.microsoft.com',
+    spoc: {
+      name: 'Sneha Nair',
+      role: 'Tech & PM Coordinator',
+      phone: '+91 99887 76655',
+      email: 'sneha.placecom@nmims.edu',
+      roomOrLocation: 'Placement Cell, Desk 4'
+    },
+    status: 'Applications Open',
+    batchTarget: 'first_year',
+    isImportant: false
+  },
+  {
+    id: 'place-tas',
+    companyName: 'Tata Administrative Services (TAS)',
+    sector: 'General Management & Conglomerate',
+    role: 'Leadership Summer Trainee',
+    stipendOrCtc: '₹1,80,000 / month',
+    location: 'Mumbai / Multi-City Rotation',
+    eligibility: 'First Year MBA (All Specializations, No Active Backlogs)',
+    driveDate: '2026-10-29',
+    driveTime: '09:00 AM – 05:00 PM',
+    driveVenue: 'Executive Conference Suite',
+    driveScheduleNotes: 'Group business simulation case study, behavioral assessment, and Chairman’s panel interview.',
+    formDeadlineDate: '2026-10-20',
+    formDeadlineTime: '23:59',
+    applicationLink: 'https://forms.gle/sample-tas-2026',
+    jobDescriptionLink: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10',
+    websiteLink: 'https://www.tata.com/careers',
+    spoc: {
+      name: 'Vikramaditya Rao',
+      role: 'Conglomerate SPOC',
+      phone: '+91 94567 89012',
+      email: 'vikram.placecom@nmims.edu',
+      roomOrLocation: 'PlaceCom Secretariat, Room 102'
+    },
+    status: 'Drive Scheduled',
+    batchTarget: 'first_year',
+    isImportant: true
+  },
+  {
+    id: 'place-bcg',
+    companyName: 'Boston Consulting Group (BCG)',
+    sector: 'Management Consulting',
+    role: 'Summer Associate',
+    stipendOrCtc: '₹2,40,000 / month',
+    location: 'Mumbai / Gurugram / Bengaluru',
+    eligibility: 'All Divisions (Trimester I GPA cutoff apply)',
+    driveDate: '2026-11-03',
+    driveTime: '10:00 AM onwards',
+    driveVenue: 'Board Room 2',
+    driveScheduleNotes: 'Case Interview Prep Workshop on Oct 25. Round 1 & Round 2 Decision Panels on Drive Day.',
+    formDeadlineDate: '2026-10-24',
+    formDeadlineTime: '23:59',
+    applicationLink: 'https://forms.gle/sample-bcg-2026',
+    jobDescriptionLink: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10',
+    websiteLink: 'https://www.bcg.com/careers',
+    spoc: {
+      name: 'Rohan Verma',
+      role: 'Senior PlaceCom Member',
+      phone: '+91 98765 43210',
+      email: 'rohan.placecom@nmims.edu',
+      roomOrLocation: 'PlaceCom Secretariat, Ground Floor'
+    },
+    status: 'Drive Scheduled',
+    batchTarget: 'first_year',
+    isImportant: false
   }
 ];

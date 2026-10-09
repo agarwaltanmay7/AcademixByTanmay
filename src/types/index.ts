@@ -127,6 +127,39 @@ export interface PortalLink {
   iconName: string;
 }
 
+export interface PlacementSpoc {
+  name: string;
+  role: string;
+  phone: string;
+  email?: string;
+  roomOrLocation?: string;
+}
+
+export interface PlacementCompany {
+  id: string;
+  companyName: string;
+  logoUrl?: string;
+  sector: string;
+  role: string;
+  stipendOrCtc?: string;
+  location?: string;
+  eligibility?: string;
+  driveDate: string; // YYYY-MM-DD
+  driveTime?: string;
+  driveVenue?: string;
+  driveScheduleNotes?: string;
+  formDeadlineDate: string; // YYYY-MM-DD
+  formDeadlineTime?: string; // HH:mm
+  applicationLink?: string;
+  jobDescriptionLink?: string;
+  pptLink?: string;
+  websiteLink?: string;
+  spoc: PlacementSpoc;
+  status: 'Applications Open' | 'Shortlist Released' | 'Drive Scheduled' | 'Process Completed';
+  batchTarget?: 'first_year' | 'second_year' | 'all';
+  isImportant?: boolean;
+}
+
 export interface UserPreferences {
   year?: AcademicYear;
   division?: Division;

@@ -61,6 +61,7 @@ import { DirectoryView } from './components/directory/DirectoryView';
 import { SettingsModal } from './components/settings/SettingsModal';
 import { AdminModal } from './components/admin/AdminModal';
 import { AttendanceView } from './components/attendance/AttendanceView';
+import { PlacementsView } from './components/placements/PlacementsView';
 import { FuelCreativityModal } from './components/modals/FuelCreativityModal';
 
 export default function App() {
@@ -82,7 +83,7 @@ export default function App() {
   }, []);
 
   // 2. Navigation & Modals
-  const tabOrder: TabId[] = ['today', 'timetable', 'attendance', 'tasks', 'menu', 'group', 'exams', 'directory'];
+  const tabOrder: TabId[] = ['today', 'timetable', 'attendance', 'placements', 'tasks', 'menu', 'group', 'exams', 'directory'];
   const [activeTab, setActiveTab] = useState<TabId>('today');
   const [navDirection, setNavDirection] = useState(0);
 
@@ -109,6 +110,14 @@ export default function App() {
     });
     return () => unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (sharedData.clubsGoogleSheetAutoSync && sharedData.clubsGoogleSheetUrl) {
+      sharedDataService.syncActivitiesFromGoogleSheet().catch((err) => {
+        console.warn('Auto-sync from clubs Google Sheet notice:', err);
+      });
+    }
+  }, [sharedData.clubsGoogleSheetAutoSync, sharedData.clubsGoogleSheetUrl]);
 
   // 4. User Personal Tasks & Attendance
   const [tasks, setTasks] = useState<StudentTask[]>(() => getStoredTasks());
@@ -412,9 +421,19 @@ export default function App() {
                 exams={sharedData.examinations}
                 groups={sharedData.groups}
                 portals={sharedData.portals}
+                placements={sharedData.placements}
                 studyMaterialDriveUrl={sharedData.studyMaterialDriveUrl}
                 onNavigateTab={handleNavigateTab}
                 onToggleTaskStatus={handleToggleTaskStatus}
+              />
+            )}
+
+            {/* TAB: SIP & PLACEMENTS */}
+            {activeTab === 'placements' && (
+              <PlacementsView
+                placements={sharedData.placements}
+                currentDateString={dateTime.dateString}
+                onOpenAdmin={() => setIsAdminOpen(true)}
               />
             )}
 
@@ -464,6 +483,13 @@ export default function App() {
                 holidays={sharedData.holidays}
                 activities={sharedData.activities}
                 currentDateString={dateTime.dateString}
+                clubsGoogleSheetUrl={sharedData.clubsGoogleSheetUrl}
+                clubsGoogleSheetLastSynced={sharedData.clubsGoogleSheetLastSynced}
+                onSyncGoogleSheet={async () => {
+                  if (sharedData.clubsGoogleSheetUrl) {
+                    await sharedDataService.syncActivitiesFromGoogleSheet();
+                  }
+                }}
               />
             )}
 

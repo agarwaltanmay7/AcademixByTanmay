@@ -9,10 +9,65 @@ const app = initializeApp(firebaseConfig);
 export const db = initializeFirestore(
   app,
   { ignoreUndefinedProperties: true },
-  firebaseConfig.firestoreDatabaseId
+  (firebaseConfig as Record<string, any>).firestoreDatabaseId || '(default)'
 );
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+
+// Google Workspace Scopes
+export const WORKSPACE_SCOPES = [
+  'https://www.googleapis.com/auth/drive',
+  'https://www.googleapis.com/auth/drive.file',
+  'https://www.googleapis.com/auth/drive.readonly',
+  'https://www.googleapis.com/auth/spreadsheets',
+  'https://www.googleapis.com/auth/spreadsheets.readonly'
+];
+
+WORKSPACE_SCOPES.forEach((scope) => {
+  googleProvider.addScope(scope);
+});
+
+// Prompt for consent to ensure refresh/access tokens for Workspace
+googleProvider.setCustomParameters({
+  prompt: 'select_account'
+});
+
+// In-memory access token cache (CRITICAL: never in localStorage)
+let cachedAccessToken: string | null = null;
+let isSigningIn = false;
+
+export const getAccessToken = async (): Promise<string | null> => {
+  return cachedAccessToken;
+};
+
+export const setCachedAccessToken = (token: string | null) => {
+  cachedAccessToken = token;
+};
+
+auth.onAuthStateChanged((user) => {
+  if (!user) {
+    cachedAccessToken = null;
+  }
+});
+
+export async function signInAdminWithGoogle() {
+  try {
+    isSigningIn = true;
+    const result = await signInWithPopup(auth, googleProvider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (credential?.accessToken) {
+      cachedAccessToken = credential.accessToken;
+    }
+    return result;
+  } finally {
+    isSigningIn = false;
+  }
+}
+
+export async function signOutAdmin() {
+  cachedAccessToken = null;
+  return await signOut(auth);
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -72,12 +127,4 @@ export async function testFirestoreConnection(): Promise<boolean> {
     }
     return false;
   }
-}
-
-export async function signInAdminWithGoogle() {
-  return await signInWithPopup(auth, googleProvider);
-}
-
-export async function signOutAdmin() {
-  return await signOut(auth);
 }
