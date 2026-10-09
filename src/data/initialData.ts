@@ -757,29 +757,29 @@ export const INITIAL_EXAMINATIONS: Examination[] = [
 ];
 
 export const INITIAL_CONTACTS: ImportantContact[] = [
-  // --- MEDICAL SUPPORT & 24x7 AMBULANCE ---
+  // --- 24x7 MEDICAL & EMERGENCY AMBULANCE ---
   {
-    id: 'con-med-1',
-    name: 'Dr. Tony Pius',
-    designation: 'Residential Medical Officer (RMO)',
-    department: 'Medical Support',
-    phoneNumber: '9741047140',
-    email: 'medical.hyd@nmims.edu',
-    office: 'Campus Health Center, 24x7 Ambulance on Call'
-  },
-  {
-    id: 'con-med-2',
+    id: 'con-med-nurse',
     name: 'Sunitha',
-    designation: 'Nurse',
+    designation: 'Staff Nurse',
     department: 'Medical Support',
     phoneNumber: '9963756049',
-    email: '',
+    email: 'medical.hyd@nmims.edu',
     office: 'Campus Health Center'
+  },
+  {
+    id: 'con-med-center',
+    name: 'Campus Health Center & First Aid Desk',
+    designation: 'Medical Assistance & Student Health Center',
+    department: 'Medical Support',
+    phoneNumber: '9963756049',
+    email: 'medical.hyd@nmims.edu',
+    office: 'Campus Health Center (Ground Floor)'
   },
   {
     id: 'con-amb-1',
     name: 'Anjaneyulu',
-    designation: 'Ambulance Driver',
+    designation: 'Ambulance Driver (Primary)',
     department: 'Drivers',
     phoneNumber: '8790656478',
     email: '',
@@ -788,18 +788,36 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-amb-2',
     name: 'M. Mallesh',
-    designation: 'Ambulance Driver',
+    designation: 'Ambulance Driver (Shift)',
     department: 'Drivers',
     phoneNumber: '9542308304',
     email: '',
     office: '24x7 Campus Ambulance Bay'
   },
+  {
+    id: 'con-med-hosp',
+    name: 'SVS Medical College & Emergency Hospital',
+    designation: 'Nearest Multi-Speciality & Trauma Care (24x7)',
+    department: 'Medical Support',
+    phoneNumber: '08542-231166 / 08542-231177',
+    email: 'info@svsmc.edu.in',
+    office: 'Yenugonda, Mahabubnagar (Emergency Bay)'
+  },
+  {
+    id: 'con-med-108',
+    name: 'Government Emergency Ambulance (Telangana)',
+    designation: 'State 24x7 Emergency Medical Response',
+    department: 'Medical Support',
+    phoneNumber: '108',
+    email: '',
+    office: 'Toll-Free Emergency Medical Service'
+  },
 
-  // --- SECURITY & FIRE SAFETY ---
+  // --- SECURITY & POLICE EMERGENCY ---
   {
     id: 'con-sec-1',
-    name: 'Security Officer',
-    designation: 'Security Officer In-Charge',
+    name: 'Security Control Room',
+    designation: 'Campus Security In-Charge (Main Gate 1)',
     department: 'Security',
     phoneNumber: '7347546314',
     email: 'security.hyd@nmims.edu',
@@ -807,28 +825,176 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   },
   {
     id: 'con-sec-2',
-    name: 'ASO (Madav / Kishore / Jairam)',
-    designation: 'Assistant Security Officers',
+    name: 'ASO Officers (Madav / Kishore / Jairam)',
+    designation: 'Assistant Security Officers (ASO)',
     department: 'Security',
     phoneNumber: '9570560098 / 7995070756 / 8096341551',
-    email: '',
+    email: 'security.hyd@nmims.edu',
     office: 'Security Office, Main Campus Gate'
+  },
+  {
+    id: 'con-sec-police',
+    name: 'Jadcherla Police Station',
+    designation: 'Station House Officer (SHO) & Local Police',
+    department: 'Security',
+    phoneNumber: '08542-257233 / 100',
+    email: '',
+    office: 'Jadcherla Police Station, Mahabubnagar'
+  },
+  {
+    id: 'con-sec-112',
+    name: 'National Emergency Helpline (ERSS)',
+    designation: 'All-India Police, Medical & Fire Emergency',
+    department: 'Security',
+    phoneNumber: '112',
+    email: '',
+    office: 'National Emergency Response Support System'
   },
   {
     id: 'con-fire-1',
     name: 'Md. Karim',
-    designation: 'Campus Fire Officer',
+    designation: 'Campus Fire & Safety Officer',
     department: 'Fire and Safety',
     phoneNumber: '8519821611',
     email: '',
     office: 'Fire & Safety Command Cell'
   },
+  {
+    id: 'con-fire-station',
+    name: 'Jadcherla Fire Station',
+    designation: 'Emergency Fire & Rescue Services',
+    department: 'Fire and Safety',
+    phoneNumber: '08542-257101 / 101',
+    email: '',
+    office: 'Fire Station, Jadcherla'
+  },
 
-  // --- HOSTEL / RESIDENCY ---
+  // --- ANTI-RAGGING, STUDENT GRIEVANCE & WOMEN SAFETY ---
+  {
+    id: 'con-anti-ragging',
+    name: 'National Anti-Ragging Helpline',
+    designation: '24x7 Toll-Free UGC Anti-Ragging Cell',
+    department: 'Administration',
+    phoneNumber: '1800-180-5522',
+    email: 'helpline@antiragging.in',
+    office: 'UGC National Anti-Ragging Monitoring Agency'
+  },
+  {
+    id: 'con-grievance-hyd',
+    name: 'Campus Anti-Ragging & Disciplinary Committee',
+    designation: 'Convener & Student Welfare Committee',
+    department: 'Administration',
+    phoneNumber: '7980692214',
+    email: 'antiragging.hyd@nmims.edu',
+    office: 'Directorate Wing, SVKM NMIMS Hyderabad'
+  },
+  {
+    id: 'con-icc-women',
+    name: 'Internal Complaints Committee (ICC)',
+    designation: 'Women Safety & Anti-Harassment Cell',
+    department: 'Administration',
+    phoneNumber: '040-27004842',
+    email: 'icc.hyd@nmims.edu',
+    office: 'Gender Sensitization & ICC Cell'
+  },
+  {
+    id: 'con-she-teams',
+    name: 'Telangana SHE Teams (Women Safety)',
+    designation: 'Special Women Safety Cell (24x7 Helpline)',
+    department: 'Security',
+    phoneNumber: '9490616555 / 181',
+    email: 'sheteamstelangana@gmail.com',
+    office: 'Cyberabad / Mahabubnagar Police Commission'
+  },
+  {
+    id: 'con-counseling',
+    name: 'Student Wellness & Counseling Support',
+    designation: 'Campus Psychologist & Emotional Wellness',
+    department: 'Administration',
+    phoneNumber: '040-27004842',
+    email: 'counselor.hyd@nmims.edu',
+    office: 'Student Wellness Center, Academic Block'
+  },
+
+  // --- CAMPUS ADMINISTRATION & ACADEMIC SECRETARIAT ---
+  {
+    id: 'con-acad-1',
+    name: 'Dr. Siddharth Sengupta',
+    designation: 'Director & Campus Head',
+    department: 'Administration',
+    phoneNumber: '040-27004842',
+    email: 'director.hyderabad@nmims.edu',
+    office: "Director's Suite, 2nd Floor, Admin Wing"
+  },
+  {
+    id: 'con-admin-bijan',
+    name: 'Mr. Bijan Mitra',
+    designation: 'Campus Administration Officer & Facility Head',
+    department: 'Administration',
+    phoneNumber: '7980692214',
+    email: 'bijan.mitra@nmims.edu',
+    office: 'Campus Administration Wing, Ground Floor'
+  },
+  {
+    id: 'con-acad-2',
+    name: 'Dr. Meenakshi Sundaram',
+    designation: 'Program Chairperson - MBA',
+    department: 'Administration',
+    phoneNumber: '040-27015556',
+    email: 'mba.chairperson.hyd@nmims.edu',
+    office: 'School of Business Management, Room 204'
+  },
+  {
+    id: 'con-acad-prog',
+    name: 'MBA Academic Program Office',
+    designation: 'Academic Secretariat & Program Coordinators',
+    department: 'Administration',
+    phoneNumber: '040-27004842',
+    email: 'hyd.academic@nmims.edu',
+    office: 'Academic Secretariat, Ground Floor'
+  },
+  {
+    id: 'con-acad-coe',
+    name: 'Controller of Examinations (CoE)',
+    designation: 'Examination Secretariat & Results In-Charge',
+    department: 'Administration',
+    phoneNumber: '040-27004842',
+    email: 'examcell.hyderabad@nmims.edu',
+    office: 'Exam Cell Office, Room 108'
+  },
+  {
+    id: 'con-admin-accounts',
+    name: 'Accounts & Student Fee Section',
+    designation: 'Finance Officer & Student Billing Desk',
+    department: 'Administration',
+    phoneNumber: '040-27004842',
+    email: 'accounts.hyd@nmims.edu',
+    office: 'Accounts Office, Admin Wing Room 104'
+  },
+  {
+    id: 'con-admin-crc',
+    name: 'Corporate Relations & Placement Cell (CRC)',
+    designation: 'Head - Corporate Placements & SIP Deliverables',
+    department: 'Administration',
+    phoneNumber: '040-27004842',
+    email: 'crc.hyd@nmims.edu',
+    office: 'Placement Secretariat, First Floor'
+  },
+  {
+    id: 'con-admin-reception',
+    name: 'Campus Reception & General Enquiry',
+    designation: 'SVKM NMIMS Hyderabad Information Desk',
+    department: 'Administration',
+    phoneNumber: '040-27004842 / 040-27015556',
+    email: 'hyderabad@nmims.edu',
+    office: 'Main Campus Entrance Lobby'
+  },
+
+  // --- HOSTEL / RESIDENCY LIFE ---
   {
     id: 'con-host-1',
     name: 'Ajay',
-    designation: 'Warden (Boys Hostel)',
+    designation: 'Warden (Boys Hostel Block A & B)',
     department: 'Hostel / Residency',
     phoneNumber: '9642076986',
     email: 'warden.boys@nmims.edu',
@@ -837,16 +1003,16 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-host-2',
     name: 'Sai',
-    designation: 'Warden (Boys Hostel)',
+    designation: 'Warden (Boys Hostel Block C)',
     department: 'Hostel / Residency',
     phoneNumber: '9121555040',
-    email: '',
+    email: 'warden.boys@nmims.edu',
     office: 'Boys Hostel Office'
   },
   {
     id: 'con-host-3',
     name: 'Savitha',
-    designation: 'Warden (Girls Hostel)',
+    designation: 'Warden (Girls Hostel Block 1)',
     department: 'Hostel / Residency',
     phoneNumber: '6281306160',
     email: 'warden.girls@nmims.edu',
@@ -855,10 +1021,10 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-host-4',
     name: 'Chandrakala',
-    designation: 'Warden (Girls Hostel)',
+    designation: 'Warden (Girls Hostel Block 2)',
     department: 'Hostel / Residency',
     phoneNumber: '9949743032',
-    email: '',
+    email: 'warden.girls@nmims.edu',
     office: 'Girls Hostel Office'
   },
   {
@@ -869,15 +1035,6 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
     phoneNumber: '8463917030',
     email: '',
     office: 'Boys Hostel Block'
-  },
-  {
-    id: 'con-host-6',
-    name: 'Bijan Mitra',
-    designation: 'Administration Officer',
-    department: 'Hostel / Residency',
-    phoneNumber: '7980692214',
-    email: 'bijan.mitra@nmims.edu',
-    office: 'Campus Administration Wing'
   },
   {
     id: 'con-host-7',
@@ -898,11 +1055,11 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
     office: 'Hostel Housekeeping Office'
   },
 
-  // --- IT INFRASTRUCTURE ---
+  // --- IT INFRASTRUCTURE & SUPPORT ---
   {
     id: 'con-it-1',
     name: 'Annaji',
-    designation: 'IT Support Engineer',
+    designation: 'IT Systems Engineer',
     department: 'IT',
     phoneNumber: '9348355595',
     email: 'ithelpdesk.hyd@nmims.edu',
@@ -911,7 +1068,7 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-it-2',
     name: 'Jaiprakash',
-    designation: 'IT Support Engineer',
+    designation: 'Network & Systems Engineer',
     department: 'IT',
     phoneNumber: '9959078360',
     email: 'ithelpdesk.hyd@nmims.edu',
@@ -922,7 +1079,7 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-maint-1',
     name: 'Srinivas',
-    designation: 'Maintenance Engineer',
+    designation: 'Campus Maintenance Engineer',
     department: 'Maintenance',
     phoneNumber: '9390590339',
     email: '',
@@ -940,7 +1097,7 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-maint-3',
     name: 'Yusuf',
-    designation: 'HVAC Support',
+    designation: 'HVAC & Central AC Specialist',
     department: 'Maintenance',
     phoneNumber: '6300145175',
     email: '',
@@ -949,7 +1106,7 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-maint-4',
     name: 'Ramalingaiah',
-    designation: 'Electrician',
+    designation: 'Campus Electrician',
     department: 'Maintenance',
     phoneNumber: '9908137010',
     email: '',
@@ -958,7 +1115,7 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-maint-5',
     name: 'Hasam',
-    designation: 'Plumber',
+    designation: 'Campus Plumber',
     department: 'Maintenance',
     phoneNumber: '9949189767',
     email: '',
@@ -967,7 +1124,7 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-maint-6',
     name: 'Varaprasad',
-    designation: 'Carpenter',
+    designation: 'Campus Carpenter',
     department: 'Maintenance',
     phoneNumber: '9515592738',
     email: '',
@@ -1055,11 +1212,11 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
     office: 'Maintenance Section'
   },
 
-  // --- TRANSPORT SUPPORT & CAMPUS DRIVERS ---
+  // --- TRANSPORT & CAMPUS FLEET ---
   {
     id: 'con-trans-1',
     name: 'Safi',
-    designation: 'Transport / Camera / Stationery / Events',
+    designation: 'Transport, Logistics & Stationery Desk',
     department: 'Transport Support',
     phoneNumber: '8341710048',
     email: '',
@@ -1068,7 +1225,7 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-drv-1',
     name: 'D. Mallesh',
-    designation: 'EV Driver',
+    designation: 'Campus EV Shuttle Driver',
     department: 'Drivers',
     phoneNumber: '7702891252',
     email: '',
@@ -1077,7 +1234,7 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-drv-2',
     name: 'Nagaraju',
-    designation: 'EV + Ertiga Driver',
+    designation: 'Campus Fleet Driver (EV + Ertiga)',
     department: 'Drivers',
     phoneNumber: '7981362247',
     email: '',
@@ -1086,7 +1243,7 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-drv-3',
     name: 'Santosh',
-    designation: 'EV + Ertiga Driver',
+    designation: 'Campus Fleet Driver (EV + Ertiga)',
     department: 'Drivers',
     phoneNumber: '6305775282',
     email: '',
@@ -1095,7 +1252,7 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-drv-4',
     name: 'Suresh',
-    designation: 'EV + Ciaz Driver',
+    designation: 'Campus Fleet Driver (EV + Ciaz)',
     department: 'Drivers',
     phoneNumber: '7286942940',
     email: '',
@@ -1104,7 +1261,7 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-drv-5',
     name: 'Shiva',
-    designation: 'Ertiga + EV Driver',
+    designation: 'Campus Fleet Driver (Ertiga + EV)',
     department: 'Drivers',
     phoneNumber: '8186003287',
     email: '',
@@ -1113,7 +1270,7 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-drv-6',
     name: 'Prashant',
-    designation: 'Muljet Driver',
+    designation: 'Campus Fleet Driver (Muljet)',
     department: 'Drivers',
     phoneNumber: '9704479674',
     email: '',
@@ -1124,49 +1281,11 @@ export const INITIAL_CONTACTS: ImportantContact[] = [
   {
     id: 'con-spt-1',
     name: 'Sunny',
-    designation: 'Asst. Sports Officer',
+    designation: 'Assistant Sports Officer',
     department: 'Medical Support',
     phoneNumber: '9834761568',
     email: '',
-    office: 'Campus Sports Complex'
-  },
-
-  // --- ACADEMIC ADMINISTRATION ---
-  {
-    id: 'con-acad-1',
-    name: 'Dr. Siddharth Sengupta',
-    designation: 'Director & Campus Head',
-    department: 'Campus Administration',
-    phoneNumber: '+91 40 2345 6701',
-    email: 'director.hyderabad@nmims.edu',
-    office: 'Director\'s Suite, 2nd Floor, Admin Wing'
-  },
-  {
-    id: 'con-acad-2',
-    name: 'Dr. Meenakshi Sundaram',
-    designation: 'Program Chairperson - MBA',
-    department: 'School of Business Management',
-    phoneNumber: '+91 40 2345 6712',
-    email: 'mba.chairperson.hyd@nmims.edu',
-    office: 'Faculty Block 1, Room 204'
-  },
-  {
-    id: 'con-acad-3',
-    name: 'Prof. Ananya Roy',
-    designation: 'First Year MBA Academic Coordinator',
-    department: 'Academic Office',
-    phoneNumber: '+91 40 2345 6715',
-    email: 'mba1.coordinator.hyd@nmims.edu',
-    office: 'Academic Secretariat, Ground Floor'
-  },
-  {
-    id: 'con-acad-4',
-    name: 'Mr. R. K. Nambiar',
-    designation: 'Controller of Examinations (CoE)',
-    department: 'Examination Cell',
-    phoneNumber: '+91 40 2345 6720',
-    email: 'examcell.hyderabad@nmims.edu',
-    office: 'Exam Cell Office, Room 108'
+    office: 'Campus Sports Complex & Gymnasium'
   }
 ];
 

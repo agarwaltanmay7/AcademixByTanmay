@@ -49,6 +49,7 @@ import { sharedDataService, SharedCollegeData } from './services/dataService';
 import { testFirestoreConnection } from './services/firebase';
 import { getCollegeDateTime, getCurrentTimePeriod } from './utils/timeUtils';
 import { triggerHaptic } from './utils/haptics';
+import { validateNmimsEmailWithRoster } from './utils/nmimsAuth';
 
 // Components
 import { Header } from './components/common/Header';
@@ -122,6 +123,21 @@ export default function App() {
     });
     return () => unsubscribe();
   }, []);
+
+  // Strict Roster Re-verification: Automatically log out if user email was removed from active roster
+  useEffect(() => {
+    if (nmimsUser?.email) {
+      const activeRoster = sharedData.authorizedUsers && sharedData.authorizedUsers.length > 0
+        ? sharedData.authorizedUsers
+        : sharedDataService.getAuthorizedUsers();
+      const check = validateNmimsEmailWithRoster(nmimsUser.email, activeRoster);
+      if (!check.authorized) {
+        removeStoredNmimsUser();
+        setNmimsUser(null);
+        setYear(null);
+      }
+    }
+  }, [sharedData.authorizedUsers, nmimsUser?.email]);
 
   useEffect(() => {
     if (sharedData.clubsGoogleSheetAutoSync && sharedData.clubsGoogleSheetUrl) {

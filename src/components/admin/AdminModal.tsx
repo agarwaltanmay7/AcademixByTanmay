@@ -35,12 +35,16 @@ import {
   Download,
   Info,
   Briefcase,
-  Building
+  Building,
+  Search,
+  Filter,
+  Upload
 } from 'lucide-react';
 import { sharedDataService, SharedCollegeData } from '../../services/dataService';
 import { APP_CONFIG, Division } from '../../config/appConfig';
-import { ClassSession, CollegeHoliday, Examination, ClubActivity, PlacementCompany, AuthorizedUserRecord } from '../../types';
-import { isNmimsEmail } from '../../utils/nmimsAuth';
+import { ClassSession, CollegeHoliday, Examination, ClubActivity, PlacementCompany, AuthorizedUserRecord, ImportantContact } from '../../types';
+import { INITIAL_CONTACTS } from '../../data/initialData';
+import { isNmimsEmail, extractNameFromNmimsEmail, detectRoleFromEmail } from '../../utils/nmimsAuth';
 import * as XLSX from 'xlsx';
 import {
   getStoredAdminPassword,
@@ -170,6 +174,20 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
   const [manualUserRole, setManualUserRole] = useState<'student' | 'faculty'>('student');
   const [manualUserDiv, setManualUserDiv] = useState<string>('E');
   const [showManualAddUser, setShowManualAddUser] = useState<boolean>(false);
+  const [showBulkAddRoster, setShowBulkAddRoster] = useState<boolean>(false);
+  const [bulkRosterText, setBulkRosterText] = useState<string>('');
+
+  // Campus Directory Contacts Management State
+  const [contactSearch, setContactSearch] = useState<string>('');
+  const [contactCategoryFilter, setContactCategoryFilter] = useState<string>('All');
+  const [isAddingContact, setIsAddingContact] = useState<boolean>(false);
+  const [editingContactId, setEditingContactId] = useState<string | null>(null);
+  const [contactName, setContactName] = useState<string>('');
+  const [contactDesignation, setContactDesignation] = useState<string>('');
+  const [contactDepartment, setContactDepartment] = useState<string>('Administration');
+  const [contactPhone, setContactPhone] = useState<string>('');
+  const [contactEmail, setContactEmail] = useState<string>('');
+  const [contactOffice, setContactOffice] = useState<string>('');
 
   // SIP & Placements Form State
   const [isAddingPlacement, setIsAddingPlacement] = useState<boolean>(false);
@@ -1017,7 +1035,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     }
   };
 
-  // NMIMS Roster Excel Import & Management Handlers
+  // NMIMS Roster Excel Import & Multi-Sheet Scanning Handlers
   const handleRosterExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1028,11 +1046,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     try {
       const buffer = await file.arrayBuffer();
       const workbook = XLSX.read(buffer, { type: 'array' });
-      const firstSheetName = workbook.SheetNames[0];
-      const sheet = workbook.Sheets[firstSheetName];
-      const rows: any[] = XLSX.utils.sheet_to_json(sheet, { defval: '' });
 
-      if (!rows || rows.length === 0) {
+      if (!workbook || !workbook.SheetNames || workbook.SheetNames.length === 0) {
         setRosterFeedback({ type: 'error', text: 'The uploaded file is empty or could not be read.' });
         setIsUploadingRoster(false);
         return;
@@ -1041,45 +1056,81 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
       const extractedUsers: AuthorizedUserRecord[] = [];
       const seenEmails = new Set<string>();
 
-      rows.forEach((row) => {
-        let emailVal = '';
-        let nameVal = '';
-        let roleVal: 'student' | 'faculty' = 'student';
-        let divVal = '';
+      // Scan all sheets in the Excel workbook
+      workbook.SheetNames.forEach((sheetName) => {
+        const sheet = workbook.Sheets[sheetName];
+        if (!sheet) return;
 
-        Object.entries(row).forEach(([key, val]) => {
-          const k = key.toLowerCase().trim();
-          const v = String(val).trim();
+        // 1. Try structured rows with column matching
+        const rows: any[] = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+        if (Array.isArray(rows)) {
+          rows.forEach((row) => {
+            let emailVal = '';
+            let nameVal = '';
+            let roleVal: 'student' | 'faculty' = 'student';
+            let divVal = '';
 
-          if (k.includes('email') || k.includes('mail')) {
-            emailVal = v;
-          } else if (k.includes('name') || k.includes('student') || k.includes('faculty')) {
-            if (!nameVal) nameVal = v;
-          } else if (k.includes('div') || k.includes('sec') || k.includes('section')) {
-            divVal = v.toUpperCase();
-          } else if (k.includes('role') || k.includes('type')) {
-            if (v.toLowerCase().includes('faculty') || v.toLowerCase().includes('prof')) {
-              roleVal = 'faculty';
+            Object.entries(row).forEach(([key, val]) => {
+              const k = key.toLowerCase().trim();
+              const v = String(val).trim();
+
+              if (k.includes('email') || k.includes('mail') || k.includes('username') || k.includes('id')) {
+                emailVal = v;
+              } else if (k.includes('name') || k.includes('student') || k.includes('faculty')) {
+                if (!nameVal) nameVal = v;
+              } else if (k.includes('div') || k.includes('sec') || k.includes('section')) {
+                divVal = v.toUpperCase();
+              } else if (k.includes('role') || k.includes('type')) {
+                if (v.toLowerCase().includes('faculty') || v.toLowerCase().includes('prof')) {
+                  roleVal = 'faculty';
+                }
+              }
+
+              if (!emailVal && (v.endsWith('@nmims.edu') || v.endsWith('@nmims.in') || v.includes('@nmims.'))) {
+                emailVal = v;
+              }
+            });
+
+            const cleanEmail = emailVal.trim().toLowerCase();
+            if (cleanEmail && isNmimsEmail(cleanEmail) && !seenEmails.has(cleanEmail)) {
+              seenEmails.add(cleanEmail);
+              extractedUsers.push({
+                email: cleanEmail,
+                name: nameVal || extractNameFromNmimsEmail(cleanEmail),
+                role: roleVal || detectRoleFromEmail(cleanEmail),
+                division: divVal || '',
+                batch: 'MBA 2026',
+                addedAt: new Date().toISOString()
+              });
             }
-          }
-
-          if (!emailVal && (v.endsWith('@nmims.edu') || v.endsWith('@nmims.in') || v.includes('@nmims.'))) {
-            emailVal = v;
-          }
-        });
-
-        const cleanEmail = emailVal.trim().toLowerCase();
-        if (cleanEmail && isNmimsEmail(cleanEmail) && !seenEmails.has(cleanEmail)) {
-          seenEmails.add(cleanEmail);
-          extractedUsers.push({
-            email: cleanEmail,
-            name: nameVal || '',
-            role: roleVal,
-            division: divVal || '',
-            batch: 'MBA 2026',
-            addedAt: new Date().toISOString()
           });
         }
+
+        // 2. Comprehensive raw cell scan for any NMIMS institutional addresses
+        Object.keys(sheet).forEach((cellKey) => {
+          if (cellKey.startsWith('!')) return;
+          const cell = sheet[cellKey];
+          if (cell && cell.v !== undefined && cell.v !== null) {
+            const str = String(cell.v).trim().toLowerCase();
+            const matches = str.match(/[a-zA-Z0-9._%+-]+@(?:[a-zA-Z0-9-]+\.)*nmims\.(?:in|edu)/g);
+            if (matches) {
+              matches.forEach((m) => {
+                const clean = m.trim().toLowerCase();
+                if (clean && !seenEmails.has(clean)) {
+                  seenEmails.add(clean);
+                  extractedUsers.push({
+                    email: clean,
+                    name: extractNameFromNmimsEmail(clean),
+                    role: detectRoleFromEmail(clean),
+                    division: '',
+                    batch: 'MBA 2026',
+                    addedAt: new Date().toISOString()
+                  });
+                }
+              });
+            }
+          }
+        });
       });
 
       if (extractedUsers.length === 0) {
@@ -1107,6 +1158,59 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     } finally {
       setIsUploadingRoster(false);
       e.target.value = '';
+    }
+  };
+
+  const handleBulkAddRoster = async () => {
+    if (!bulkRosterText.trim()) return;
+    const matches = bulkRosterText.match(/[a-zA-Z0-9._%+-]+@(?:[a-zA-Z0-9-]+\.)*nmims\.(?:in|edu)/g) || [];
+    if (matches.length === 0) {
+      setRosterFeedback({
+        type: 'error',
+        text: 'No valid NMIMS emails found in pasted text. Emails must end with @nmims.in or @nmims.edu'
+      });
+      return;
+    }
+
+    const existing = sharedData.authorizedUsers || [];
+    const seen = new Set(existing.map((u) => u.email));
+    const newRecords: AuthorizedUserRecord[] = [];
+
+    matches.forEach((m) => {
+      const clean = m.trim().toLowerCase();
+      if (!seen.has(clean)) {
+        seen.add(clean);
+        newRecords.push({
+          email: clean,
+          name: extractNameFromNmimsEmail(clean),
+          role: detectRoleFromEmail(clean),
+          batch: 'MBA 2026',
+          addedAt: new Date().toISOString()
+        });
+      }
+    });
+
+    if (newRecords.length === 0) {
+      setRosterFeedback({
+        type: 'info',
+        text: 'All pasted emails are already present in the authorized roster.'
+      });
+      return;
+    }
+
+    const combined = [...existing, ...newRecords];
+    try {
+      await sharedDataService.updateAuthorizedUsers(combined);
+      setSharedData(sharedDataService.getAllData());
+      setBulkRosterText('');
+      setShowBulkAddRoster(false);
+      setRosterFeedback({
+        type: 'success',
+        text: `Successfully added ${newRecords.length} new authorized emails to the active roster!`
+      });
+      notifySave(`Added ${newRecords.length} emails`);
+    } catch (err: any) {
+      setRosterFeedback({ type: 'error', text: err?.message || 'Failed saving to cloud' });
     }
   };
 
@@ -1148,7 +1252,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
       ...existing,
       {
         email: clean,
-        name: manualUserName.trim() || '',
+        name: manualUserName.trim() || extractNameFromNmimsEmail(clean),
         role: manualUserRole,
         division: manualUserDiv,
         addedAt: new Date().toISOString()
@@ -1191,6 +1295,122 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     } catch (err: any) {
       notifySave('Failed clearing roster');
     }
+  };
+
+  // Contacts Management Handlers
+  const handleOpenAddContact = () => {
+    setEditingContactId(null);
+    setContactName('');
+    setContactDesignation('');
+    setContactDepartment('Administration');
+    setContactPhone('');
+    setContactEmail('');
+    setContactOffice('');
+    setIsAddingContact(true);
+  };
+
+  const handleOpenEditContact = (c: ImportantContact) => {
+    setEditingContactId(c.id);
+    setContactName(c.name);
+    setContactDesignation(c.designation);
+    setContactDepartment(c.department);
+    setContactPhone(c.phoneNumber);
+    setContactEmail(c.email || '');
+    setContactOffice(c.office || '');
+    setIsAddingContact(true);
+  };
+
+  const handleSaveContact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!contactName.trim() || !contactPhone.trim()) {
+      notifySave('Name and Phone Number are required');
+      return;
+    }
+    const current = sharedData.contacts || [];
+    let updated: ImportantContact[];
+    if (editingContactId) {
+      updated = current.map((c) =>
+        c.id === editingContactId
+          ? {
+              ...c,
+              name: contactName.trim(),
+              designation: contactDesignation.trim(),
+              department: contactDepartment.trim(),
+              phoneNumber: contactPhone.trim(),
+              email: contactEmail.trim(),
+              office: contactOffice.trim()
+            }
+          : c
+      );
+    } else {
+      const newContact: ImportantContact = {
+        id: `con-${Date.now()}`,
+        name: contactName.trim(),
+        designation: contactDesignation.trim(),
+        department: contactDepartment.trim(),
+        phoneNumber: contactPhone.trim(),
+        email: contactEmail.trim(),
+        office: contactOffice.trim()
+      };
+      updated = [newContact, ...current];
+    }
+    try {
+      await sharedDataService.updateContacts(updated);
+      setSharedData(sharedDataService.getAllData());
+      setIsAddingContact(false);
+      setEditingContactId(null);
+      notifySave(editingContactId ? 'Contact updated in cloud' : 'New contact added to directory');
+    } catch (err: any) {
+      notifySave('Failed saving contact');
+    }
+  };
+
+  const handleDeleteContact = async (id: string, name: string) => {
+    if (!window.confirm(`Are you sure you want to delete "${name}" from directory?`)) return;
+    const current = sharedData.contacts || [];
+    const updated = current.filter((c) => c.id !== id);
+    try {
+      await sharedDataService.updateContacts(updated);
+      setSharedData(sharedDataService.getAllData());
+      notifySave(`Deleted ${name}`);
+    } catch (err: any) {
+      notifySave('Failed deleting contact');
+    }
+  };
+
+  const handleResetContactsToDefault = async () => {
+    if (!window.confirm('Reset all contacts to the official SVKM NMIMS Hyderabad emergency & administration baseline?')) {
+      return;
+    }
+    try {
+      await sharedDataService.updateContacts(INITIAL_CONTACTS);
+      setSharedData(sharedDataService.getAllData());
+      notifySave('Contacts reset to official NMIMS directory');
+    } catch (err: any) {
+      notifySave('Failed resetting contacts');
+    }
+  };
+
+  const handleExportContactsToExcel = () => {
+    const list = sharedData.contacts || [];
+    if (list.length === 0) {
+      notifySave('No contacts to export');
+      return;
+    }
+    const dataToExport = list.map((c, i) => ({
+      'S.No': i + 1,
+      'Name': c.name,
+      'Designation': c.designation,
+      'Department': c.department,
+      'Phone Number': c.phoneNumber,
+      'Email': c.email || '',
+      'Office / Location': c.office || ''
+    }));
+    const ws = XLSX.utils.json_to_sheet(dataToExport);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'NMIMS_Directory');
+    XLSX.writeFile(wb, 'NMIMS_Campus_Contacts_Directory.xlsx');
+    notifySave('Contacts directory exported as Excel');
   };
 
   const isCloudAdminActive = adminUser?.email === 'agarwaltanmay7@gmail.com';
@@ -3536,27 +3756,293 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                   </div>
                 )}
 
-                {/* CONTACTS */}
+                {/* CONTACTS (Full Directory Management) */}
                 {activeAdminTab === 'contacts' && (
-                  <div className="space-y-3">
-                    <div className="text-xs text-neutral-500">
-                      Campus emergency, medical, hostel warden, and faculty directories.
+                  <div className="space-y-5 text-xs">
+                    {/* Header with Actions */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-neutral-100 dark:border-neutral-800">
+                      <div>
+                        <h3 className="text-sm font-bold text-neutral-950 dark:text-white flex items-center gap-2">
+                          <Phone className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                          <span>Campus Administration & Emergency Contacts</span>
+                        </h3>
+                        <p className="text-neutral-500 dark:text-neutral-400 mt-1 leading-relaxed">
+                          Manage campus emergency numbers, residential doctors, ambulance drivers, hostel wardens, police, security, and administrative desks.
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={handleOpenAddContact}
+                          className="px-3 py-1.5 rounded-xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:opacity-90 font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add Contact</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleExportContactsToExcel}
+                          disabled={!sharedData.contacts || sharedData.contacts.length === 0}
+                          className="px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-700 font-semibold text-neutral-700 dark:text-neutral-300 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-40"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Export Excel</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleResetContactsToDefault}
+                          className="px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-400 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                          title="Reset to official baseline"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Reset</span>
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="space-y-2">
-                      {sharedData.contacts.map((c) => (
-                        <div
-                          key={c.id}
-                          className="p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-xs flex items-center justify-between"
-                        >
+                    {/* Add / Edit Contact Form Modal / Inline Box */}
+                    {isAddingContact && (
+                      <form
+                        onSubmit={handleSaveContact}
+                        className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700 space-y-3 shadow-xs"
+                      >
+                        <div className="font-bold text-xs text-neutral-900 dark:text-white flex items-center justify-between">
+                          <span>{editingContactId ? 'Edit Directory Contact' : 'Add New Contact'}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsAddingContact(false);
+                              setEditingContactId(null);
+                            }}
+                            className="text-neutral-400 hover:text-neutral-600 cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <div className="font-semibold">{c.name}</div>
-                            <div className="text-neutral-500">
-                              {c.designation} · {c.phoneNumber} · {c.email}
-                            </div>
+                            <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1">
+                              Contact / Officer Name *
+                            </label>
+                            <input
+                              type="text"
+                              value={contactName}
+                              onChange={(e) => setContactName(e.target.value)}
+                              placeholder="e.g. Campus Health Center or Security Control Room"
+                              required
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-xs"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1">
+                              Designation / Role *
+                            </label>
+                            <input
+                              type="text"
+                              value={contactDesignation}
+                              onChange={(e) => setContactDesignation(e.target.value)}
+                              placeholder="e.g. Residential Medical Officer (RMO)"
+                              required
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-xs"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1">
+                              Department *
+                            </label>
+                            <select
+                              value={contactDepartment}
+                              onChange={(e) => setContactDepartment(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-xs"
+                            >
+                              <option value="Administration">Administration & Academic</option>
+                              <option value="Medical Support">Medical Support & Ambulance</option>
+                              <option value="Security">Security & Police</option>
+                              <option value="Fire and Safety">Fire and Safety</option>
+                              <option value="Hostel / Residency">Hostel / Residency</option>
+                              <option value="IT">IT Infrastructure & Support</option>
+                              <option value="Maintenance">Maintenance & Facilities</option>
+                              <option value="Drivers">Drivers & Ambulance Bay</option>
+                              <option value="Transport Support">Transport & Logistics</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1">
+                              Phone Number(s) *
+                            </label>
+                            <input
+                              type="text"
+                              value={contactPhone}
+                              onChange={(e) => setContactPhone(e.target.value)}
+                              placeholder="e.g. 9963756049 or 08542-257233 / 100"
+                              required
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-xs font-mono"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1">
+                              Email Address (Optional)
+                            </label>
+                            <input
+                              type="email"
+                              value={contactEmail}
+                              onChange={(e) => setContactEmail(e.target.value)}
+                              placeholder="e.g. medical.hyd@nmims.edu"
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-xs"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1">
+                              Office Location / Bay
+                            </label>
+                            <input
+                              type="text"
+                              value={contactOffice}
+                              onChange={(e) => setContactOffice(e.target.value)}
+                              placeholder="e.g. Campus Health Center, 24x7 Ambulance on Call"
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-xs"
+                            />
                           </div>
                         </div>
-                      ))}
+
+                        <div className="flex justify-end gap-2 pt-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsAddingContact(false);
+                              setEditingContactId(null);
+                            }}
+                            className="px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer shadow-xs"
+                          >
+                            {editingContactId ? 'Update Contact' : 'Save to Directory'}
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    {/* Filter and Search Bar */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="relative flex-1 min-w-[200px]">
+                        <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                        <input
+                          type="text"
+                          value={contactSearch}
+                          onChange={(e) => setContactSearch(e.target.value)}
+                          placeholder="Search contacts by name, role, phone..."
+                          className="w-full pl-8 pr-3 py-2 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-xs"
+                        />
+                      </div>
+
+                      <select
+                        value={contactCategoryFilter}
+                        onChange={(e) => setContactCategoryFilter(e.target.value)}
+                        className="px-3 py-2 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-xs cursor-pointer shrink-0"
+                      >
+                        <option value="All">All Departments ({sharedData.contacts.length})</option>
+                        <option value="Administration">Administration & Academic</option>
+                        <option value="Medical Support">Medical & Ambulance</option>
+                        <option value="Security">Security & Police</option>
+                        <option value="Fire and Safety">Fire and Safety</option>
+                        <option value="Hostel / Residency">Hostel & Wardens</option>
+                        <option value="IT">IT Infrastructure</option>
+                        <option value="Maintenance">Maintenance & Facilities</option>
+                        <option value="Drivers">Drivers & Fleet</option>
+                      </select>
+                    </div>
+
+                    {/* Contacts List Grid */}
+                    <div className="space-y-2">
+                      {sharedData.contacts
+                        .filter((c) => {
+                          const q = contactSearch.toLowerCase();
+                          const matchesQuery =
+                            !q ||
+                            c.name.toLowerCase().includes(q) ||
+                            c.designation.toLowerCase().includes(q) ||
+                            c.department.toLowerCase().includes(q) ||
+                            c.phoneNumber.toLowerCase().includes(q) ||
+                            (c.office && c.office.toLowerCase().includes(q)) ||
+                            (c.email && c.email.toLowerCase().includes(q));
+
+                          const matchesCat =
+                            contactCategoryFilter === 'All' ||
+                            c.department.toLowerCase().includes(contactCategoryFilter.toLowerCase());
+
+                          return matchesQuery && matchesCat;
+                        })
+                        .map((c) => (
+                          <div
+                            key={c.id}
+                            className="p-3.5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs hover:border-neutral-300 dark:hover:border-neutral-700 transition-colors"
+                          >
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-bold text-sm text-neutral-950 dark:text-white truncate">
+                                  {c.name}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400">
+                                  {c.department}
+                                </span>
+                              </div>
+
+                              <div className="text-neutral-500 dark:text-neutral-400 flex flex-wrap items-center gap-2">
+                                <span className="font-medium text-neutral-700 dark:text-neutral-300">
+                                  {c.designation}
+                                </span>
+                                <span>·</span>
+                                <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
+                                  {c.phoneNumber}
+                                </span>
+                                {c.email && (
+                                  <>
+                                    <span>·</span>
+                                    <span className="text-neutral-500">{c.email}</span>
+                                  </>
+                                )}
+                              </div>
+
+                              {c.office && (
+                                <div className="text-[11px] text-neutral-400 dark:text-neutral-500">
+                                  {c.office}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditContact(c)}
+                                className="p-2 rounded-xl text-neutral-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors cursor-pointer"
+                                title="Edit Contact"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteContact(c.id, c.name)}
+                                className="p-2 rounded-xl text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                title="Delete Contact"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
                     </div>
                   </div>
                 )}
@@ -3635,7 +4121,16 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setShowBulkAddRoster(!showBulkAddRoster)}
+                          className="px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-700 font-semibold text-neutral-700 dark:text-neutral-300 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                        >
+                          <FileSpreadsheet className="w-3.5 h-3.5" />
+                          <span>Paste Email List</span>
+                        </button>
+
                         <button
                           type="button"
                           onClick={() => setShowManualAddUser(!showManualAddUser)}
@@ -3744,6 +4239,49 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                         </label>
                       </div>
                     </div>
+
+                    {/* Bulk Add / Paste Emails Form (Collapsible) */}
+                    {showBulkAddRoster && (
+                      <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700 space-y-3 shadow-xs">
+                        <div className="font-bold text-xs text-neutral-900 dark:text-white flex items-center justify-between">
+                          <span>Paste Email List (Bulk Add to Roster)</span>
+                          <button
+                            type="button"
+                            onClick={() => setShowBulkAddRoster(false)}
+                            className="text-neutral-400 hover:text-neutral-600 cursor-pointer text-xs"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                          Paste any list or text containing official NMIMS email addresses (separated by commas, spaces, or line breaks). All valid <code>@nmims.in</code> and <code>@nmims.edu</code> emails will be automatically extracted and added to the authorized roster.
+                        </p>
+                        <textarea
+                          rows={5}
+                          value={bulkRosterText}
+                          onChange={(e) => setBulkRosterText(e.target.value)}
+                          placeholder="e.g.&#10;tanmay.agarwal@nmims.edu&#10;priya.kulkarni@nmims.in, rohit.sharma@nmims.edu&#10;..."
+                          className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-xs font-mono"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowBulkAddRoster(false)}
+                            className="px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleBulkAddRoster}
+                            disabled={!bulkRosterText.trim()}
+                            className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer shadow-xs disabled:opacity-40"
+                          >
+                            Import & Authorize Emails
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Manual Add User Form (Collapsible) */}
                     {showManualAddUser && (

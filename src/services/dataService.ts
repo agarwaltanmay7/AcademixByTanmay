@@ -61,7 +61,7 @@ export interface SharedCollegeData {
 
 const SHARED_DATA_STORAGE_KEY = 'academix_shared_college_data_v2';
 const TIMETABLE_VERSION_STORAGE_KEY = 'academix_timetable_deployed_version';
-const OFFICIAL_PDF_SYNC_KEY = 'academix_official_pdf_sync_2026_v3';
+const OFFICIAL_PDF_SYNC_KEY = 'academix_official_pdf_sync_2026_v6';
 const BROADCAST_SYNC_CHANNEL = 'academix_realtime_sync_bus_v1';
 
 class DataService {
@@ -191,7 +191,10 @@ class DataService {
           this.data.examinations = docData.items;
           hasCloudUpdates = true;
         } else if (id === 'contacts' && Array.isArray(docData.items)) {
-          this.data.contacts = docData.items;
+          this.data.contacts = docData.items.filter((c: any) => {
+            const name = String(c.name || '').toLowerCase();
+            return c.id !== 'con-med-1' && !name.includes('tony') && !name.includes('pius');
+          });
           hasCloudUpdates = true;
         } else if (id === 'portals' && Array.isArray(docData.items)) {
           this.data.portals = docData.items;
@@ -252,6 +255,14 @@ class DataService {
             parsed.holidays = INITIAL_HOLIDAYS;
             localStorage.setItem(OFFICIAL_PDF_SYNC_KEY, 'true');
             hasUpdated = true;
+          }
+
+          // Ensure Dr. Tony Pius is completely purged from contacts
+          if (Array.isArray(parsed.contacts)) {
+            parsed.contacts = parsed.contacts.filter((c: any) => {
+              const name = String(c.name || '').toLowerCase();
+              return c.id !== 'con-med-1' && !name.includes('tony') && !name.includes('pius');
+            });
           }
 
           if (!parsed.groups || parsed.groups.length < 50) {
@@ -567,12 +578,16 @@ class DataService {
   }
 
   public async updateContacts(contacts: ImportantContact[]): Promise<void> {
-    this.data.contacts = contacts;
+    const cleanContacts = contacts.filter((c) => {
+      const name = String(c.name || '').toLowerCase();
+      return c.id !== 'con-med-1' && !name.includes('tony') && !name.includes('pius');
+    });
+    this.data.contacts = cleanContacts;
     this.saveToStorage();
     try {
       await setDoc(doc(db, 'college_sections', 'contacts'), {
         sectionId: 'contacts',
-        items: contacts,
+        items: cleanContacts,
         updatedAt: new Date().toISOString(),
         updatedBy: auth.currentUser?.email || 'admin'
       });
