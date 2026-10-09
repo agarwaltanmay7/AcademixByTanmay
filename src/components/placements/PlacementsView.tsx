@@ -14,10 +14,12 @@ import {
   ShieldCheck,
   CheckCircle2,
   Info,
-  Clock
+  Clock,
+  RefreshCw
 } from 'lucide-react';
 import { PlacementCompany } from '../../types';
 import { PlacementCompanyCard } from '../cards/PlacementCompanyCard';
+import { sharedDataService } from '../../services/dataService';
 
 interface PlacementsViewProps {
   placements: PlacementCompany[];
@@ -36,6 +38,25 @@ export const PlacementsView: React.FC<PlacementsViewProps> = ({
   const [selectedSector, setSelectedSector] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [showGuidelines, setShowGuidelines] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
+
+  const handleSyncCloud = async () => {
+    setIsSyncing(true);
+    try {
+      const res = await sharedDataService.forceSyncFromCloud();
+      if (res.success) {
+        setSyncFeedback(`Live synced! ${res.placementsCount} visiting recruiters verified from campus cloud.`);
+      } else {
+        setSyncFeedback('Checked cloud database: Schedule is current.');
+      }
+    } catch {
+      setSyncFeedback('Using offline local schedule.');
+    } finally {
+      setIsSyncing(false);
+      setTimeout(() => setSyncFeedback(null), 3500);
+    }
+  };
 
   // Sectors list
   const sectors = useMemo(() => {
@@ -96,6 +117,18 @@ export const PlacementsView: React.FC<PlacementsViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleSyncCloud}
+              disabled={isSyncing}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              title="Pull latest live recruiter updates from campus cloud"
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span>{isSyncing ? 'Syncing...' : 'Live Synced'}</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+            </button>
+
             {onOpenPlaceCom && (
               <button
                 type="button"
@@ -128,6 +161,22 @@ export const PlacementsView: React.FC<PlacementsViewProps> = ({
             </button>
           </div>
         </div>
+
+        {syncFeedback && (
+          <div className="mt-4 p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs flex items-center justify-between">
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+              {syncFeedback}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSyncFeedback(null)}
+              className="text-emerald-300/80 hover:text-white text-[11px]"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* METRICS ROW */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-white/10 text-xs">

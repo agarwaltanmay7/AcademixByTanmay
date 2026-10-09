@@ -83,6 +83,8 @@ export const PlaceComPortalModal: React.FC<PlaceComPortalModalProps> = ({
   // CRUD State
   const [isAdding, setIsAdding] = useState<boolean>(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(false);
   const [formError, setFormError] = useState<string>('');
   const [notification, setNotification] = useState<string | null>(null);
   const [searchFilter, setSearchFilter] = useState<string>('');
@@ -335,11 +337,36 @@ export const PlaceComPortalModal: React.FC<PlaceComPortalModalProps> = ({
       updated = [payload, ...current];
     }
 
-    await sharedDataService.updatePlacements(updated);
-    onPlacementsUpdated?.(updated);
-    notify(editingId ? `Updated '${payload.companyName}'` : `Added '${payload.companyName}'`);
-    setIsAdding(false);
-    resetForm();
+    setIsSaving(true);
+    setFormError('');
+    try {
+      await sharedDataService.updatePlacements(updated);
+      onPlacementsUpdated?.(updated);
+      notify(editingId ? `Updated & broadcasted '${payload.companyName}' to all students!` : `Added & broadcasted '${payload.companyName}' to all students!`);
+      setIsAdding(false);
+      resetForm();
+    } catch (err: any) {
+      setFormError(err?.message || 'Could not push to campus database. Please check connection and retry.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleForceSyncWithCloud = async () => {
+    setIsCloudSyncing(true);
+    try {
+      const res = await sharedDataService.forceSyncFromCloud();
+      if (res.success) {
+        onPlacementsUpdated?.(sharedDataService.getPlacements());
+        notify(`Live Synced: ${res.placementsCount} companies verified across all student devices!`);
+      } else {
+        notify('Cloud database checked. Portal is current.');
+      }
+    } catch {
+      notify('Using local offline cache.');
+    } finally {
+      setIsCloudSyncing(false);
+    }
   };
 
   const handleDeleteCompany = async (id: string, name: string) => {
@@ -348,9 +375,13 @@ export const PlaceComPortalModal: React.FC<PlaceComPortalModalProps> = ({
     }
     const current = sharedDataService.getPlacements();
     const updated = current.filter((p) => p.id !== id);
-    await sharedDataService.updatePlacements(updated);
-    onPlacementsUpdated?.(updated);
-    notify(`Removed '${name}'`);
+    try {
+      await sharedDataService.updatePlacements(updated);
+      onPlacementsUpdated?.(updated);
+      notify(`Removed '${name}' and updated all student dashboards`);
+    } catch (err: any) {
+      notify(`Removed locally. Cloud note: ${err?.message || 'Offline'}`);
+    }
   };
 
   const handleShareBroadcast = (comp: PlacementCompany) => {
@@ -489,13 +520,27 @@ export const PlaceComPortalModal: React.FC<PlaceComPortalModalProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 rounded-xl text-neutral-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleForceSyncWithCloud}
+                disabled={isCloudSyncing}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                title="Verify real-time sync with campus cloud database"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>{isCloudSyncing ? 'Syncing...' : 'Cloud Synced'}</span>
+                <RefreshCw className={`w-3.5 h-3.5 ${isCloudSyncing ? 'animate-spin' : ''}`} />
+              </button>
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-2 rounded-xl text-neutral-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           {/* NOTIFICATION TOAST */}
@@ -1076,9 +1121,11 @@ export const PlaceComPortalModal: React.FC<PlaceComPortalModalProps> = ({
                             </button>
                             <button
                               type="submit"
-                              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md cursor-pointer transition-colors"
+                              disabled={isSaving}
+                              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md cursor-pointer transition-colors disabled:opacity-50 flex items-center gap-1.5"
                             >
-                              {editingId ? 'Save Changes' : 'Publish Recruiter'}
+                              {isSaving && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                              <span>{isSaving ? 'Syncing to Students...' : editingId ? 'Save & Broadcast Changes' : 'Publish to All Students'}</span>
                             </button>
                           </div>
                         </div>

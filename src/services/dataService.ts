@@ -23,8 +23,8 @@ import {
   INITIAL_PLACEMENTS
 } from '../data/initialData';
 import { TIMETABLE_VERSION, WEEKLY_TIMETABLE } from '../data/timetableData';
-import { db, auth, handleFirestoreError, OperationType } from './firebase';
-import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { db, auth, OperationType } from './firebase';
+import { collection, doc, onSnapshot, setDoc, getDocs, getDocsFromServer } from 'firebase/firestore';
 import {
   fetchClubActivitiesFromGoogleSheet,
   fetchPlacementsFromGoogleSheet
@@ -58,15 +58,166 @@ export interface SharedCollegeData {
 const SHARED_DATA_STORAGE_KEY = 'academix_shared_college_data_v2';
 const TIMETABLE_VERSION_STORAGE_KEY = 'academix_timetable_deployed_version';
 const OFFICIAL_PDF_SYNC_KEY = 'academix_official_pdf_sync_2026_v3';
+const BROADCAST_SYNC_CHANNEL = 'academix_realtime_sync_bus_v1';
 
 class DataService {
   private data: SharedCollegeData;
   private listeners: Set<() => void> = new Set();
   private isFirestoreInitialized: boolean = false;
+  private syncChannel: BroadcastChannel | null = null;
+  private lastCloudSyncTimestamp: string = '';
 
   constructor() {
     this.data = this.loadFromStorage();
+    this.initBroadcastChannel();
     this.initFirestoreListener();
+    this.initLifecycleSyncListeners();
+    // Immediate background fetch from server to ensure freshest data
+    this.forceSyncFromCloud().catch(() => {});
+  }
+
+  private initBroadcastChannel(): void {
+    try {
+      if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+        this.syncChannel = new BroadcastChannel(BROADCAST_SYNC_CHANNEL);
+        this.syncChannel.onmessage = (event) => {
+          if (event?.data?.type === 'COLLEGE_DATA_UPDATED') {
+            const reloaded = this.loadFromStorage();
+            this.data = reloaded;
+            this.notify();
+          }
+        };
+      }
+    } catch (e) {
+      console.warn('BroadcastChannel not supported or failed to initialize:', e);
+    }
+  }
+
+  private broadcastLocalUpdate(section: string): void {
+    try {
+      if (this.syncChannel) {
+        this.syncChannel.postMessage({
+          type: 'COLLEGE_DATA_UPDATED',
+          section,
+          timestamp: Date.now()
+        });
+      }
+    } catch {}
+  }
+
+  private initLifecycleSyncListeners(): void {
+    if (typeof window === 'undefined') return;
+
+    // 1. Refetch when user returns to app/tab
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        this.forceSyncFromCloud().catch(() => {});
+      }
+    });
+
+    // 2. Refetch when device regains connectivity
+    window.addEventListener('online', () => {
+      this.forceSyncFromCloud().catch(() => {});
+    });
+
+    // 3. Refetch when window regains focus
+    window.addEventListener('focus', () => {
+      this.forceSyncFromCloud().catch(() => {});
+    });
+
+    // 4. Background heartbeat poll every 20 seconds for mobile browsers
+    setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        this.forceSyncFromCloud().catch(() => {});
+      }
+    }, 20000);
+  }
+
+  public getLastCloudSyncTime(): string {
+    return this.lastCloudSyncTimestamp || 'Just now';
+  }
+
+  /**
+   * Explicitly pulls the latest shared college sections directly from Firestore servers.
+   * Ensures instant sync across different student devices and networks.
+   */
+  public async forceSyncFromCloud(): Promise<{ success: boolean; placementsCount: number }> {
+    try {
+      const sectionsCol = collection(db, 'college_sections');
+      let snapshot;
+      try {
+        snapshot = await getDocsFromServer(sectionsCol);
+      } catch {
+        // Fall back to getDocs (cached/online hybrid) if server-only throws
+        snapshot = await getDocs(sectionsCol);
+      }
+
+      if (!snapshot || snapshot.empty) {
+        return { success: false, placementsCount: this.data.placements.length };
+      }
+
+      let hasCloudUpdates = false;
+      snapshot.forEach((docSnap) => {
+        const id = docSnap.id;
+        const docData = docSnap.data();
+        if (!docData) return;
+
+        if (id === 'placements' && Array.isArray(docData.items) && docData.items.length > 0) {
+          this.data.placements = docData.items;
+          hasCloudUpdates = true;
+        } else if (id === 'menus' && Array.isArray(docData.items)) {
+          this.data.menus = docData.items;
+          hasCloudUpdates = true;
+        } else if (id === 'timetable' && Array.isArray(docData.items)) {
+          this.data.timetable = docData.items;
+          hasCloudUpdates = true;
+        } else if (id === 'groups' && Array.isArray(docData.items)) {
+          this.data.groups = docData.items;
+          hasCloudUpdates = true;
+        } else if (id === 'deadlines' && Array.isArray(docData.items)) {
+          this.data.deadlines = docData.items;
+          hasCloudUpdates = true;
+        } else if (id === 'activities' && Array.isArray(docData.items)) {
+          this.data.activities = docData.items;
+          hasCloudUpdates = true;
+        } else if (id === 'holidays' && Array.isArray(docData.items)) {
+          this.data.holidays = docData.items;
+          hasCloudUpdates = true;
+        } else if (id === 'examinations' && Array.isArray(docData.items)) {
+          this.data.examinations = docData.items;
+          hasCloudUpdates = true;
+        } else if (id === 'contacts' && Array.isArray(docData.items)) {
+          this.data.contacts = docData.items;
+          hasCloudUpdates = true;
+        } else if (id === 'portals' && Array.isArray(docData.items)) {
+          this.data.portals = docData.items;
+          hasCloudUpdates = true;
+        } else if (id === 'settings') {
+          if (typeof docData.studyMaterialDriveUrl === 'string') {
+            this.data.studyMaterialDriveUrl = docData.studyMaterialDriveUrl;
+            hasCloudUpdates = true;
+          }
+          if (typeof docData.placecomPassword === 'string') {
+            this.data.placecomPassword = docData.placecomPassword;
+            saveStoredPlaceComPassword(docData.placecomPassword);
+            hasCloudUpdates = true;
+          }
+        }
+      });
+
+      if (hasCloudUpdates) {
+        this.lastCloudSyncTimestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        try {
+          localStorage.setItem(SHARED_DATA_STORAGE_KEY, JSON.stringify(this.data));
+        } catch {}
+        this.notify();
+      }
+
+      return { success: true, placementsCount: this.data.placements.length };
+    } catch (err) {
+      console.warn('forceSyncFromCloud notice:', err);
+      return { success: false, placementsCount: this.data.placements.length };
+    }
   }
 
   private loadFromStorage(): SharedCollegeData {
@@ -237,11 +388,14 @@ class DataService {
             try {
               localStorage.setItem(SHARED_DATA_STORAGE_KEY, JSON.stringify(this.data));
             } catch {}
+            this.broadcastLocalUpdate('cloud_sync');
             this.notify();
           }
         },
         (error) => {
-          handleFirestoreError(error, OperationType.LIST, 'college_sections');
+          console.warn('Firestore onSnapshot listener notice (will retry):', error);
+          this.isFirestoreInitialized = false;
+          setTimeout(() => this.initFirestoreListener(), 6000);
         }
       );
     } catch (err) {
@@ -255,6 +409,7 @@ class DataService {
     } catch (e) {
       console.warn('Failed saving shared data to localStorage', e);
     }
+    this.broadcastLocalUpdate('local_save');
     this.notify();
   }
 
@@ -590,15 +745,32 @@ class DataService {
     this.data.placements = cleanPlacements;
     this.saveToStorage();
     this.notify();
-    try {
-      await setDoc(doc(db, 'college_sections', 'placements'), {
-        sectionId: 'placements',
-        items: cleanPlacements,
-        updatedAt: new Date().toISOString(),
-        updatedBy: auth.currentUser?.email || 'placecom'
-      });
-    } catch (error) {
-      console.warn('Firestore updatePlacements notice (saved locally and in memory):', error);
+    this.broadcastLocalUpdate('placements');
+
+    let syncError: any = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await setDoc(doc(db, 'college_sections', 'placements'), {
+          sectionId: 'placements',
+          items: cleanPlacements,
+          updatedAt: new Date().toISOString(),
+          updatedBy: auth.currentUser?.email || 'placecom'
+        });
+        this.lastCloudSyncTimestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        syncError = null;
+        break;
+      } catch (error) {
+        syncError = error;
+        console.warn(`Firestore updatePlacements attempt ${attempt} warning:`, error);
+        if (attempt < 2) {
+          await new Promise((res) => setTimeout(res, 400));
+        }
+      }
+    }
+
+    if (syncError) {
+      console.error('Failed pushing placements update to Firestore cloud:', syncError);
+      throw new Error(`Cloud database write failed: ${syncError.message || 'Network error'}. Changes are saved locally only.`);
     }
   }
 

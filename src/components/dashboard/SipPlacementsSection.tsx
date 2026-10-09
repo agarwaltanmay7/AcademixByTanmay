@@ -13,10 +13,12 @@ import {
   TrendingUp,
   Building,
   GraduationCap,
-  Lock
+  Lock,
+  RefreshCw
 } from 'lucide-react';
 import { PlacementCompany } from '../../types';
 import { PlacementCompanyCard } from '../cards/PlacementCompanyCard';
+import { sharedDataService } from '../../services/dataService';
 
 interface SipPlacementsSectionProps {
   placements: PlacementCompany[];
@@ -37,6 +39,17 @@ export const SipPlacementsSection: React.FC<SipPlacementsSectionProps> = ({
   const [selectedSector, setSelectedSector] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'OPEN' | 'UPCOMING'>('ALL');
   const [isExpanded, setIsExpanded] = useState(showAllInitially);
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const handleSyncCloud = async () => {
+    setIsSyncing(true);
+    try {
+      await sharedDataService.forceSyncFromCloud();
+    } catch {
+    } finally {
+      setIsSyncing(false);
+    }
+  };
 
   // Extract sectors
   const sectors = useMemo(() => {
@@ -128,6 +141,18 @@ export const SipPlacementsSection: React.FC<SipPlacementsSectionProps> = ({
 
         {/* Top Badges / Navigation */}
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={handleSyncCloud}
+            disabled={isSyncing}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-800 transition-colors cursor-pointer disabled:opacity-50"
+            title="Real-time sync with campus placement cloud"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span>{isSyncing ? 'Syncing...' : 'Live'}</span>
+            <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`} />
+          </button>
+
           {onOpenPlaceCom && (
             <button
               type="button"
