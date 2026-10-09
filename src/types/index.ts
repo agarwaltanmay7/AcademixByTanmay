@@ -188,3 +188,22 @@ export interface BackupPayload {
   tasks: StudentTask[];
   attendance?: AttendanceRecord[];
 }
+
+export interface NmimsVerifiedUser {
+  email: string;
+  name: string;
+  role: 'student' | 'faculty';
+  verifiedAt: string;
+  authMethod: 'google' | 'institutional_email';
+  academicYear?: AcademicYear;
+}
+
+export interface AuthorizedUserRecord {
+  email: string;
+  name?: string;
+  role?: 'student' | 'faculty';
+  division?: string;
+  batch?: string;
+  addedAt?: string;
+}
+

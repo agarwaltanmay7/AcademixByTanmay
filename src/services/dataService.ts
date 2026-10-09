@@ -8,7 +8,8 @@ import {
   Examination,
   ImportantContact,
   PortalLink,
-  PlacementCompany
+  PlacementCompany,
+  AuthorizedUserRecord
 } from '../types';
 import {
   INITIAL_MENUS,
@@ -20,7 +21,8 @@ import {
   INITIAL_EXAMINATIONS,
   INITIAL_CONTACTS,
   INITIAL_PORTALS,
-  INITIAL_PLACEMENTS
+  INITIAL_PLACEMENTS,
+  INITIAL_AUTHORIZED_USERS
 } from '../data/initialData';
 import { TIMETABLE_VERSION, WEEKLY_TIMETABLE } from '../data/timetableData';
 import { db, auth, OperationType } from './firebase';
@@ -53,6 +55,8 @@ export interface SharedCollegeData {
   placementsGoogleSheetUrl?: string;
   placementsGoogleSheetLastSynced?: string;
   placementsGoogleSheetAutoSync?: boolean;
+  authorizedUsers?: AuthorizedUserRecord[];
+  authorizedUsersLastUpdated?: string;
 }
 
 const SHARED_DATA_STORAGE_KEY = 'academix_shared_college_data_v2';
@@ -192,6 +196,9 @@ class DataService {
         } else if (id === 'portals' && Array.isArray(docData.items)) {
           this.data.portals = docData.items;
           hasCloudUpdates = true;
+        } else if (id === 'authorized_users' && Array.isArray(docData.items)) {
+          this.data.authorizedUsers = docData.items;
+          hasCloudUpdates = true;
         } else if (id === 'settings') {
           if (typeof docData.studyMaterialDriveUrl === 'string') {
             this.data.studyMaterialDriveUrl = docData.studyMaterialDriveUrl;
@@ -259,6 +266,11 @@ class DataService {
 
           if (!parsed.placements || !Array.isArray(parsed.placements) || parsed.placements.length === 0) {
             parsed.placements = INITIAL_PLACEMENTS;
+            hasUpdated = true;
+          }
+
+          if (!parsed.authorizedUsers || !Array.isArray(parsed.authorizedUsers) || parsed.authorizedUsers.length === 0) {
+            parsed.authorizedUsers = INITIAL_AUTHORIZED_USERS;
             hasUpdated = true;
           }
 
@@ -346,6 +358,9 @@ class DataService {
               hasCloudUpdates = true;
             } else if (id === 'placements' && Array.isArray(docData.items)) {
               this.data.placements = docData.items;
+              hasCloudUpdates = true;
+            } else if (id === 'authorized_users' && Array.isArray(docData.items)) {
+              this.data.authorizedUsers = docData.items;
               hasCloudUpdates = true;
             } else if (id === 'settings') {
               if (typeof docData.studyMaterialDriveUrl === 'string') {
@@ -892,6 +907,39 @@ class DataService {
       });
     } catch (error) {
       console.warn('Firestore updateDeadlines error (saved locally):', error);
+    }
+  }
+
+  public getAuthorizedUsers(): AuthorizedUserRecord[] {
+    return this.data.authorizedUsers || [];
+  }
+
+  public async updateAuthorizedUsers(users: AuthorizedUserRecord[]): Promise<void> {
+    const cleanUsers: AuthorizedUserRecord[] = users.map((u) => ({
+      email: u.email.trim().toLowerCase(),
+      name: u.name?.trim() || '',
+      role: (u.role === 'faculty' ? 'faculty' : 'student') as 'student' | 'faculty',
+      division: u.division?.trim() || '',
+      batch: u.batch?.trim() || '',
+      addedAt: u.addedAt || new Date().toISOString()
+    }));
+
+    this.data.authorizedUsers = cleanUsers;
+    this.data.authorizedUsersLastUpdated = new Date().toISOString();
+    this.saveToStorage();
+
+    try {
+      const docRef = doc(db, 'college_sections', 'authorized_users');
+      await setDoc(docRef, {
+        sectionId: 'authorized_users',
+        items: cleanUsers,
+        updatedAt: new Date().toISOString(),
+        updatedBy: auth.currentUser?.email || 'admin'
+      });
+      this.broadcastLocalUpdate('cloud_sync');
+    } catch (err) {
+      console.warn('Failed pushing authorized users to Firestore:', err);
+      throw err;
     }
   }
 

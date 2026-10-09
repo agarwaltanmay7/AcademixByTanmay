@@ -20,7 +20,8 @@ import {
   Examination,
   ImportantContact,
   PortalLink,
-  AttendanceRecord
+  AttendanceRecord,
+  NmimsVerifiedUser
 } from './types';
 import {
   getStoredYear,
@@ -39,7 +40,10 @@ import {
   saveStoredSimulatedTime,
   getOrCreateDeviceId,
   getStoredAttendance,
-  saveStoredAttendance
+  saveStoredAttendance,
+  getStoredNmimsUser,
+  saveStoredNmimsUser,
+  removeStoredNmimsUser
 } from './services/storage';
 import { sharedDataService, SharedCollegeData } from './services/dataService';
 import { testFirestoreConnection } from './services/firebase';
@@ -64,6 +68,7 @@ import { AttendanceView } from './components/attendance/AttendanceView';
 import { PlacementsView } from './components/placements/PlacementsView';
 import { PlaceComPortalModal } from './components/placements/PlaceComPortalModal';
 import { FuelCreativityModal } from './components/modals/FuelCreativityModal';
+import { NmimsAuthModal } from './components/auth/NmimsAuthModal';
 
 export default function App() {
   // 1. Initial State from Storage (instant load, no artificial delay)
@@ -77,6 +82,11 @@ export default function App() {
   const [studentName, setStudentName] = useState<string>(() => getStoredStudentName() || 'Tanmay Agarwal');
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>(() => getStoredTheme());
   const [simulatedTime, setSimulatedTime] = useState<TimePeriod | 'live'>(() => getStoredSimulatedTime());
+
+  // NMIMS Institutional User State & Verification Modal
+  const [nmimsUser, setNmimsUser] = useState<NmimsVerifiedUser | null>(() => getStoredNmimsUser());
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [targetAuthYear, setTargetAuthYear] = useState<AcademicYear | null>(null);
 
   // Anonymous Device ID
   useEffect(() => {
@@ -290,6 +300,11 @@ export default function App() {
 
   // 7. Flow Handlers: Landing -> Onboarding -> Dashboard
   const handleSelectFirstYear = () => {
+    if (!nmimsUser) {
+      setTargetAuthYear('first_year');
+      setIsAuthModalOpen(true);
+      return;
+    }
     saveStoredYear('first_year');
     setYear('first_year');
     // Ensure the 3-step setup wizard runs so user can choose Division, Group, and Member Name
@@ -298,7 +313,43 @@ export default function App() {
   };
 
   const handleSelectSecondYear = () => {
+    if (!nmimsUser) {
+      setTargetAuthYear('second_year');
+      setIsAuthModalOpen(true);
+      return;
+    }
+    saveStoredYear('second_year');
     window.open(APP_CONFIG.SECOND_YEAR_DASHBOARD_URL, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleAuthSuccess = (verifiedUser: NmimsVerifiedUser, selectedYear: AcademicYear) => {
+    saveStoredNmimsUser(verifiedUser);
+    setNmimsUser(verifiedUser);
+    setIsAuthModalOpen(false);
+
+    if (verifiedUser.name) {
+      saveStoredStudentName(verifiedUser.name);
+      setStudentName(verifiedUser.name);
+    }
+
+    if (selectedYear === 'first_year') {
+      saveStoredYear('first_year');
+      setYear('first_year');
+      setDivision(null);
+      setGroup(null);
+    } else {
+      saveStoredYear('second_year');
+      window.open(APP_CONFIG.SECOND_YEAR_DASHBOARD_URL, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const handleSignOutNmimsUser = () => {
+    removeStoredNmimsUser();
+    setNmimsUser(null);
+    setYear(null);
+    setDivision(null);
+    setGroup(null);
+    setIsSettingsOpen(false);
   };
 
   const handleOnboardingComplete = (div: Division, grp: string, name: string) => {
@@ -343,8 +394,8 @@ export default function App() {
     return grpObj ? grpObj.members : [];
   }, [division, group, sharedData.groups]);
 
-  // FLOW STEP 1: LANDING PAGE (If no year chosen yet)
-  if (!year) {
+  // FLOW STEP 1: LANDING PAGE & NMIMS ACCESS GATE (If not verified or no year chosen yet)
+  if (!nmimsUser || !year) {
     return (
       <>
         <LandingPage
@@ -353,6 +404,15 @@ export default function App() {
           onOpenAdmin={() => setIsAdminOpen(true)}
           onOpenFuel={() => setIsFuelModalOpen(true)}
           onOpenPlaceCom={() => setIsPlaceComOpen(true)}
+          nmimsUser={nmimsUser}
+          onSignOutNmimsUser={handleSignOutNmimsUser}
+        />
+        <NmimsAuthModal
+          isOpen={isAuthModalOpen}
+          onClose={() => setIsAuthModalOpen(false)}
+          targetYear={targetAuthYear}
+          onSuccess={handleAuthSuccess}
+          authorizedUsers={sharedData.authorizedUsers}
         />
         <AdminModal isOpen={isAdminOpen} onClose={() => setIsAdminOpen(false)} />
         <PlaceComPortalModal
@@ -374,6 +434,8 @@ export default function App() {
       <>
         <OnboardingFlow
           groups={sharedData.groups}
+          initialStudentName={studentName || nmimsUser?.name}
+          nmimsEmail={nmimsUser?.email}
           onComplete={handleOnboardingComplete}
           onBackToLanding={() => {
             localStorage.removeItem('academix_year');
@@ -406,6 +468,7 @@ export default function App() {
         division={division}
         group={group}
         studentName={studentName}
+        nmimsEmail={nmimsUser?.email}
         theme={theme}
         activePeriod={activePeriod}
         simulatedTimePeriod={simulatedTime}
@@ -651,6 +714,17 @@ export default function App() {
           setIsSettingsOpen(false);
           setIsPlaceComOpen(true);
         }}
+        nmimsUser={nmimsUser}
+        onSignOutNmimsUser={handleSignOutNmimsUser}
+      />
+
+      {/* NMIMS Institutional Verification Modal */}
+      <NmimsAuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        targetYear={targetAuthYear}
+        onSuccess={handleAuthSuccess}
+        authorizedUsers={sharedData.authorizedUsers}
       />
 
       {/* Admin Management Modal */}

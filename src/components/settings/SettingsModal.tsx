@@ -17,7 +17,7 @@ import {
   Briefcase
 } from 'lucide-react';
 import { APP_CONFIG, Division } from '../../config/appConfig';
-import { TimePeriod } from '../../types';
+import { TimePeriod, NmimsVerifiedUser } from '../../types';
 import {
   exportUserDataAsJSON,
   restoreUserDataFromJSON,
@@ -44,6 +44,8 @@ interface SettingsModalProps {
   onRerunOnboarding?: () => void;
   onOpenAdmin?: () => void;
   onOpenPlaceCom?: () => void;
+  nmimsUser?: NmimsVerifiedUser | null;
+  onSignOutNmimsUser?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -65,7 +67,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   groupMembers,
   onRerunOnboarding,
   onOpenAdmin,
-  onOpenPlaceCom
+  onOpenPlaceCom,
+  nmimsUser,
+  onSignOutNmimsUser
 }) => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [restoreStatus, setRestoreStatus] = useState<{ message: string; isError: boolean } | null>(null);
@@ -170,6 +174,39 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             <div className="space-y-6 text-sm">
+              {/* NMIMS VERIFIED ACCOUNT STATUS */}
+              {nmimsUser && (
+                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/30 border border-blue-200 dark:border-blue-900/60 flex items-center justify-between gap-3 shadow-2xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <ShieldCheck className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-neutral-900 dark:text-white truncate">
+                          {nmimsUser.email}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                          Verified
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 capitalize truncate">
+                        {nmimsUser.name ? `${nmimsUser.name} · ` : ''}{nmimsUser.role} · NMIMS Institutional Access
+                      </p>
+                    </div>
+                  </div>
+                  {onSignOutNmimsUser && (
+                    <button
+                      type="button"
+                      onClick={onSignOutNmimsUser}
+                      className="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 transition-colors shrink-0 cursor-pointer"
+                    >
+                      Sign Out
+                    </button>
+                  )}
+                </div>
+              )}
+
               {/* 1. APPEARANCE */}
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-2">

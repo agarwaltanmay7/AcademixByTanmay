@@ -1385,3 +1385,8 @@ export const INITIAL_PLACEMENTS: PlacementCompany[] = [
     isImportant: false
   }
 ];
+
+import { OFFICIAL_NMIMS_ROSTER, OFFICIAL_NMIMS_EMAILS_RAW } from './officialNmimsRoster';
+export { OFFICIAL_NMIMS_ROSTER, OFFICIAL_NMIMS_EMAILS_RAW };
+export const INITIAL_AUTHORIZED_USERS = OFFICIAL_NMIMS_ROSTER;
+

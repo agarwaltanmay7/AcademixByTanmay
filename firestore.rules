@@ -35,7 +35,7 @@ service cloud.firestore {
              data.sectionId.size() <= 64 &&
              data.updatedAt is string &&
              data.updatedAt.size() <= 64 &&
-             (!('items' in data) || (data.items is list && data.items.size() <= 600)) &&
+             (!('items' in data) || (data.items is list && data.items.size() <= 2500)) &&
              (!('studyMaterialDriveUrl' in data) || (data.studyMaterialDriveUrl is string && data.studyMaterialDriveUrl.size() <= 500)) &&
              (!('clubsGoogleSheetUrl' in data) || (data.clubsGoogleSheetUrl is string && data.clubsGoogleSheetUrl.size() <= 500)) &&
              (!('clubsGoogleSheetLastSynced' in data) || (data.clubsGoogleSheetLastSynced is string && data.clubsGoogleSheetLastSynced.size() <= 64)) &&

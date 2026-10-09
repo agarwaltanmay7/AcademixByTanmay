@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, GraduationCap, Compass, ShieldCheck, ExternalLink, AlertCircle, Coffee, Briefcase } from 'lucide-react';
+import { ArrowRight, GraduationCap, Compass, ShieldCheck, ExternalLink, AlertCircle, Coffee, Briefcase, CheckCircle2, LogOut } from 'lucide-react';
+import { NmimsVerifiedUser } from '../../types';
 
 interface LandingPageProps {
   onSelectFirstYear: () => void;
@@ -8,14 +9,18 @@ interface LandingPageProps {
   onOpenAdmin: () => void;
   onOpenFuel?: () => void;
   onOpenPlaceCom?: () => void;
+  nmimsUser?: NmimsVerifiedUser | null;
+  onSignOutNmimsUser?: () => void;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   onSelectFirstYear,
-  onSelectSecondYear: _onSelectSecondYear,
+  onSelectSecondYear,
   onOpenAdmin,
   onOpenFuel,
-  onOpenPlaceCom
+  onOpenPlaceCom,
+  nmimsUser,
+  onSignOutNmimsUser
 }) => {
   return (
     <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 flex flex-col justify-between selection:bg-neutral-200 dark:selection:bg-neutral-800 transition-colors">
@@ -32,6 +37,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {nmimsUser ? (
+              <div className="flex items-center gap-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl px-2.5 py-1 text-xs">
+                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span className="font-semibold text-emerald-900 dark:text-emerald-200 truncate max-w-[140px] sm:max-w-[200px]">
+                  {nmimsUser.email}
+                </span>
+                {onSignOutNmimsUser && (
+                  <button
+                    onClick={onSignOutNmimsUser}
+                    title="Sign Out of NMIMS Account"
+                    className="text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors ml-1 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60 text-xs font-semibold">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>@nmims.in / @nmims.edu Only</span>
+              </div>
+            )}
           </div>
         </div>
       </header>
@@ -44,7 +71,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           transition={{ type: 'spring', damping: 28, stiffness: 350 }}
           className="text-center"
         >
-          <div className="text-xs font-semibold tracking-wider uppercase text-neutral-500 dark:text-neutral-400 mb-3">
+          {/* Institutional Access Badge */}
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50/90 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200 text-xs font-semibold mb-4 shadow-2xs">
+            <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <span>NMIMS Institutional Access Gate</span>
+            <span className="text-blue-400 dark:text-blue-500">·</span>
+            <span className="font-mono text-[11px] font-bold">@nmims.in or @nmims.edu</span>
+          </div>
+
+          <div className="text-xs font-semibold tracking-wider uppercase text-neutral-500 dark:text-neutral-400 mb-2">
             School of Business Management · MBA
           </div>
 
@@ -56,7 +91,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             Your college. Your schedule. Your academic life. One place.
           </p>
 
-
+          {nmimsUser && (
+            <div className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 text-xs">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+              <span>Signed in as <strong>{nmimsUser.name || nmimsUser.email}</strong> ({nmimsUser.role === 'faculty' ? 'Faculty' : 'Student'})</span>
+            </div>
+          )}
         </motion.div>
 
         {/* Two choice cards: First Year & Second Year */}
@@ -93,6 +133,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <span>Enter First Year</span>
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
               </motion.button>
+              <div className="mt-2 text-center text-[11px] text-neutral-400 dark:text-neutral-500 font-medium flex items-center justify-center gap-1">
+                <ShieldCheck className="w-3 h-3 text-blue-500" />
+                <span>Requires NMIMS ID (@nmims.in / @nmims.edu)</span>
+              </div>
             </div>
           </motion.div>
 
@@ -120,16 +164,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
 
             <div className="mt-8 pt-6 border-t border-neutral-100 dark:border-neutral-800">
-              <motion.a
+              <motion.button
                 whileTap={{ scale: 0.97 }}
-                href="https://ronny-jacob.github.io/nmims-class-schedule/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-900 dark:text-white text-sm font-semibold transition-colors cursor-pointer border border-neutral-200 dark:border-neutral-700"
+                onClick={onSelectSecondYear}
+                className="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-900 dark:text-white text-sm font-semibold transition-colors cursor-pointer border border-neutral-200 dark:border-neutral-700 shadow-xs"
               >
                 <span>Enter Second Year</span>
-                <ExternalLink className="w-4 h-4 transition-transform group-hover:translate-x-0.5 text-neutral-500" />
-              </motion.a>
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+              </motion.button>
+              <div className="mt-2 text-center text-[11px] text-neutral-400 dark:text-neutral-500 font-medium flex items-center justify-center gap-1">
+                <ShieldCheck className="w-3 h-3 text-blue-500" />
+                <span>Requires NMIMS ID (@nmims.in / @nmims.edu)</span>
+              </div>
             </div>
           </motion.div>
         </div>

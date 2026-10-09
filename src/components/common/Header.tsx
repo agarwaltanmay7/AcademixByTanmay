@@ -9,6 +9,7 @@ interface HeaderProps {
   division?: Division | null;
   group?: string | null;
   studentName?: string;
+  nmimsEmail?: string;
   theme: 'light' | 'dark' | 'system';
   activePeriod: TimePeriod;
   simulatedTimePeriod?: TimePeriod | 'live';
@@ -23,6 +24,7 @@ export const Header: React.FC<HeaderProps> = ({
   division,
   group,
   studentName,
+  nmimsEmail,
   theme,
   activePeriod,
   simulatedTimePeriod,
@@ -79,6 +81,14 @@ export const Header: React.FC<HeaderProps> = ({
               <span className={`hidden sm:inline-block font-semibold text-neutral-500 dark:text-neutral-400 transition-all duration-500 ${isScrolled ? 'text-[10px] opacity-0 -translate-y-2 absolute' : 'text-xs opacity-100 translate-y-0 relative'}`}>
                 NMIMS Hyderabad
               </span>
+              {nmimsEmail && (
+                <span
+                  title={`Authenticated with NMIMS institutional account: ${nmimsEmail}`}
+                  className="hidden md:inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-1.5 py-0.2 rounded-md"
+                >
+                  ✓ NMIMS
+                </span>
+              )}
             </div>
             {division && group ? (
               <button

@@ -7,17 +7,23 @@ interface OnboardingFlowProps {
   groups: StudentGroup[];
   onComplete: (division: Division, group: string, studentName: string) => void;
   onBackToLanding?: () => void;
+  initialStudentName?: string;
+  nmimsEmail?: string;
 }
 
 export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   groups,
   onComplete,
-  onBackToLanding
+  onBackToLanding,
+  initialStudentName,
+  nmimsEmail
 }) => {
   const [step, setStep] = useState<'division' | 'group' | 'profile'>('division');
   const [selectedDivision, setSelectedDivision] = useState<Division>('E');
   const [selectedGroup, setSelectedGroup] = useState<string>('Group 3');
-  const [selectedStudentName, setSelectedStudentName] = useState<string>('Tanmay Agarwal');
+  const [selectedStudentName, setSelectedStudentName] = useState<string>(
+    initialStudentName || 'Tanmay Agarwal'
+  );
 
   // Filter groups for selected division (all 10 groups from official PDF roster)
   const divisionGroups = groups.filter((g) => g.division === selectedDivision);
@@ -89,6 +95,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         {/* STEP 1: DIVISION SELECTION */}
         {step === 'division' && (
           <div>
+            {nmimsEmail && (
+              <div className="mb-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold">
+                <Check className="w-3.5 h-3.5" />
+                <span>Verified NMIMS Account: {nmimsEmail}</span>
+              </div>
+            )}
             <div className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1">
               First Year MBA · Batch 2026–2028
             </div>

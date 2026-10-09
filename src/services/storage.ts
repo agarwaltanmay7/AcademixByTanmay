@@ -1,5 +1,5 @@
 import { APP_CONFIG, Division } from '../config/appConfig';
-import { AcademicYear, StudentTask, UserPreferences, BackupPayload, TimePeriod } from '../types';
+import { AcademicYear, StudentTask, UserPreferences, BackupPayload, TimePeriod, NmimsVerifiedUser } from '../types';
 
 const STORAGE_KEYS = {
   VERSION: 'academix_storage_version',
@@ -14,7 +14,8 @@ const STORAGE_KEYS = {
   SIMULATED_TIME: 'academix_simulated_time',
   ADMIN_PASSWORD: 'academix_admin_password',
   PLACECOM_PASSWORD: 'academix_placecom_password',
-  USER_ATTENDANCE: 'academix_user_attendance'
+  USER_ATTENDANCE: 'academix_user_attendance',
+  NMIMS_USER: 'academix_nmims_user'
 };
 
 // Admin custom password management
@@ -49,6 +50,45 @@ export function saveStoredPlaceComPassword(password: string): void {
   } catch (err) {
     console.warn('Failed to save PlaceCom password', err);
   }
+}
+
+// NMIMS Institutional User Authentication & Access Management
+export function getStoredNmimsUser(): NmimsVerifiedUser | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.NMIMS_USER);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.email === 'string') {
+      const email = parsed.email.trim().toLowerCase();
+      // Verify domain validity (@nmims.in or @nmims.edu) or master admin
+      if (
+        email.endsWith('@nmims.in') ||
+        email.endsWith('@nmims.edu') ||
+        email.endsWith('.nmims.edu') ||
+        email.endsWith('.nmims.in') ||
+        email === 'agarwaltanmay7@gmail.com'
+      ) {
+        return parsed;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStoredNmimsUser(user: NmimsVerifiedUser): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.NMIMS_USER, JSON.stringify(user));
+  } catch (err) {
+    console.warn('Failed to save NMIMS user', err);
+  }
+}
+
+export function removeStoredNmimsUser(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEYS.NMIMS_USER);
+  } catch {}
 }
 
 // Anonymous device ID generator without fingerprinting
@@ -302,6 +342,7 @@ export function resetAcadeMIXUserData(): void {
     localStorage.removeItem(STORAGE_KEYS.USER_TASKS);
     localStorage.removeItem(STORAGE_KEYS.USER_ATTENDANCE);
     localStorage.removeItem(STORAGE_KEYS.SIMULATED_TIME);
+    localStorage.removeItem(STORAGE_KEYS.NMIMS_USER);
     // Keep deviceId so anonymous metrics don't fragment, or regenerate
     if (preserveDeviceId) {
       localStorage.setItem(STORAGE_KEYS.DEVICE_ID, preserveDeviceId);

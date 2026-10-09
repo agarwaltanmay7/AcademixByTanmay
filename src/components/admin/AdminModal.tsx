@@ -39,7 +39,9 @@ import {
 } from 'lucide-react';
 import { sharedDataService, SharedCollegeData } from '../../services/dataService';
 import { APP_CONFIG, Division } from '../../config/appConfig';
-import { ClassSession, CollegeHoliday, Examination, ClubActivity, PlacementCompany } from '../../types';
+import { ClassSession, CollegeHoliday, Examination, ClubActivity, PlacementCompany, AuthorizedUserRecord } from '../../types';
+import { isNmimsEmail } from '../../utils/nmimsAuth';
+import * as XLSX from 'xlsx';
 import {
   getStoredAdminPassword,
   saveStoredAdminPassword,
@@ -156,8 +158,18 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
   const [isCopiedTemplate, setIsCopiedTemplate] = useState<boolean>(false);
 
   const [activeAdminTab, setActiveAdminTab] = useState<
-    'menus' | 'timetable' | 'groups' | 'clubs' | 'placements' | 'exams' | 'holidays' | 'contacts' | 'config' | 'security'
+    'menus' | 'timetable' | 'groups' | 'clubs' | 'placements' | 'exams' | 'holidays' | 'contacts' | 'config' | 'security' | 'roster'
   >('menus');
+
+  // NMIMS Roster Management State
+  const [rosterSearch, setRosterSearch] = useState<string>('');
+  const [isUploadingRoster, setIsUploadingRoster] = useState<boolean>(false);
+  const [rosterFeedback, setRosterFeedback] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+  const [manualUserEmail, setManualUserEmail] = useState<string>('');
+  const [manualUserName, setManualUserName] = useState<string>('');
+  const [manualUserRole, setManualUserRole] = useState<'student' | 'faculty'>('student');
+  const [manualUserDiv, setManualUserDiv] = useState<string>('E');
+  const [showManualAddUser, setShowManualAddUser] = useState<boolean>(false);
 
   // SIP & Placements Form State
   const [isAddingPlacement, setIsAddingPlacement] = useState<boolean>(false);
@@ -1005,6 +1017,182 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     }
   };
 
+  // NMIMS Roster Excel Import & Management Handlers
+  const handleRosterExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploadingRoster(true);
+    setRosterFeedback(null);
+
+    try {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: 'array' });
+      const firstSheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[firstSheetName];
+      const rows: any[] = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+      if (!rows || rows.length === 0) {
+        setRosterFeedback({ type: 'error', text: 'The uploaded file is empty or could not be read.' });
+        setIsUploadingRoster(false);
+        return;
+      }
+
+      const extractedUsers: AuthorizedUserRecord[] = [];
+      const seenEmails = new Set<string>();
+
+      rows.forEach((row) => {
+        let emailVal = '';
+        let nameVal = '';
+        let roleVal: 'student' | 'faculty' = 'student';
+        let divVal = '';
+
+        Object.entries(row).forEach(([key, val]) => {
+          const k = key.toLowerCase().trim();
+          const v = String(val).trim();
+
+          if (k.includes('email') || k.includes('mail')) {
+            emailVal = v;
+          } else if (k.includes('name') || k.includes('student') || k.includes('faculty')) {
+            if (!nameVal) nameVal = v;
+          } else if (k.includes('div') || k.includes('sec') || k.includes('section')) {
+            divVal = v.toUpperCase();
+          } else if (k.includes('role') || k.includes('type')) {
+            if (v.toLowerCase().includes('faculty') || v.toLowerCase().includes('prof')) {
+              roleVal = 'faculty';
+            }
+          }
+
+          if (!emailVal && (v.endsWith('@nmims.edu') || v.endsWith('@nmims.in') || v.includes('@nmims.'))) {
+            emailVal = v;
+          }
+        });
+
+        const cleanEmail = emailVal.trim().toLowerCase();
+        if (cleanEmail && isNmimsEmail(cleanEmail) && !seenEmails.has(cleanEmail)) {
+          seenEmails.add(cleanEmail);
+          extractedUsers.push({
+            email: cleanEmail,
+            name: nameVal || '',
+            role: roleVal,
+            division: divVal || '',
+            batch: 'MBA 2026',
+            addedAt: new Date().toISOString()
+          });
+        }
+      });
+
+      if (extractedUsers.length === 0) {
+        setRosterFeedback({
+          type: 'error',
+          text: `No valid NMIMS emails ending in @nmims.in or @nmims.edu found in "${file.name}". Please ensure column header has "Email" or cells contain official NMIMS addresses.`
+        });
+        setIsUploadingRoster(false);
+        return;
+      }
+
+      await sharedDataService.updateAuthorizedUsers(extractedUsers);
+      setSharedData(sharedDataService.getAllData());
+      setRosterFeedback({
+        type: 'success',
+        text: `Successfully imported & published ${extractedUsers.length} authorized NMIMS emails from "${file.name}" to Cloud!`
+      });
+      notifySave(`Published ${extractedUsers.length} authorized NMIMS emails`);
+    } catch (err: any) {
+      console.error('Failed reading Excel file:', err);
+      setRosterFeedback({
+        type: 'error',
+        text: err?.message || 'Failed to read or parse the Excel file.'
+      });
+    } finally {
+      setIsUploadingRoster(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleExportRosterToExcel = () => {
+    const list = sharedData.authorizedUsers || [];
+    if (list.length === 0) {
+      notifySave('No roster data to export');
+      return;
+    }
+    const dataToExport = list.map((u, i) => ({
+      'S.No': i + 1,
+      'Email Address': u.email,
+      'Full Name': u.name || '',
+      'Role': u.role || 'student',
+      'Division': u.division || '',
+      'Batch': u.batch || 'MBA',
+      'Added At': u.addedAt || ''
+    }));
+    const ws = XLSX.utils.json_to_sheet(dataToExport);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'NMIMS_Authorized_Roster');
+    XLSX.writeFile(wb, 'NMIMS_AcadeMIX_Authorized_Roster.xlsx');
+    notifySave('Roster exported as NMIMS_AcadeMIX_Authorized_Roster.xlsx');
+  };
+
+  const handleAddManualUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = manualUserEmail.trim().toLowerCase();
+    if (!clean || !isNmimsEmail(clean)) {
+      setRosterFeedback({ type: 'error', text: 'Email must end in @nmims.in or @nmims.edu' });
+      return;
+    }
+    const existing = sharedData.authorizedUsers || [];
+    if (existing.some((u) => u.email === clean)) {
+      setRosterFeedback({ type: 'error', text: `${clean} is already present in the roster!` });
+      return;
+    }
+    const updated = [
+      ...existing,
+      {
+        email: clean,
+        name: manualUserName.trim() || '',
+        role: manualUserRole,
+        division: manualUserDiv,
+        addedAt: new Date().toISOString()
+      }
+    ];
+    try {
+      await sharedDataService.updateAuthorizedUsers(updated);
+      setSharedData(sharedDataService.getAllData());
+      setManualUserEmail('');
+      setManualUserName('');
+      setShowManualAddUser(false);
+      setRosterFeedback({ type: 'success', text: `Added ${clean} to authorized roster.` });
+      notifySave(`Added ${clean}`);
+    } catch (err: any) {
+      setRosterFeedback({ type: 'error', text: err?.message || 'Failed saving to cloud' });
+    }
+  };
+
+  const handleDeleteUser = async (emailToDelete: string) => {
+    const existing = sharedData.authorizedUsers || [];
+    const updated = existing.filter((u) => u.email !== emailToDelete);
+    try {
+      await sharedDataService.updateAuthorizedUsers(updated);
+      setSharedData(sharedDataService.getAllData());
+      notifySave(`Removed ${emailToDelete}`);
+    } catch (err: any) {
+      notifySave('Failed updating cloud roster');
+    }
+  };
+
+  const handleClearRoster = async () => {
+    if (!window.confirm('Are you sure you want to clear all roster entries? The portal will revert to domain-only access (allowing all @nmims.in and @nmims.edu users).')) {
+      return;
+    }
+    try {
+      await sharedDataService.updateAuthorizedUsers([]);
+      setSharedData(sharedDataService.getAllData());
+      setRosterFeedback({ type: 'info', text: 'Roster cleared. Portal is in open domain validation mode.' });
+      notifySave('Roster cleared');
+    } catch (err: any) {
+      notifySave('Failed clearing roster');
+    }
+  };
+
   const isCloudAdminActive = adminUser?.email === 'agarwaltanmay7@gmail.com';
 
   return (
@@ -1223,6 +1411,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                     { id: 'exams', label: 'Examinations', icon: Award },
                     { id: 'holidays', label: 'Holiday Calendar', icon: Calendar },
                     { id: 'contacts', label: 'Important Contacts', icon: Phone },
+                    { id: 'roster', label: 'NMIMS Access Roster', icon: ShieldCheck },
                     { id: 'config', label: 'Portal & Cloud Sync', icon: Link },
                     { id: 'security', label: 'Admin Password', icon: KeyRound }
                   ].map((tab) => {
@@ -3426,6 +3615,322 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                           <RotateCcw className="w-3.5 h-3.5" />
                           <span>Reset Shared Data to NMIMS Baseline</span>
                         </motion.button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* NMIMS ACCESS ROSTER & WHITELIST MANAGEMENT */}
+                {activeAdminTab === 'roster' && (
+                  <div className="space-y-6 text-xs">
+                    {/* Header */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-neutral-100 dark:border-neutral-800">
+                      <div>
+                        <h3 className="text-sm font-bold text-neutral-950 dark:text-white flex items-center gap-2">
+                          <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                          <span>NMIMS Student & Faculty Access Roster</span>
+                        </h3>
+                        <p className="text-neutral-500 dark:text-neutral-400 mt-1 leading-relaxed">
+                          Upload an Excel spreadsheet with authorized <code>@nmims.in</code> and <code>@nmims.edu</code> emails. Only verified accounts present in this roster can access AcadeMIX.
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setShowManualAddUser(!showManualAddUser)}
+                          className="px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-700 font-semibold text-neutral-700 dark:text-neutral-300 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add Single</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleExportRosterToExcel}
+                          disabled={!sharedData.authorizedUsers || sharedData.authorizedUsers.length === 0}
+                          className="px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-700 font-semibold text-neutral-700 dark:text-neutral-300 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-40"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Export Excel</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Status Feedback Banner */}
+                    {rosterFeedback && (
+                      <div
+                        className={`p-3.5 rounded-2xl border text-xs flex items-start gap-2.5 ${
+                          rosterFeedback.type === 'success'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                            : rosterFeedback.type === 'info'
+                            ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200'
+                            : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                        }`}
+                      >
+                        {rosterFeedback.type === 'success' ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                        ) : rosterFeedback.type === 'info' ? (
+                          <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                        ) : (
+                          <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                        )}
+                        <span className="leading-relaxed font-medium">{rosterFeedback.text}</span>
+                      </div>
+                    )}
+
+                    {/* Roster Overview Stats */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200/80 dark:border-neutral-700/80">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                          Active Whitelist Status
+                        </span>
+                        <div className="mt-1 flex items-center gap-2">
+                          <span
+                            className={`w-2.5 h-2.5 rounded-full ${
+                              sharedData.authorizedUsers && sharedData.authorizedUsers.length > 0
+                                ? 'bg-emerald-500 animate-pulse'
+                                : 'bg-blue-500'
+                            }`}
+                          />
+                          <span className="text-sm font-bold text-neutral-900 dark:text-white">
+                            {sharedData.authorizedUsers && sharedData.authorizedUsers.length > 0
+                              ? 'Strict Whitelist Guardrail'
+                              : 'Open NMIMS Domain Mode'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1">
+                          {sharedData.authorizedUsers && sharedData.authorizedUsers.length > 0
+                            ? 'Only listed students & faculty can enter'
+                            : 'Any valid @nmims.in or @nmims.edu allowed'}
+                        </p>
+                      </div>
+
+                      <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200/80 dark:border-neutral-700/80">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                          Total Authorized Emails
+                        </span>
+                        <div className="text-2xl font-black text-neutral-900 dark:text-white mt-1">
+                          {sharedData.authorizedUsers?.length || 0}
+                        </div>
+                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
+                          Synced live to all devices via Firestore
+                        </p>
+                      </div>
+
+                      <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200/80 dark:border-neutral-700/80 flex flex-col justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                          Excel Upload Action
+                        </span>
+                        <label className="mt-2 inline-flex items-center justify-center gap-2 py-2 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer transition-colors shadow-xs">
+                          {isUploadingRoster ? (
+                            <>
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              <span>Parsing Spreadsheet...</span>
+                            </>
+                          ) : (
+                            <>
+                              <FileSpreadsheet className="w-3.5 h-3.5" />
+                              <span>Upload Excel Sheet</span>
+                            </>
+                          )}
+                          <input
+                            type="file"
+                            accept=".xlsx, .xls, .csv"
+                            onChange={handleRosterExcelUpload}
+                            disabled={isUploadingRoster}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Manual Add User Form (Collapsible) */}
+                    {showManualAddUser && (
+                      <form
+                        onSubmit={handleAddManualUser}
+                        className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700 space-y-3"
+                      >
+                        <div className="font-bold text-xs text-neutral-900 dark:text-white flex items-center justify-between">
+                          <span>Add Single Authorized User</span>
+                          <button
+                            type="button"
+                            onClick={() => setShowManualAddUser(false)}
+                            className="text-neutral-400 hover:text-neutral-600 cursor-pointer text-xs"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                          <div className="sm:col-span-2">
+                            <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1">
+                              NMIMS Email Address *
+                            </label>
+                            <input
+                              type="email"
+                              value={manualUserEmail}
+                              onChange={(e) => setManualUserEmail(e.target.value)}
+                              placeholder="e.g. student@nmims.edu or scholar@nmims.in"
+                              required
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-xs"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1">
+                              Full Name (Optional)
+                            </label>
+                            <input
+                              type="text"
+                              value={manualUserName}
+                              onChange={(e) => setManualUserName(e.target.value)}
+                              placeholder="e.g. Tanmay Agarwal"
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-xs"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1">
+                              Role
+                            </label>
+                            <select
+                              value={manualUserRole}
+                              onChange={(e) => setManualUserRole(e.target.value as any)}
+                              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-xs"
+                            >
+                              <option value="student">MBA Student</option>
+                              <option value="faculty">Faculty / Staff</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="flex justify-end pt-1">
+                          <button
+                            type="submit"
+                            className="px-4 py-2 rounded-xl bg-neutral-950 dark:bg-white text-white dark:text-neutral-950 font-bold text-xs hover:opacity-90 transition-opacity cursor-pointer shadow-xs"
+                          >
+                            Save to Roster
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    {/* Search & Active Roster Table */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <div className="relative flex-1 min-w-[220px]">
+                          <input
+                            type="text"
+                            value={rosterSearch}
+                            onChange={(e) => setRosterSearch(e.target.value)}
+                            placeholder="Search authorized emails, names, divisions..."
+                            className="w-full pl-8 pr-3 py-2 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-xs"
+                          />
+                          <Users className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400" />
+                        </div>
+
+                        {sharedData.authorizedUsers && sharedData.authorizedUsers.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={handleClearRoster}
+                            className="px-3 py-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-semibold transition-colors cursor-pointer"
+                          >
+                            Clear Roster
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Roster Items Table */}
+                      <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden bg-white dark:bg-neutral-900 shadow-2xs">
+                        <div className="overflow-x-auto max-h-96">
+                          <table className="w-full text-left border-collapse text-xs">
+                            <thead className="bg-neutral-50 dark:bg-neutral-800/80 sticky top-0 z-10 border-b border-neutral-200 dark:border-neutral-800 text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">
+                              <tr>
+                                <th className="py-2.5 px-3">#</th>
+                                <th className="py-2.5 px-3">Authorized NMIMS Email</th>
+                                <th className="py-2.5 px-3">Name</th>
+                                <th className="py-2.5 px-3">Role</th>
+                                <th className="py-2.5 px-3">Division</th>
+                                <th className="py-2.5 px-3 text-right">Action</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800/60 font-medium">
+                              {(() => {
+                                const list = (sharedData.authorizedUsers || []).filter((u) => {
+                                  if (!rosterSearch.trim()) return true;
+                                  const q = rosterSearch.toLowerCase();
+                                  return (
+                                    u.email.toLowerCase().includes(q) ||
+                                    (u.name && u.name.toLowerCase().includes(q)) ||
+                                    (u.division && u.division.toLowerCase().includes(q))
+                                  );
+                                });
+
+                                if (list.length === 0) {
+                                  return (
+                                    <tr>
+                                      <td colSpan={6} className="py-10 text-center text-neutral-400">
+                                        <div className="flex flex-col items-center justify-center gap-2">
+                                          <ShieldCheck className="w-8 h-8 text-neutral-300 dark:text-neutral-700" />
+                                          <p className="text-xs font-semibold">
+                                            {rosterSearch ? 'No matching emails found.' : 'No roster spreadsheet uploaded yet.'}
+                                          </p>
+                                          <p className="text-[11px] text-neutral-400 max-w-sm">
+                                            {rosterSearch
+                                              ? 'Try a different search keyword.'
+                                              : 'Click "Upload Excel Sheet" above to import your student roster. In the meantime, all valid @nmims.in and @nmims.edu addresses are admitted.'}
+                                          </p>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  );
+                                }
+
+                                return list.map((user, idx) => (
+                                  <tr
+                                    key={user.email}
+                                    className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors"
+                                  >
+                                    <td className="py-2 px-3 text-neutral-400 text-[11px] font-mono">
+                                      {idx + 1}
+                                    </td>
+                                    <td className="py-2 px-3 font-mono font-semibold text-neutral-900 dark:text-white">
+                                      {user.email}
+                                    </td>
+                                    <td className="py-2 px-3 text-neutral-600 dark:text-neutral-300">
+                                      {user.name || '—'}
+                                    </td>
+                                    <td className="py-2 px-3">
+                                      <span
+                                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                          user.role === 'faculty'
+                                            ? 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300'
+                                            : 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
+                                        }`}
+                                      >
+                                        {user.role === 'faculty' ? 'Faculty' : 'Student'}
+                                      </span>
+                                    </td>
+                                    <td className="py-2 px-3 text-neutral-500 font-semibold">
+                                      {user.division ? `Div ${user.division}` : '—'}
+                                    </td>
+                                    <td className="py-2 px-3 text-right">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteUser(user.email)}
+                                        className="text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors p-1 cursor-pointer"
+                                        title={`Remove ${user.email} from roster`}
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ));
+                              })()}
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
                     </div>
                   </div>
