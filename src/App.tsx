@@ -155,6 +155,14 @@ export default function App() {
     }
   }, [sharedData.placementsGoogleSheetAutoSync, sharedData.placementsGoogleSheetUrl]);
 
+  useEffect(() => {
+    if (sharedData.timetableGoogleSheetAutoSync && sharedData.timetableGoogleSheetUrl) {
+      sharedDataService.syncTimetableFromGoogleSheet().catch((err) => {
+        console.warn('Auto-sync from timetable Google Sheet notice:', err);
+      });
+    }
+  }, [sharedData.timetableGoogleSheetAutoSync, sharedData.timetableGoogleSheetUrl]);
+
   // Support 1-Click Direct PlaceCom Coordinator URL
   useEffect(() => {
     if (
@@ -563,6 +571,13 @@ export default function App() {
                 userDivision={division}
                 currentDay={dateTime.dayOfWeek}
                 currentTimeString={dateTime.timeString}
+                timetableGoogleSheetUrl={sharedData.timetableGoogleSheetUrl}
+                timetableGoogleSheetLastSynced={sharedData.timetableGoogleSheetLastSynced}
+                onSyncGoogleSheet={async () => {
+                  if (sharedData.timetableGoogleSheetUrl) {
+                    await sharedDataService.syncTimetableFromGoogleSheet();
+                  }
+                }}
               />
             )}
 

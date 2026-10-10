@@ -45,6 +45,9 @@ service cloud.firestore {
              (!('placementsGoogleSheetUrl' in data) || (data.placementsGoogleSheetUrl is string && data.placementsGoogleSheetUrl.size() <= 1000)) &&
              (!('placementsGoogleSheetLastSynced' in data) || (data.placementsGoogleSheetLastSynced is string && data.placementsGoogleSheetLastSynced.size() <= 64)) &&
              (!('placementsGoogleSheetAutoSync' in data) || (data.placementsGoogleSheetAutoSync is bool)) &&
+             (!('timetableGoogleSheetUrl' in data) || (data.timetableGoogleSheetUrl is string && data.timetableGoogleSheetUrl.size() <= 1000)) &&
+             (!('timetableGoogleSheetLastSynced' in data) || (data.timetableGoogleSheetLastSynced is string && data.timetableGoogleSheetLastSynced.size() <= 64)) &&
+             (!('timetableGoogleSheetAutoSync' in data) || (data.timetableGoogleSheetAutoSync is bool)) &&
              (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
     }
 

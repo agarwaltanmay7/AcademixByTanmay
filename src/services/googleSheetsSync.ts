@@ -1,4 +1,5 @@
-import { ClubActivity, PlacementCompany } from '../types';
+import { ClubActivity, PlacementCompany, ClassSession } from '../types';
+import { Division } from '../config/appConfig';
 
 export interface SheetParseResult {
   activities: ClubActivity[];
@@ -685,3 +686,323 @@ Boston Consulting Group (BCG),Summer Associate,Management Consulting,2026-10-24,
 McKinsey & Company,Summer Associate — Operations,Management Consulting,2026-10-28,10:00 AM,Executive Hall 1,2026-10-20,23:59,https://app.joinsuperset.com,https://drive.google.com/sampleMcKinseyJD,,https://www.mckinsey.com,Priya Sharma,+91 98765 11223,placecom@nmims.edu,Consulting Cluster Lead,₹2,40,000 / month,First Year MBA,Applications Open,Yes
 Hindustan Unilever Limited (HUL),UFLP Summer Intern — Sales & Marketing,FMCG & Retail,2026-11-03,09:00 AM,Room 402,2026-10-25,18:00,https://forms.gle/sampleHULForm,,,https://www.hul.co.in,Ananya Sen,+91 98765 33445,placecom@nmims.edu,FMCG Cluster SPOC,₹1,75,000 / month,Marketing Majors,Drive Scheduled,No
 Microsoft Corporation,Product Management Summer Intern,Technology & Product,2026-11-08,11:00 AM,Virtual Zoom,2026-10-29,23:59,https://app.joinsuperset.com,,,https://careers.microsoft.com,Kunal Verma,+91 98765 55667,placecom@nmims.edu,Tech & PM Coordinator,₹2,00,000 / month,First Year MBA,Applications Open,Yes`;
+
+export interface TimetableSheetParseResult {
+  classes: ClassSession[];
+  totalRows: number;
+  validCount: number;
+  warnings: string[];
+  error?: string;
+}
+
+/**
+ * Normalizes raw division string from Google Sheet to a valid Division ('A' | 'B' | 'C' | 'D' | 'E').
+ */
+export function normalizeDivision(raw: string): Division {
+  if (!raw) return 'A';
+  const clean = raw.trim().toUpperCase();
+  const match = clean.match(/\b([A-E])\b/) || clean.match(/(?:DIV|DIVISION|SECTION|BATCH)\s*([A-E])/i);
+  if (match && match[1]) {
+    return match[1].toUpperCase() as Division;
+  }
+  const firstChar = clean.charAt(0);
+  if (['A', 'B', 'C', 'D', 'E'].includes(firstChar)) {
+    return firstChar as Division;
+  }
+  return 'A';
+}
+
+/**
+ * Normalizes day name to full title case (Monday - Sunday).
+ */
+export function normalizeDayOfWeek(raw: string): string {
+  if (!raw) return 'Monday';
+  const clean = raw.trim().toLowerCase();
+  if (clean.startsWith('mon')) return 'Monday';
+  if (clean.startsWith('tue')) return 'Tuesday';
+  if (clean.startsWith('wed')) return 'Wednesday';
+  if (clean.startsWith('thu')) return 'Thursday';
+  if (clean.startsWith('fri')) return 'Friday';
+  if (clean.startsWith('sat')) return 'Saturday';
+  if (clean.startsWith('sun')) return 'Sunday';
+  return 'Monday';
+}
+
+/**
+ * Converts various time string notations (e.g. "9:30", "9:30 AM", "09:30", "1:30 PM", "13:30") to 24h "HH:mm".
+ */
+export function normalizeTimeFormat(raw: string, defaultTime = '09:30'): string {
+  if (!raw) return defaultTime;
+  const clean = raw.trim();
+
+  // Handle 12-hour AM/PM format (e.g. "9:30 AM", "01:30 PM", "11:00am")
+  const ampmMatch = clean.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?$/i);
+  if (ampmMatch) {
+    let hours = parseInt(ampmMatch[1], 10);
+    const minutes = ampmMatch[2];
+    const modifier = (ampmMatch[3] || '').toLowerCase();
+
+    if (modifier === 'pm' && hours < 12) {
+      hours += 12;
+    } else if (modifier === 'am' && hours === 12) {
+      hours = 0;
+    }
+    return `${String(hours).padStart(2, '0')}:${minutes}`;
+  }
+
+  // Handle simple HH:mm format
+  const simpleMatch = clean.match(/^(\d{1,2}):(\d{2})$/);
+  if (simpleMatch) {
+    const hours = String(parseInt(simpleMatch[1], 10)).padStart(2, '0');
+    return `${hours}:${simpleMatch[2]}`;
+  }
+
+  return clean.length >= 5 ? clean.slice(0, 5) : defaultTime;
+}
+
+/**
+ * Generates a stable deterministic ID for a class session.
+ */
+function generateStableClassId(div: string, day: string, startTime: string, subject: string): string {
+  const normSub = subject.trim().toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
+  const normTime = startTime.replace(/[^0-9]/g, '');
+  const base = `${div.toLowerCase()}-${day.toLowerCase().slice(0, 3)}-${normTime}-${normSub}`;
+  return `cls-sheet-${base}`;
+}
+
+interface TimetableColumnMap {
+  division?: number;
+  day?: number;
+  startTime?: number;
+  endTime?: number;
+  subject?: number;
+  subjectCode?: number;
+  faculty?: number;
+  classroom?: number;
+  sessionType?: number;
+}
+
+function mapTimetableHeaderColumns(headers: string[]): TimetableColumnMap {
+  const map: TimetableColumnMap = {};
+
+  headers.forEach((h, idx) => {
+    const clean = h.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    if (map.division === undefined && (clean.includes('div') || clean.includes('sec') || clean.includes('batch'))) {
+      map.division = idx;
+    } else if (map.day === undefined && (clean.includes('day') || clean.includes('weekday') || clean.includes('dow'))) {
+      map.day = idx;
+    } else if (map.startTime === undefined && (clean.includes('start') || clean.includes('from') || clean.includes('begin'))) {
+      map.startTime = idx;
+    } else if (map.endTime === undefined && (clean.includes('end') || clean.includes('to') || clean.includes('finish'))) {
+      map.endTime = idx;
+    } else if (
+      map.subjectCode === undefined &&
+      (clean.includes('code') || clean.includes('subjectcode') || clean.includes('coursecode'))
+    ) {
+      map.subjectCode = idx;
+    } else if (
+      map.subject === undefined &&
+      (clean.includes('subject') || clean.includes('course') || clean.includes('topic') || clean.includes('class'))
+    ) {
+      map.subject = idx;
+    } else if (
+      map.faculty === undefined &&
+      (clean.includes('facult') || clean.includes('prof') || clean.includes('teach') || clean.includes('instructor'))
+    ) {
+      map.faculty = idx;
+    } else if (
+      map.classroom === undefined &&
+      (clean.includes('room') || clean.includes('class') || clean.includes('hall') || clean.includes('venue') || clean.includes('audi'))
+    ) {
+      map.classroom = idx;
+    } else if (
+      map.sessionType === undefined &&
+      (clean.includes('type') || clean.includes('format') || clean.includes('mode') || clean.includes('sessiontype'))
+    ) {
+      map.sessionType = idx;
+    }
+  });
+
+  return map;
+}
+
+/**
+ * Parses raw CSV text into typed ClassSession[] records across all divisions.
+ */
+export function parseTimetableFromCsv(csvText: string): TimetableSheetParseResult {
+  const rows = parseCsvRows(csvText);
+
+  if (rows.length < 2) {
+    return {
+      classes: [],
+      totalRows: 0,
+      validCount: 0,
+      warnings: ['Spreadsheet contains no data rows. Please add class sessions below the header row.'],
+      error: 'Spreadsheet has no data rows.'
+    };
+  }
+
+  const headerRow = rows[0];
+  const colMap = mapTimetableHeaderColumns(headerRow);
+  const warnings: string[] = [];
+
+  // Fallbacks if headers were not named standardly
+  if (colMap.division === undefined) colMap.division = 0;
+  if (colMap.day === undefined) colMap.day = headerRow.length > 1 ? 1 : 0;
+  if (colMap.startTime === undefined) colMap.startTime = headerRow.length > 2 ? 2 : 0;
+  if (colMap.endTime === undefined) colMap.endTime = headerRow.length > 3 ? 3 : 0;
+  if (colMap.subject === undefined) colMap.subject = headerRow.length > 4 ? 4 : 0;
+  if (colMap.faculty === undefined) colMap.faculty = headerRow.length > 5 ? 5 : 0;
+  if (colMap.classroom === undefined) colMap.classroom = headerRow.length > 6 ? 6 : -1;
+  if (colMap.sessionType === undefined) colMap.sessionType = headerRow.length > 7 ? 7 : -1;
+  if (colMap.subjectCode === undefined) colMap.subjectCode = headerRow.length > 8 ? 8 : -1;
+
+  const classes: ClassSession[] = [];
+
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    const rawSubject = (row[colMap.subject] || '').trim();
+    if (!rawSubject) {
+      continue; // Skip blank row
+    }
+
+    const rawDiv = colMap.division !== undefined ? (row[colMap.division] || 'A').trim() : 'A';
+    const rawDay = colMap.day !== undefined ? (row[colMap.day] || 'Monday').trim() : 'Monday';
+    const rawStart = colMap.startTime !== undefined ? (row[colMap.startTime] || '09:30').trim() : '09:30';
+    const rawEnd = colMap.endTime !== undefined ? (row[colMap.endTime] || '11:00').trim() : '11:00';
+    const rawFaculty = colMap.faculty !== undefined ? (row[colMap.faculty] || 'Faculty Member').trim() : 'Faculty Member';
+    const rawRoom = colMap.classroom !== undefined && colMap.classroom >= 0 ? (row[colMap.classroom] || 'L05').trim() : 'L05';
+    const rawType = colMap.sessionType !== undefined && colMap.sessionType >= 0 ? (row[colMap.sessionType] || 'Core Lecture').trim() : 'Core Lecture';
+    const rawCode = colMap.subjectCode !== undefined && colMap.subjectCode >= 0 ? (row[colMap.subjectCode] || '').trim() : '';
+
+    const division = normalizeDivision(rawDiv);
+    const day = normalizeDayOfWeek(rawDay);
+    const startTime = normalizeTimeFormat(rawStart, '09:30');
+    const endTime = normalizeTimeFormat(rawEnd, '11:00');
+    const subjectCode = rawCode || rawSubject.slice(0, 4).toUpperCase();
+
+    const session: ClassSession = {
+      id: generateStableClassId(division, day, startTime, rawSubject),
+      division,
+      day,
+      startTime,
+      endTime,
+      subject: rawSubject,
+      subjectCode,
+      faculty: rawFaculty,
+      classroom: rawRoom,
+      sessionType: rawType
+    };
+
+    classes.push(session);
+  }
+
+  return {
+    classes,
+    totalRows: rows.length - 1,
+    validCount: classes.length,
+    warnings
+  };
+}
+
+/**
+ * Fetches and parses class timetable records from a public Google Sheet URL or ID.
+ */
+export async function fetchTimetableFromGoogleSheet(inputUrlOrId: string): Promise<TimetableSheetParseResult> {
+  const csvUrl = getGoogleSheetCsvExportUrl(inputUrlOrId);
+  if (!csvUrl) {
+    return {
+      classes: [],
+      totalRows: 0,
+      validCount: 0,
+      warnings: [],
+      error: 'Invalid Google Sheet URL or ID. Please check the spreadsheet link.'
+    };
+  }
+
+  let csvText = '';
+  try {
+    const response = await fetch(csvUrl, {
+      method: 'GET',
+      headers: {
+        Accept: 'text/csv, text/plain, */*'
+      }
+    });
+
+    if (!response.ok) {
+      if (response.status === 404) {
+        return {
+          classes: [],
+          totalRows: 0,
+          validCount: 0,
+          warnings: [],
+          error: 'Google Sheet not found. Ensure the Sheet ID is correct and link sharing is set to "Anyone with the link can view".'
+        };
+      }
+      return {
+        classes: [],
+        totalRows: 0,
+        validCount: 0,
+        warnings: [],
+        error: `Failed to fetch Google Sheet (HTTP ${response.status}). Ensure sharing is set to "Anyone with the link can view".`
+      };
+    }
+
+    csvText = await response.text();
+  } catch (err: any) {
+    return {
+      classes: [],
+      totalRows: 0,
+      validCount: 0,
+      warnings: [],
+      error: `Network error fetching Google Sheet: ${err?.message || 'CORS or offline'}. Ensure sheet is public.`
+    };
+  }
+
+  if (csvText.includes('<!DOCTYPE html>') || csvText.includes('<html') || csvText.includes('google-site-verification')) {
+    return {
+      classes: [],
+      totalRows: 0,
+      validCount: 0,
+      warnings: [],
+      error: 'Google Sheet requires login. Please change Share settings to "Anyone with the link can view" to allow automatic sync.'
+    };
+  }
+
+  return parseTimetableFromCsv(csvText);
+}
+
+export const TIMETABLE_GOOGLE_SHEET_TEMPLATE_CSV = `Division,Day,Start Time,End Time,Subject,Subject Code,Faculty,Classroom,Session Type
+A,Monday,09:30,11:00,Financial Management - II,FINA502,Dr. Rajesh Kumar,L05,Core Lecture
+A,Monday,11:30,13:00,Marketing Management - II,MKTG502,Prof. Sunita Rao,L05,Case Discussion
+A,Tuesday,09:30,11:00,Operations Research & Management,OPNS502,Dr. Amit Sen,L05,Core Lecture
+A,Tuesday,11:30,13:00,Human Resource Management,HRMG501,Prof. Neha Gupta,L05,Core Lecture
+A,Wednesday,09:30,11:00,Corporate Strategy & Business Policy,STRT501,Dr. Vikram Shah,L05,Core Lecture
+A,Thursday,11:30,13:00,Business Analytics & Data Science,BANA501,Prof. Rohit Verma,Computer Lab 2,Workshop
+A,Friday,09:30,11:00,Macroeconomics & Global Markets,ECON502,Dr. Anand Mohan,L05,Core Lecture
+B,Monday,09:30,11:00,Marketing Management - II,MKTG502,Prof. Sunita Rao,L06,Core Lecture
+B,Monday,11:30,13:00,Financial Management - II,FINA502,Dr. Rajesh Kumar,L06,Core Lecture
+B,Tuesday,09:30,11:00,Corporate Strategy & Business Policy,STRT501,Dr. Vikram Shah,L06,Core Lecture
+B,Wednesday,11:30,13:00,Operations Research & Management,OPNS502,Dr. Amit Sen,L06,Core Lecture
+B,Thursday,09:30,11:00,Business Analytics & Data Science,BANA501,Prof. Rohit Verma,Computer Lab 1,Workshop
+B,Friday,11:30,13:00,Human Resource Management,HRMG501,Prof. Neha Gupta,L06,Core Lecture
+C,Monday,09:30,11:00,Human Resource Management,HRMG501,Prof. Neha Gupta,L07,Core Lecture
+C,Monday,11:30,13:00,Macroeconomics & Global Markets,ECON502,Dr. Anand Mohan,L07,Core Lecture
+C,Tuesday,11:30,13:00,Financial Management - II,FINA502,Dr. Rajesh Kumar,L07,Core Lecture
+C,Wednesday,09:30,11:00,Marketing Management - II,MKTG502,Prof. Sunita Rao,L07,Case Discussion
+C,Thursday,09:30,11:00,Operations Research & Management,OPNS502,Dr. Amit Sen,L07,Core Lecture
+C,Friday,09:30,11:00,Business Analytics & Data Science,BANA501,Prof. Rohit Verma,Computer Lab 2,Workshop
+D,Monday,09:30,11:00,Corporate Strategy & Business Policy,STRT501,Dr. Vikram Shah,L08,Core Lecture
+D,Monday,14:00,15:30,Business Analytics & Data Science,BANA501,Prof. Rohit Verma,L08,Workshop
+D,Tuesday,09:30,11:00,Financial Management - II,FINA502,Dr. Rajesh Kumar,L08,Core Lecture
+D,Wednesday,11:30,13:00,Marketing Management - II,MKTG502,Prof. Sunita Rao,L08,Core Lecture
+D,Thursday,09:30,11:00,Human Resource Management,HRMG501,Prof. Neha Gupta,L08,Core Lecture
+D,Friday,11:30,13:00,Macroeconomics & Global Markets,ECON502,Dr. Anand Mohan,L08,Core Lecture
+E,Monday,11:30,13:00,Financial Management - II,FINA502,Dr. Rajesh Kumar,L09,Core Lecture
+E,Monday,14:00,15:30,Marketing Management - II,MKTG502,Prof. Sunita Rao,L09,Case Discussion
+E,Tuesday,11:30,13:00,Operations Research & Management,OPNS502,Dr. Amit Sen,L09,Core Lecture
+E,Wednesday,09:30,11:00,Macroeconomics & Global Markets,ECON502,Dr. Anand Mohan,L09,Core Lecture
+E,Thursday,11:30,13:00,Corporate Strategy & Business Policy,STRT501,Dr. Vikram Shah,L09,Core Lecture
+E,Friday,09:30,11:00,Human Resource Management,HRMG501,Prof. Neha Gupta,L09,Core Lecture`;
+

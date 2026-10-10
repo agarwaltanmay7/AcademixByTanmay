@@ -29,7 +29,8 @@ import { db, auth, OperationType } from './firebase';
 import { collection, doc, onSnapshot, setDoc, getDocs, getDocsFromServer } from 'firebase/firestore';
 import {
   fetchClubActivitiesFromGoogleSheet,
-  fetchPlacementsFromGoogleSheet
+  fetchPlacementsFromGoogleSheet,
+  fetchTimetableFromGoogleSheet
 } from './googleSheetsSync';
 import {
   saveStoredPlaceComPassword,
@@ -58,6 +59,9 @@ export interface SharedCollegeData {
   placementsGoogleSheetUrl?: string;
   placementsGoogleSheetLastSynced?: string;
   placementsGoogleSheetAutoSync?: boolean;
+  timetableGoogleSheetUrl?: string;
+  timetableGoogleSheetLastSynced?: string;
+  timetableGoogleSheetAutoSync?: boolean;
   authorizedUsers?: AuthorizedUserRecord[];
   authorizedUsersLastUpdated?: string;
 }
@@ -229,6 +233,18 @@ class DataService {
         this.data.placementsGoogleSheetAutoSync = docData.placementsGoogleSheetAutoSync;
         updated = true;
       }
+      if (typeof docData.timetableGoogleSheetUrl === 'string') {
+        this.data.timetableGoogleSheetUrl = docData.timetableGoogleSheetUrl.trim();
+        updated = true;
+      }
+      if (typeof docData.timetableGoogleSheetLastSynced === 'string') {
+        this.data.timetableGoogleSheetLastSynced = docData.timetableGoogleSheetLastSynced;
+        updated = true;
+      }
+      if (typeof docData.timetableGoogleSheetAutoSync === 'boolean') {
+        this.data.timetableGoogleSheetAutoSync = docData.timetableGoogleSheetAutoSync;
+        updated = true;
+      }
     }
 
     return updated;
@@ -314,6 +330,9 @@ class DataService {
             placementsGoogleSheetUrl: parsed.placementsGoogleSheetUrl || '',
             placementsGoogleSheetLastSynced: parsed.placementsGoogleSheetLastSynced || '',
             placementsGoogleSheetAutoSync: Boolean(parsed.placementsGoogleSheetAutoSync),
+            timetableGoogleSheetUrl: parsed.timetableGoogleSheetUrl || '',
+            timetableGoogleSheetLastSynced: parsed.timetableGoogleSheetLastSynced || '',
+            timetableGoogleSheetAutoSync: Boolean(parsed.timetableGoogleSheetAutoSync),
             authorizedUsers: Array.isArray(parsed.authorizedUsers) ? parsed.authorizedUsers : INITIAL_AUTHORIZED_USERS,
             authorizedUsersLastUpdated: parsed.authorizedUsersLastUpdated || ''
           };
@@ -340,6 +359,9 @@ class DataService {
       clubsGoogleSheetUrl: '',
       clubsGoogleSheetLastSynced: '',
       clubsGoogleSheetAutoSync: false,
+      timetableGoogleSheetUrl: '',
+      timetableGoogleSheetLastSynced: '',
+      timetableGoogleSheetAutoSync: false,
       placecomPassword: getStoredPlaceComPassword(),
       adminPassword: getStoredAdminPassword(),
       authorizedUsers: INITIAL_AUTHORIZED_USERS
@@ -467,7 +489,10 @@ class DataService {
       adminPassword: this.data.adminPassword || getStoredAdminPassword() || '',
       placementsGoogleSheetUrl: this.data.placementsGoogleSheetUrl || '',
       placementsGoogleSheetAutoSync: Boolean(this.data.placementsGoogleSheetAutoSync),
-      placementsGoogleSheetLastSynced: this.data.placementsGoogleSheetLastSynced || ''
+      placementsGoogleSheetLastSynced: this.data.placementsGoogleSheetLastSynced || '',
+      timetableGoogleSheetUrl: this.data.timetableGoogleSheetUrl || '',
+      timetableGoogleSheetAutoSync: Boolean(this.data.timetableGoogleSheetAutoSync),
+      timetableGoogleSheetLastSynced: this.data.timetableGoogleSheetLastSynced || ''
     };
   }
 
@@ -516,6 +541,63 @@ class DataService {
     this.data.timetable = timetable;
     this.saveToStorage();
     await this.writeSectionToFirestore('timetable', { items: timetable });
+  }
+
+  public async updateTimetableGoogleSheetConfig(url: string, autoSync: boolean = false): Promise<void> {
+    this.data.timetableGoogleSheetUrl = url.trim();
+    this.data.timetableGoogleSheetAutoSync = autoSync;
+    this.saveToStorage();
+    await this.writeSectionToFirestore('settings', this.getSettingsPayload());
+  }
+
+  public async syncTimetableFromGoogleSheet(
+    urlOrId?: string,
+    mode: 'replace' | 'merge' = 'replace'
+  ): Promise<{ classes: ClassSession[]; count: number; warnings: string[] }> {
+    const targetUrl = urlOrId || this.data.timetableGoogleSheetUrl;
+    if (!targetUrl) {
+      throw new Error('No Google Sheet URL configured. Please enter your Timetable Google Sheet link.');
+    }
+
+    const result = await fetchTimetableFromGoogleSheet(targetUrl);
+    if (result.error) {
+      throw new Error(result.error);
+    }
+
+    if (result.classes.length === 0) {
+      return { classes: this.data.timetable, count: 0, warnings: result.warnings };
+    }
+
+    const sheetClasses = result.classes;
+    let combined: ClassSession[];
+
+    if (mode === 'merge') {
+      const sheetIds = new Set(sheetClasses.map((c) => c.id));
+      const nonSheetClasses = this.data.timetable.filter(
+        (c) => !sheetIds.has(c.id) && !c.id.startsWith('cls-sheet-')
+      );
+      combined = [...sheetClasses, ...nonSheetClasses];
+    } else {
+      // In replace mode, sheet is the single source of truth across all divisions.
+      // Retain manual custom rescheduled classes if any were added with special flags
+      const sheetIds = new Set(sheetClasses.map((c) => c.id));
+      const customRescheduled = this.data.timetable.filter(
+        (c) => !c.id.startsWith('cls-sheet-') && !sheetIds.has(c.id) && c.isRescheduled
+      );
+      combined = [...sheetClasses, ...customRescheduled];
+    }
+
+    await this.updateTimetable(combined);
+
+    const nowIso = new Date().toISOString();
+    this.data.timetableGoogleSheetLastSynced = nowIso;
+    if (urlOrId && urlOrId !== this.data.timetableGoogleSheetUrl) {
+      this.data.timetableGoogleSheetUrl = urlOrId.trim();
+    }
+    this.saveToStorage();
+    await this.writeSectionToFirestore('settings', this.getSettingsPayload());
+
+    return { classes: combined, count: sheetClasses.length, warnings: result.warnings };
   }
 
   public async updateGroups(groups: StudentGroup[]): Promise<void> {
@@ -797,6 +879,9 @@ class DataService {
       clubsGoogleSheetUrl: '',
       clubsGoogleSheetLastSynced: '',
       clubsGoogleSheetAutoSync: false,
+      timetableGoogleSheetUrl: '',
+      timetableGoogleSheetLastSynced: '',
+      timetableGoogleSheetAutoSync: false,
       placecomPassword: getStoredPlaceComPassword(),
       adminPassword: getStoredAdminPassword(),
       authorizedUsers: INITIAL_AUTHORIZED_USERS

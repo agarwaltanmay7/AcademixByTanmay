@@ -42,7 +42,7 @@ import {
 } from 'lucide-react';
 import { sharedDataService, SharedCollegeData } from '../../services/dataService';
 import { APP_CONFIG, Division } from '../../config/appConfig';
-import { ClassSession, CollegeHoliday, Examination, ClubActivity, PlacementCompany, AuthorizedUserRecord, ImportantContact } from '../../types';
+import { ClassSession, CollegeHoliday, Examination, ClubActivity, PlacementCompany, AuthorizedUserRecord, ImportantContact, StudentGroup } from '../../types';
 import { INITIAL_CONTACTS } from '../../data/initialData';
 import { isNmimsEmail, extractNameFromNmimsEmail, detectRoleFromEmail } from '../../utils/nmimsAuth';
 import * as XLSX from 'xlsx';
@@ -54,9 +54,10 @@ import {
 } from '../../services/storage';
 import { auth, signInAdminWithGoogle, signOutAdmin, getAccessToken } from '../../services/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { GOOGLE_SHEET_TEMPLATE_CSV } from '../../services/googleSheetsSync';
+import { GOOGLE_SHEET_TEMPLATE_CSV, TIMETABLE_GOOGLE_SHEET_TEMPLATE_CSV } from '../../services/googleSheetsSync';
 import {
   createClubEventsSpreadsheet,
+  createTimetableSpreadsheet,
   listUserSpreadsheets,
   GoogleDriveSpreadsheet
 } from '../../services/googleWorkspaceService';
@@ -163,6 +164,35 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
   const [sheetAutoSync, setSheetAutoSync] = useState<boolean>(Boolean(sharedDataService.getAllData().clubsGoogleSheetAutoSync));
   const [showSheetInstructions, setShowSheetInstructions] = useState<boolean>(false);
   const [isCopiedTemplate, setIsCopiedTemplate] = useState<boolean>(false);
+
+  // Timetable Google Sheet Sync State (All Divisions)
+  const [timetableSheetUrlInput, setTimetableSheetUrlInput] = useState<string>(
+    () => sharedDataService.getAllData().timetableGoogleSheetUrl || ''
+  );
+  const [timetableSheetAutoSync, setTimetableSheetAutoSync] = useState<boolean>(
+    () => Boolean(sharedDataService.getAllData().timetableGoogleSheetAutoSync)
+  );
+  const [isTimetableSheetSyncing, setIsTimetableSheetSyncing] = useState<boolean>(false);
+  const [timetableSheetSyncSuccess, setTimetableSheetSyncSuccess] = useState<string | null>(null);
+  const [timetableSheetSyncError, setTimetableSheetSyncError] = useState<string | null>(null);
+  const [timetableSyncMode, setTimetableSyncMode] = useState<'replace' | 'merge'>('replace');
+  const [isCreatingTimetableSheet, setIsCreatingTimetableSheet] = useState<boolean>(false);
+  const [isListingTimetableDriveSheets, setIsListingTimetableDriveSheets] = useState<boolean>(false);
+  const [timetableDriveSheetsList, setTimetableDriveSheetsList] = useState<GoogleDriveSpreadsheet[]>([]);
+  const [showTimetableDrivePicker, setShowTimetableDrivePicker] = useState<boolean>(false);
+  const [showTimetableSheetInstructions, setShowTimetableSheetInstructions] = useState<boolean>(false);
+  const [isCopiedTimetableTemplate, setIsCopiedTimetableTemplate] = useState<boolean>(false);
+
+  // Student Group Management State
+  const [isAddingGroup, setIsAddingGroup] = useState<boolean>(false);
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
+  const [groupDivision, setGroupDivision] = useState<Division>('A');
+  const [groupName, setGroupName] = useState<string>('');
+  const [groupLeader, setGroupLeader] = useState<string>('');
+  const [groupMembersStr, setGroupMembersStr] = useState<string>('');
+  const [groupProject, setGroupProject] = useState<string>('');
+  const [groupFormError, setGroupFormError] = useState<string>('');
+  const [isGroupSubmitting, setIsGroupSubmitting] = useState<boolean>(false);
 
   const [activeAdminTab, setActiveAdminTab] = useState<
     'menus' | 'timetable' | 'groups' | 'clubs' | 'placements' | 'exams' | 'holidays' | 'contacts' | 'config' | 'security' | 'roster'
@@ -492,6 +522,219 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
       notifySave(`Class ${subjectName ? `'${subjectName}' ` : ''}removed (Updated live for all users)`);
     } catch (err: any) {
       setCloudSyncError(err?.message || 'Error deleting class');
+      setTimeout(() => setCloudSyncError(null), 5000);
+    }
+  };
+
+  // Timetable Google Sheet Sync Handlers
+  const handleSyncTimetableGoogleSheet = async () => {
+    const targetUrl = timetableSheetUrlInput.trim() || sharedData.timetableGoogleSheetUrl?.trim();
+    if (!targetUrl) {
+      setTimetableSheetSyncError('Please enter a Google Sheet URL or ID.');
+      return;
+    }
+    setIsTimetableSheetSyncing(true);
+    setTimetableSheetSyncError(null);
+    setTimetableSheetSyncSuccess(null);
+
+    try {
+      const res = await sharedDataService.syncTimetableFromGoogleSheet(targetUrl, timetableSyncMode);
+      setSharedData(sharedDataService.getAllData());
+      setTimetableSheetSyncSuccess(
+        `Successfully imported & broadcasted ${res.count} classes across all divisions! Live on every student device.`
+      );
+      notifySave(`Synced ${res.count} classes from Google Sheet`);
+      setTimeout(() => setTimetableSheetSyncSuccess(null), 6000);
+    } catch (err: any) {
+      setTimetableSheetSyncError(
+        err?.message || 'Failed to sync timetable. Ensure Google Sheet sharing is set to "Anyone with the link can view".'
+      );
+      setTimeout(() => setTimetableSheetSyncError(null), 8000);
+    } finally {
+      setIsTimetableSheetSyncing(false);
+    }
+  };
+
+  const handleSaveTimetableSheetConfig = async () => {
+    try {
+      await sharedDataService.updateTimetableGoogleSheetConfig(
+        timetableSheetUrlInput.trim(),
+        timetableSheetAutoSync
+      );
+      setSharedData(sharedDataService.getAllData());
+      notifySave('Timetable Google Sheet settings saved');
+    } catch (err: any) {
+      setTimetableSheetSyncError(err?.message || 'Error saving settings');
+    }
+  };
+
+  const handleCopyTimetableTemplate = () => {
+    navigator.clipboard.writeText(TIMETABLE_GOOGLE_SHEET_TEMPLATE_CSV);
+    setIsCopiedTimetableTemplate(true);
+    setTimeout(() => setIsCopiedTimetableTemplate(false), 2500);
+  };
+
+  const handleDownloadTimetableStarterCsv = () => {
+    const blob = new Blob([TIMETABLE_GOOGLE_SHEET_TEMPLATE_CSV], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Academix_All_Divisions_Timetable_Template.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCreateTimetableSheetInDrive = async () => {
+    let token = await getAccessToken();
+    if (!token && !adminUser) {
+      try {
+        await signInAdminWithGoogle();
+        token = await getAccessToken();
+      } catch (e: any) {
+        setTimetableSheetSyncError('Please sign in with Google to create the sheet in your Google Drive.');
+        return;
+      }
+    }
+    token = await getAccessToken();
+    if (!token) {
+      setTimetableSheetSyncError('Google authentication required. Sign in with Google at top right of Admin modal.');
+      return;
+    }
+
+    setIsCreatingTimetableSheet(true);
+    setTimetableSheetSyncError(null);
+    setTimetableSheetSyncSuccess(null);
+    try {
+      const res = await createTimetableSpreadsheet(token);
+      setTimetableSheetUrlInput(res.spreadsheetUrl);
+      await sharedDataService.updateTimetableGoogleSheetConfig(res.spreadsheetUrl, true);
+      await sharedDataService.syncTimetableFromGoogleSheet(res.spreadsheetUrl, 'replace');
+      setSharedData(sharedDataService.getAllData());
+      setTimetableSheetSyncSuccess(`Google Sheet "${res.title}" created in your Google Drive! Linked and synced.`);
+      notifySave('Created & linked Timetable Google Sheet in your Drive');
+    } catch (err: any) {
+      setTimetableSheetSyncError(err?.message || 'Failed to create Google Sheet in Drive');
+    } finally {
+      setIsCreatingTimetableSheet(false);
+    }
+  };
+
+  const handleFetchTimetableDriveSheets = async () => {
+    let token = await getAccessToken();
+    if (!token && !adminUser) {
+      try {
+        await signInAdminWithGoogle();
+        token = await getAccessToken();
+      } catch (e: any) {
+        setTimetableSheetSyncError('Please sign in with Google to browse your Google Drive spreadsheets.');
+        return;
+      }
+    }
+    token = await getAccessToken();
+    if (!token) {
+      setTimetableSheetSyncError('Please sign in with Google to view your spreadsheets.');
+      return;
+    }
+
+    setIsListingTimetableDriveSheets(true);
+    setTimetableSheetSyncError(null);
+    try {
+      const sheets = await listUserSpreadsheets(token);
+      setTimetableDriveSheetsList(sheets);
+      setShowTimetableDrivePicker(true);
+    } catch (err: any) {
+      setTimetableSheetSyncError(err?.message || 'Failed to fetch spreadsheets from Google Drive.');
+    } finally {
+      setIsListingTimetableDriveSheets(false);
+    }
+  };
+
+  // Student Group Form Handlers
+  const handleOpenAddGroup = () => {
+    setGroupFormError('');
+    setEditingGroupId(null);
+    setGroupDivision('A');
+    setGroupName(`Group ${sharedData.groups.length + 1}`);
+    setGroupLeader('');
+    setGroupMembersStr('');
+    setGroupProject('');
+    setIsAddingGroup(true);
+  };
+
+  const handleOpenEditGroup = (grp: StudentGroup) => {
+    setGroupFormError('');
+    setEditingGroupId(grp.id);
+    setGroupDivision(grp.division);
+    setGroupName(grp.groupName);
+    setGroupLeader(grp.leader || '');
+    setGroupMembersStr(grp.members.join('\n'));
+    setGroupProject(grp.assignedProject || '');
+    setIsAddingGroup(true);
+  };
+
+  const handleSaveGroup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!groupName.trim()) {
+      setGroupFormError('Please enter a Group Name (e.g. Group 1).');
+      return;
+    }
+    const members = groupMembersStr
+      .split(/[\n,]+/)
+      .map((m) => m.trim())
+      .filter((m) => m.length > 0);
+
+    if (members.length === 0) {
+      setGroupFormError('Please add at least one member name.');
+      return;
+    }
+
+    const cleanGroup: StudentGroup = {
+      id: editingGroupId || 'grp-' + Date.now(),
+      division: groupDivision,
+      groupName: groupName.trim(),
+      members,
+      leader: groupLeader.trim() || undefined,
+      assignedProject: groupProject.trim() || undefined
+    };
+
+    setIsGroupSubmitting(true);
+    setGroupFormError('');
+
+    let updated: StudentGroup[];
+    if (editingGroupId) {
+      updated = sharedData.groups.map((g) => (g.id === editingGroupId ? cleanGroup : g));
+    } else {
+      updated = [...sharedData.groups, cleanGroup];
+    }
+
+    try {
+      await sharedDataService.updateGroups(updated);
+      setSharedData(sharedDataService.getAllData());
+      notifySave(
+        editingGroupId
+          ? `Group '${cleanGroup.groupName}' (Div ${cleanGroup.division}) updated & broadcasted!`
+          : `Group '${cleanGroup.groupName}' (Div ${cleanGroup.division}) added & broadcasted!`
+      );
+      setIsAddingGroup(false);
+      setEditingGroupId(null);
+    } catch (err: any) {
+      setCloudSyncError(err?.message || 'Error saving student group');
+      setTimeout(() => setCloudSyncError(null), 5000);
+    } finally {
+      setIsGroupSubmitting(false);
+    }
+  };
+
+  const handleDeleteGroup = async (id: string, name?: string) => {
+    const updated = sharedData.groups.filter((g) => g.id !== id);
+    try {
+      await sharedDataService.updateGroups(updated);
+      setSharedData(sharedDataService.getAllData());
+      notifySave(`Group ${name ? `'${name}' ` : ''}removed (Updated live for all students)`);
+    } catch (err: any) {
+      setCloudSyncError(err?.message || 'Error deleting student group');
       setTimeout(() => setCloudSyncError(null), 5000);
     }
   };
@@ -1740,8 +1983,31 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                 {/* MENUS */}
                 {activeAdminTab === 'menus' && (
                   <div className="space-y-6">
-                    <div className="text-xs text-neutral-500">
-                      Edit daily dining hall menu items (one dish per line). Changes update immediately for all student dashboards in real-time.
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-neutral-100 dark:border-neutral-800">
+                      <div>
+                        <h3 className="text-sm font-bold text-neutral-950 dark:text-white">
+                          Dining Hall Daily Menus
+                        </h3>
+                        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                          Edit meal items for each day (one dish per line). Changes update automatically on edit, or tap Save below to broadcast immediately to all student devices.
+                        </p>
+                      </div>
+
+                      <motion.button
+                        whileTap={{ scale: 0.95 }}
+                        onClick={async () => {
+                          try {
+                            await sharedDataService.updateMenus(sharedData.menus);
+                            notifySave('Dining Menus broadcasted to all students');
+                          } catch (err: any) {
+                            setCloudSyncError(err?.message || 'Error updating menus');
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 text-xs font-semibold cursor-pointer shadow-xs hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors self-start sm:self-auto shrink-0"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Broadcast All Menus</span>
+                      </motion.button>
                     </div>
 
                     <div className="space-y-6">
@@ -1823,6 +2089,361 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                           <Plus className="w-3.5 h-3.5" />
                           <span>+ Schedule New Class</span>
                         </motion.button>
+                      )}
+                    </div>
+
+                    {/* GOOGLE SHEET LIVE SYNC CARD FOR ALL DIVISIONS */}
+                    <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-emerald-500/5 via-neutral-50 to-neutral-50 dark:from-emerald-500/10 dark:via-neutral-900/40 dark:to-neutral-900/40 border border-emerald-500/20 dark:border-emerald-500/30 space-y-3.5 shadow-xs">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                            <FileSpreadsheet className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <h4 className="text-xs sm:text-sm font-bold text-neutral-950 dark:text-white">
+                                Google Sheet Master Timetable (All Divisions A–E)
+                              </h4>
+                              {sharedData.timetableGoogleSheetLastSynced && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                  Live Sync
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                              Manage all Division classes in 1 Google Sheet. When you add or edit classes in the sheet, your app updates automatically for all students!
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
+                          <button
+                            type="button"
+                            onClick={handleCreateTimetableSheetInDrive}
+                            disabled={isCreatingTimetableSheet}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-xs cursor-pointer transition-all disabled:opacity-50"
+                            title="Create a formatted timetable master sheet in your Google Drive automatically"
+                          >
+                            <Sparkles className={`w-3.5 h-3.5 ${isCreatingTimetableSheet ? 'animate-spin' : ''}`} />
+                            <span>{isCreatingTimetableSheet ? 'Creating in Drive...' : 'Create in My Google Drive'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={handleFetchTimetableDriveSheets}
+                            disabled={isListingTimetableDriveSheets}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-neutral-700 dark:text-neutral-200 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-700 cursor-pointer transition-colors disabled:opacity-50"
+                            title="Browse existing Google Sheets in your Drive"
+                          >
+                            <FileSpreadsheet className={`w-3 h-3 text-emerald-600 ${isListingTimetableDriveSheets ? 'animate-spin' : ''}`} />
+                            <span>Browse Drive</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={handleDownloadTimetableStarterCsv}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-neutral-700 dark:text-neutral-200 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-700 cursor-pointer transition-colors"
+                            title="Download template CSV with columns for Division, Day, Start/End Time, Subject, Faculty, Classroom"
+                          >
+                            <Download className="w-3 h-3 text-neutral-500" />
+                            <span>Download CSV</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={handleCopyTimetableTemplate}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 cursor-pointer transition-colors"
+                            title="Copy required column headers and sample data"
+                          >
+                            {isCopiedTimetableTemplate ? (
+                              <>
+                                <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                                <span>Copied!</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" />
+                                <span>Copy Format</span>
+                              </>
+                            )}
+                          </button>
+
+                          <a
+                            href="https://sheets.new"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-neutral-600 dark:text-neutral-300 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
+                            title="Create a new blank sheet on Google Sheets"
+                          >
+                            <span>sheets.new</span>
+                            <ExternalLink className="w-2.5 h-2.5 text-neutral-400" />
+                          </a>
+
+                          <button
+                            type="button"
+                            onClick={() => setShowTimetableSheetInstructions(!showTimetableSheetInstructions)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-neutral-600 dark:text-neutral-300 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-700 cursor-pointer transition-colors"
+                          >
+                            <Info className="w-3 h-3 text-neutral-500" />
+                            <span>{showTimetableSheetInstructions ? 'Hide Help' : 'Help & Columns'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* GOOGLE DRIVE SHEETS PICKER (POPUP LIST) */}
+                      {showTimetableDrivePicker && (
+                        <div className="p-3.5 rounded-xl bg-white dark:bg-neutral-900 border border-emerald-500/30 space-y-2.5 shadow-sm">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                              Select Timetable Spreadsheet from your Google Drive:
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setShowTimetableDrivePicker(false)}
+                              className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 text-xs p-1 cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          {timetableDriveSheetsList.length === 0 ? (
+                            <p className="text-xs text-neutral-500 py-2">No spreadsheets found in your Google Drive.</p>
+                          ) : (
+                            <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1 divide-y divide-neutral-100 dark:divide-neutral-800">
+                              {timetableDriveSheetsList.map((s) => (
+                                <div key={s.id} className="pt-1.5 flex items-center justify-between gap-2 text-xs">
+                                  <div className="min-w-0 flex-1">
+                                    <p className="font-semibold text-neutral-900 dark:text-white truncate">{s.name}</p>
+                                    <p className="text-[10px] text-neutral-400 font-mono truncate">{s.id}</p>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <a
+                                      href={s.webViewLink || `https://docs.google.com/spreadsheets/d/${s.id}/edit`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+                                      title="Open in new tab"
+                                    >
+                                      <ExternalLink className="w-3.5 h-3.5" />
+                                    </a>
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        const url = `https://docs.google.com/spreadsheets/d/${s.id}/edit`;
+                                        setTimetableSheetUrlInput(url);
+                                        setShowTimetableDrivePicker(false);
+                                        await sharedDataService.updateTimetableGoogleSheetConfig(url, true);
+                                        await sharedDataService.syncTimetableFromGoogleSheet(url, timetableSyncMode);
+                                        setSharedData(sharedDataService.getAllData());
+                                        notifySave(`Linked "${s.name}" to Academix Timetable`);
+                                      }}
+                                      className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
+                                    >
+                                      Use Sheet
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* CURRENT LINKED TIMETABLE SHEET STATUS CARD */}
+                      {timetableSheetUrlInput && (
+                        <div className="p-3 rounded-xl bg-white dark:bg-neutral-900/80 border border-neutral-200 dark:border-neutral-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+                              <FileSpreadsheet className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                                <span>Connected Timetable Google Sheet</span>
+                                <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                                  Live Syncing
+                                </span>
+                              </div>
+                              <p className="text-[10px] text-neutral-500 dark:text-neutral-400 font-mono truncate max-w-md">
+                                {timetableSheetUrlInput}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <a
+                              href={timetableSheetUrlInput.startsWith('http') ? timetableSheetUrlInput : `https://docs.google.com/spreadsheets/d/${timetableSheetUrlInput}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 transition-colors"
+                            >
+                              <span>Open in Google Sheets</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* URL Input & Sync Action Row */}
+                      <div className="space-y-2">
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <div className="relative flex-1">
+                            <input
+                              type="text"
+                              value={timetableSheetUrlInput}
+                              onChange={(e) => setTimetableSheetUrlInput(e.target.value)}
+                              placeholder="Paste Timetable Google Sheet URL (e.g. https://docs.google.com/spreadsheets/d/...)"
+                              className="w-full pl-3 pr-8 py-2 rounded-xl text-xs bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 font-mono"
+                            />
+                            {timetableSheetUrlInput && (
+                              <a
+                                href={timetableSheetUrlInput.startsWith('http') ? timetableSheetUrlInput : `https://docs.google.com/spreadsheets/d/${timetableSheetUrlInput}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-emerald-600 transition-colors"
+                                title="Open Google Sheet in new tab"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handleSyncTimetableGoogleSheet}
+                              disabled={isTimetableSheetSyncing || !timetableSheetUrlInput.trim()}
+                              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                            >
+                              <RefreshCw className={`w-3.5 h-3.5 ${isTimetableSheetSyncing ? 'animate-spin' : ''}`} />
+                              <span>{isTimetableSheetSyncing ? 'Syncing...' : 'Sync Classes Now'}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={handleSaveTimetableSheetConfig}
+                              className="px-3 py-2 rounded-xl text-xs font-semibold text-neutral-700 dark:text-neutral-200 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-700 cursor-pointer transition-colors shrink-0"
+                            >
+                              Save Link
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Options & Status Row */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                          <div className="flex flex-wrap items-center gap-4">
+                            <label className="flex items-center gap-2 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={timetableSheetAutoSync}
+                                onChange={(e) => {
+                                  const val = e.target.checked;
+                                  setTimetableSheetAutoSync(val);
+                                  sharedDataService.updateTimetableGoogleSheetConfig(timetableSheetUrlInput.trim(), val);
+                                }}
+                                className="rounded text-emerald-600 focus:ring-emerald-500 dark:border-neutral-700"
+                              />
+                              <span className="font-medium text-neutral-700 dark:text-neutral-300">
+                                Auto-sync classes automatically (students get changes instantly)
+                              </span>
+                            </label>
+
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-neutral-400">Sync Mode:</span>
+                              <select
+                                value={timetableSyncMode}
+                                onChange={(e) => setTimetableSyncMode(e.target.value as 'replace' | 'merge')}
+                                className="px-2 py-0.5 rounded-lg bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 text-[10px] font-semibold"
+                              >
+                                <option value="replace">Replace All (Sheet is Master)</option>
+                                <option value="merge">Merge with Existing</option>
+                              </select>
+                            </div>
+                          </div>
+
+                          {sharedData.timetableGoogleSheetLastSynced && (
+                            <span className="font-mono text-[10px]">
+                              Last Synced: {new Date(sharedData.timetableGoogleSheetLastSynced).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* FORMAT GUIDE / INSTRUCTIONS ACCORDION */}
+                      {showTimetableSheetInstructions && (
+                        <div className="p-3.5 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700/80 text-xs space-y-2.5">
+                          <div className="flex items-center justify-between font-bold text-neutral-900 dark:text-white">
+                            <span className="flex items-center gap-1.5">
+                              <Info className="w-3.5 h-3.5 text-emerald-600" />
+                              Required Google Sheet Columns for All Divisions:
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setShowTimetableSheetInstructions(false)}
+                              className="text-neutral-400 hover:text-neutral-700 text-xs cursor-pointer"
+                            >
+                              ✕
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] font-mono">
+                            <div className="p-2 rounded-lg bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700">
+                              <div className="font-bold text-emerald-600 dark:text-emerald-400">Division *</div>
+                              <div className="text-[10px] text-neutral-500">A, B, C, D, or E</div>
+                            </div>
+                            <div className="p-2 rounded-lg bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700">
+                              <div className="font-bold text-emerald-600 dark:text-emerald-400">Day *</div>
+                              <div className="text-[10px] text-neutral-500">Monday, Tuesday...</div>
+                            </div>
+                            <div className="p-2 rounded-lg bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700">
+                              <div className="font-bold text-emerald-600 dark:text-emerald-400">Start Time *</div>
+                              <div className="text-[10px] text-neutral-500">09:30 or 9:30 AM</div>
+                            </div>
+                            <div className="p-2 rounded-lg bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700">
+                              <div className="font-bold text-emerald-600 dark:text-emerald-400">End Time *</div>
+                              <div className="text-[10px] text-neutral-500">11:00 or 11:00 AM</div>
+                            </div>
+                            <div className="p-2 rounded-lg bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700">
+                              <div className="font-bold text-emerald-600 dark:text-emerald-400">Subject *</div>
+                              <div className="text-[10px] text-neutral-500">e.g. Financial Mgmt</div>
+                            </div>
+                            <div className="p-2 rounded-lg bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700">
+                              <div className="font-bold text-emerald-600 dark:text-emerald-400">Faculty *</div>
+                              <div className="text-[10px] text-neutral-500">e.g. Dr. Rajesh Kumar</div>
+                            </div>
+                            <div className="p-2 rounded-lg bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700">
+                              <div className="font-bold text-emerald-600 dark:text-emerald-400">Classroom</div>
+                              <div className="text-[10px] text-neutral-500">L05, L06, Hall 2</div>
+                            </div>
+                            <div className="p-2 rounded-lg bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700">
+                              <div className="font-bold text-emerald-600 dark:text-emerald-400">Subject Code</div>
+                              <div className="text-[10px] text-neutral-500">FINA502, MKTG502</div>
+                            </div>
+                            <div className="p-2 rounded-lg bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700">
+                              <div className="font-bold text-emerald-600 dark:text-emerald-400">Session Type</div>
+                              <div className="text-[10px] text-neutral-500">Core Lecture, Case...</div>
+                            </div>
+                          </div>
+
+                          <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-[11px] leading-relaxed">
+                            💡 <strong>Sharing Requirement:</strong> In Google Sheets, click <strong>Share</strong> (top right) and ensure General Access is set to <strong>&quot;Anyone with the link can view&quot;</strong>. That allows the app and students to fetch updates automatically without asking for sign-in.
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Sync Feedback Alerts */}
+                      {timetableSheetSyncSuccess && (
+                        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-medium flex items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <span>{timetableSheetSyncSuccess}</span>
+                        </div>
+                      )}
+
+                      {timetableSheetSyncError && (
+                        <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium flex items-center gap-2">
+                          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                          <span>{timetableSheetSyncError}</span>
+                        </div>
                       )}
                     </div>
 
@@ -2163,27 +2784,214 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                 {/* GROUPS */}
                 {activeAdminTab === 'groups' && (
                   <div className="space-y-4">
-                    <div className="text-xs text-neutral-500">
-                      Predefined assignment groups and team rosters for each division.
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-neutral-100 dark:border-neutral-800">
+                      <div>
+                        <h3 className="text-sm font-bold text-neutral-950 dark:text-white">
+                          Student Assignment Groups & Teams
+                        </h3>
+                        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                          Predefined assignment groups and project teams for Divisions A–E. Changes sync live across all student devices.
+                        </p>
+                      </div>
+
+                      {!isAddingGroup && (
+                        <motion.button
+                          whileTap={{ scale: 0.95 }}
+                          onClick={handleOpenAddGroup}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 text-xs font-semibold cursor-pointer shadow-xs hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors self-start sm:self-auto shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>+ Add Student Group</span>
+                        </motion.button>
+                      )}
                     </div>
+
+                    {/* ADD / EDIT GROUP FORM */}
+                    {isAddingGroup && (
+                      <motion.form
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        onSubmit={handleSaveGroup}
+                        className="p-4 sm:p-5 rounded-2xl bg-neutral-50 dark:bg-neutral-800/60 border-2 border-neutral-300 dark:border-neutral-700 space-y-4 shadow-sm"
+                      >
+                        <div className="flex items-center justify-between pb-3 border-b border-neutral-200/80 dark:border-neutral-700/80">
+                          <div className="flex items-center gap-2">
+                            <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                            <h4 className="text-sm font-bold text-neutral-950 dark:text-white">
+                              {editingGroupId ? 'Edit Student Group' : 'Add New Student Group'}
+                            </h4>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsAddingGroup(false);
+                              setGroupFormError('');
+                            }}
+                            className="text-xs text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer p-1"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+
+                        {groupFormError && (
+                          <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-medium flex items-center gap-2">
+                            <AlertCircle className="w-4 h-4 shrink-0" />
+                            <span>{groupFormError}</span>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div>
+                            <label className="block text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Division *
+                            </label>
+                            <select
+                              value={groupDivision}
+                              onChange={(e) => setGroupDivision(e.target.value as Division)}
+                              className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white focus:outline-none"
+                            >
+                              <option value="A">Division A</option>
+                              <option value="B">Division B</option>
+                              <option value="C">Division C</option>
+                              <option value="D">Division D</option>
+                              <option value="E">Division E</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Group Name *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={groupName}
+                              onChange={(e) => setGroupName(e.target.value)}
+                              placeholder="e.g. Group 1 / Alpha Team"
+                              className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white focus:outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Group Leader / POC
+                            </label>
+                            <input
+                              type="text"
+                              value={groupLeader}
+                              onChange={(e) => setGroupLeader(e.target.value)}
+                              placeholder="e.g. Tanmay Agarwal"
+                              className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1">
+                            Team Members * (separate by comma or new line)
+                          </label>
+                          <textarea
+                            rows={3}
+                            required
+                            value={groupMembersStr}
+                            onChange={(e) => setGroupMembersStr(e.target.value)}
+                            placeholder="Student Name 1, Student Name 2, Student Name 3..."
+                            className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1">
+                            Assigned Project / Topic (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={groupProject}
+                            onChange={(e) => setGroupProject(e.target.value)}
+                            placeholder="e.g. FinTech Valuation Case Study"
+                            className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-neutral-200/80 dark:border-neutral-700/80">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsAddingGroup(false);
+                              setGroupFormError('');
+                            }}
+                            className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <motion.button
+                            whileTap={{ scale: 0.96 }}
+                            type="submit"
+                            disabled={isGroupSubmitting}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 text-xs font-semibold shadow-xs hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            {isGroupSubmitting ? (
+                              <span>Saving...</span>
+                            ) : (
+                              <>
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Save & Broadcast Group</span>
+                              </>
+                            )}
+                          </motion.button>
+                        </div>
+                      </motion.form>
+                    )}
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {sharedData.groups.map((grp) => (
                         <div
                           key={grp.id}
-                          className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-2"
+                          className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-2.5 flex flex-col justify-between"
                         >
-                          <div className="flex items-center justify-between text-xs font-bold text-neutral-900 dark:text-white">
-                            <span>
-                              Division {grp.division} · {grp.groupName}
-                            </span>
-                            {grp.leader && (
-                              <span className="font-normal text-neutral-500">Leader: {grp.leader}</span>
-                            )}
-                          </div>
+                          <div>
+                            <div className="flex items-center justify-between text-xs font-bold text-neutral-900 dark:text-white">
+                              <span className="flex items-center gap-1.5">
+                                <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-neutral-100 dark:bg-neutral-800 font-semibold">
+                                  Div {grp.division}
+                                </span>
+                                <span>{grp.groupName}</span>
+                              </span>
+                              <div className="flex items-center gap-1">
+                                <motion.button
+                                  whileTap={{ scale: 0.88 }}
+                                  onClick={() => handleOpenEditGroup(grp)}
+                                  className="p-1.5 rounded-lg text-neutral-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer transition-colors"
+                                  title="Edit Group"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </motion.button>
+                                <motion.button
+                                  whileTap={{ scale: 0.88 }}
+                                  onClick={() => handleDeleteGroup(grp.id, grp.groupName)}
+                                  className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition-colors"
+                                  title="Delete Group"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </motion.button>
+                              </div>
+                            </div>
 
-                          <div className="text-xs text-neutral-600 dark:text-neutral-400">
-                            {grp.members.join(', ')}
+                            {grp.leader && (
+                              <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                                Leader: {grp.leader}
+                              </div>
+                            )}
+
+                            {grp.assignedProject && (
+                              <div className="text-[11px] text-neutral-500 italic">
+                                Topic: {grp.assignedProject}
+                              </div>
+                            )}
+
+                            <div className="text-xs text-neutral-600 dark:text-neutral-400 mt-1">
+                              {grp.members.join(', ')}
+                            </div>
                           </div>
                         </div>
                       ))}

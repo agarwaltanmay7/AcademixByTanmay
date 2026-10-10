@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Calendar, Filter, Clock, MapPin, Sparkles, Info } from 'lucide-react';
+import { Calendar, Filter, Clock, MapPin, Sparkles, Info, FileSpreadsheet, RefreshCw, ExternalLink } from 'lucide-react';
 import { Division, APP_CONFIG } from '../../config/appConfig';
 import { ClassSession, AttendanceRecord } from '../../types';
 import { ClassCard } from '../cards/ClassCard';
@@ -13,6 +13,9 @@ interface TimetableViewProps {
   currentTimeString: string;
   attendanceRecords?: AttendanceRecord[];
   onLogAttendance?: (subjectName: string, status: 'attended' | 'missed') => void;
+  timetableGoogleSheetUrl?: string;
+  timetableGoogleSheetLastSynced?: string;
+  onSyncGoogleSheet?: () => Promise<void>;
 }
 
 export const TimetableView: React.FC<TimetableViewProps> = ({
@@ -21,13 +24,34 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
   currentDay,
   currentTimeString,
   attendanceRecords,
-  onLogAttendance
+  onLogAttendance,
+  timetableGoogleSheetUrl,
+  timetableGoogleSheetLastSynced,
+  onSyncGoogleSheet
 }) => {
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const [selectedDay, setSelectedDay] = useState<string>(
     days.includes(currentDay) ? currentDay : 'Monday'
   );
   const [selectedDivision, setSelectedDivision] = useState<Division>(userDivision);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
+
+  const handleManualSync = async () => {
+    if (!onSyncGoogleSheet) return;
+    setIsSyncing(true);
+    setSyncFeedback(null);
+    try {
+      await onSyncGoogleSheet();
+      setSyncFeedback('Timetable updated from Google Sheet!');
+      setTimeout(() => setSyncFeedback(null), 3500);
+    } catch (e: any) {
+      setSyncFeedback(e?.message || 'Sync failed');
+      setTimeout(() => setSyncFeedback(null), 4000);
+    } finally {
+      setIsSyncing(false);
+    }
+  };
 
   const getRecordForSubject = (subjectName: string) => {
     if (!attendanceRecords) return undefined;
@@ -144,6 +168,62 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* GOOGLE SHEET LIVE SYNC STATUS BAR */}
+      {timetableGoogleSheetUrl && (
+        <div className="bg-gradient-to-r from-emerald-50 via-white to-emerald-50/30 dark:from-emerald-950/20 dark:via-neutral-900 dark:to-emerald-950/10 border border-emerald-500/20 dark:border-emerald-500/30 rounded-2xl p-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <FileSpreadsheet className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-neutral-900 dark:text-white">
+                  Synced with Master Timetable Google Sheet
+                </span>
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Auto-updating
+                </span>
+              </div>
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                {timetableGoogleSheetLastSynced
+                  ? `Last updated: ${new Date(timetableGoogleSheetLastSynced).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`
+                  : 'Classes automatically update across all student devices'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {syncFeedback && (
+              <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 animate-fade-in">
+                {syncFeedback}
+              </span>
+            )}
+            {onSyncGoogleSheet && (
+              <motion.button
+                whileTap={{ scale: 0.94 }}
+                onClick={handleManualSync}
+                disabled={isSyncing}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer transition-colors shadow-2xs disabled:opacity-50"
+                title="Fetch latest classes from Google Sheet now"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                <span>{isSyncing ? 'Syncing...' : 'Sync Now'}</span>
+              </motion.button>
+            )}
+            <a
+              href={timetableGoogleSheetUrl.startsWith('http') ? timetableGoogleSheetUrl : `https://docs.google.com/spreadsheets/d/${timetableGoogleSheetUrl}`}
+              target="_blank"
+              rel="noreferrer"
+              className="p-1.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors"
+              title="Open spreadsheet in Google Sheets"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        </div>
+      )}
 
       {/* Class list */}
       <div className="space-y-3">
