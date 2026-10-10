@@ -33,7 +33,9 @@ import {
 } from './googleSheetsSync';
 import {
   saveStoredPlaceComPassword,
-  getStoredPlaceComPassword
+  getStoredPlaceComPassword,
+  saveStoredAdminPassword,
+  getStoredAdminPassword
 } from './storage';
 
 export interface SharedCollegeData {
@@ -52,6 +54,7 @@ export interface SharedCollegeData {
   clubsGoogleSheetLastSynced?: string;
   clubsGoogleSheetAutoSync?: boolean;
   placecomPassword?: string;
+  adminPassword?: string;
   placementsGoogleSheetUrl?: string;
   placementsGoogleSheetLastSynced?: string;
   placementsGoogleSheetAutoSync?: boolean;
@@ -142,6 +145,96 @@ class DataService {
   }
 
   /**
+   * Processes a single Firestore document payload into local memory state.
+   * Shared by both real-time onSnapshot listener and forceSyncFromCloud.
+   */
+  private processDocData(id: string, docData: Record<string, any>): boolean {
+    if (!docData) return false;
+    let updated = false;
+
+    if (id === 'menus' && Array.isArray(docData.items)) {
+      this.data.menus = docData.items;
+      updated = true;
+    } else if (id === 'timetable' && Array.isArray(docData.items)) {
+      this.data.timetable = docData.items;
+      updated = true;
+    } else if (id === 'groups' && Array.isArray(docData.items)) {
+      this.data.groups = docData.items;
+      updated = true;
+    } else if (id === 'deadlines' && Array.isArray(docData.items)) {
+      this.data.deadlines = docData.items;
+      updated = true;
+    } else if (id === 'activities' && Array.isArray(docData.items)) {
+      this.data.activities = docData.items;
+      updated = true;
+    } else if (id === 'holidays' && Array.isArray(docData.items)) {
+      this.data.holidays = docData.items;
+      updated = true;
+    } else if (id === 'examinations' && Array.isArray(docData.items)) {
+      this.data.examinations = docData.items;
+      updated = true;
+    } else if (id === 'contacts' && Array.isArray(docData.items)) {
+      this.data.contacts = docData.items.filter((c: any) => {
+        const name = String(c?.name || '').toLowerCase();
+        return c?.id !== 'con-med-1' && !name.includes('tony') && !name.includes('pius');
+      });
+      updated = true;
+    } else if (id === 'portals' && Array.isArray(docData.items)) {
+      this.data.portals = docData.items;
+      updated = true;
+    } else if (id === 'placements' && Array.isArray(docData.items)) {
+      this.data.placements = docData.items;
+      updated = true;
+    } else if (id === 'authorized_users' && Array.isArray(docData.items)) {
+      this.data.authorizedUsers = docData.items;
+      updated = true;
+    } else if (id === 'settings') {
+      if (typeof docData.studyMaterialDriveUrl === 'string' && docData.studyMaterialDriveUrl.trim()) {
+        this.data.studyMaterialDriveUrl = docData.studyMaterialDriveUrl.trim();
+        updated = true;
+      }
+      if (typeof docData.clubsGoogleSheetUrl === 'string') {
+        this.data.clubsGoogleSheetUrl = docData.clubsGoogleSheetUrl.trim();
+        updated = true;
+      }
+      if (typeof docData.clubsGoogleSheetLastSynced === 'string') {
+        this.data.clubsGoogleSheetLastSynced = docData.clubsGoogleSheetLastSynced;
+        updated = true;
+      }
+      if (typeof docData.clubsGoogleSheetAutoSync === 'boolean') {
+        this.data.clubsGoogleSheetAutoSync = docData.clubsGoogleSheetAutoSync;
+        updated = true;
+      }
+      if (typeof docData.placecomPassword === 'string' && docData.placecomPassword.trim()) {
+        const clean = docData.placecomPassword.trim();
+        this.data.placecomPassword = clean;
+        saveStoredPlaceComPassword(clean);
+        updated = true;
+      }
+      if (typeof docData.adminPassword === 'string' && docData.adminPassword.trim()) {
+        const clean = docData.adminPassword.trim();
+        this.data.adminPassword = clean;
+        saveStoredAdminPassword(clean);
+        updated = true;
+      }
+      if (typeof docData.placementsGoogleSheetUrl === 'string') {
+        this.data.placementsGoogleSheetUrl = docData.placementsGoogleSheetUrl.trim();
+        updated = true;
+      }
+      if (typeof docData.placementsGoogleSheetLastSynced === 'string') {
+        this.data.placementsGoogleSheetLastSynced = docData.placementsGoogleSheetLastSynced;
+        updated = true;
+      }
+      if (typeof docData.placementsGoogleSheetAutoSync === 'boolean') {
+        this.data.placementsGoogleSheetAutoSync = docData.placementsGoogleSheetAutoSync;
+        updated = true;
+      }
+    }
+
+    return updated;
+  }
+
+  /**
    * Explicitly pulls the latest shared college sections directly from Firestore servers.
    * Ensures instant sync across different student devices and networks.
    */
@@ -164,54 +257,8 @@ class DataService {
       snapshot.forEach((docSnap) => {
         const id = docSnap.id;
         const docData = docSnap.data();
-        if (!docData) return;
-
-        if (id === 'placements' && Array.isArray(docData.items) && docData.items.length > 0) {
-          this.data.placements = docData.items;
+        if (this.processDocData(id, docData)) {
           hasCloudUpdates = true;
-        } else if (id === 'menus' && Array.isArray(docData.items)) {
-          this.data.menus = docData.items;
-          hasCloudUpdates = true;
-        } else if (id === 'timetable' && Array.isArray(docData.items)) {
-          this.data.timetable = docData.items;
-          hasCloudUpdates = true;
-        } else if (id === 'groups' && Array.isArray(docData.items)) {
-          this.data.groups = docData.items;
-          hasCloudUpdates = true;
-        } else if (id === 'deadlines' && Array.isArray(docData.items)) {
-          this.data.deadlines = docData.items;
-          hasCloudUpdates = true;
-        } else if (id === 'activities' && Array.isArray(docData.items)) {
-          this.data.activities = docData.items;
-          hasCloudUpdates = true;
-        } else if (id === 'holidays' && Array.isArray(docData.items)) {
-          this.data.holidays = docData.items;
-          hasCloudUpdates = true;
-        } else if (id === 'examinations' && Array.isArray(docData.items)) {
-          this.data.examinations = docData.items;
-          hasCloudUpdates = true;
-        } else if (id === 'contacts' && Array.isArray(docData.items)) {
-          this.data.contacts = docData.items.filter((c: any) => {
-            const name = String(c.name || '').toLowerCase();
-            return c.id !== 'con-med-1' && !name.includes('tony') && !name.includes('pius');
-          });
-          hasCloudUpdates = true;
-        } else if (id === 'portals' && Array.isArray(docData.items)) {
-          this.data.portals = docData.items;
-          hasCloudUpdates = true;
-        } else if (id === 'authorized_users' && Array.isArray(docData.items)) {
-          this.data.authorizedUsers = docData.items;
-          hasCloudUpdates = true;
-        } else if (id === 'settings') {
-          if (typeof docData.studyMaterialDriveUrl === 'string') {
-            this.data.studyMaterialDriveUrl = docData.studyMaterialDriveUrl;
-            hasCloudUpdates = true;
-          }
-          if (typeof docData.placecomPassword === 'string') {
-            this.data.placecomPassword = docData.placecomPassword;
-            saveStoredPlaceComPassword(docData.placecomPassword);
-            hasCloudUpdates = true;
-          }
         }
       });
 
@@ -220,6 +267,7 @@ class DataService {
         try {
           localStorage.setItem(SHARED_DATA_STORAGE_KEY, JSON.stringify(this.data));
         } catch {}
+        this.broadcastLocalUpdate('cloud_sync');
         this.notify();
       }
 
@@ -233,76 +281,48 @@ class DataService {
   private loadFromStorage(): SharedCollegeData {
     try {
       const stored = localStorage.getItem(SHARED_DATA_STORAGE_KEY);
-      const storedTimetableVersion = localStorage.getItem(TIMETABLE_VERSION_STORAGE_KEY);
-      const isOfficialPdfSynced = localStorage.getItem(OFFICIAL_PDF_SYNC_KEY);
-
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (parsed && Array.isArray(parsed.menus) && Array.isArray(parsed.timetable)) {
-          let hasUpdated = false;
-
-          // If a new weekly timetable version was deployed, sync it automatically
-          if (storedTimetableVersion !== TIMETABLE_VERSION) {
-            parsed.timetable = WEEKLY_TIMETABLE;
-            localStorage.setItem(TIMETABLE_VERSION_STORAGE_KEY, TIMETABLE_VERSION);
-            hasUpdated = true;
-          }
-
-          // Automatically sync official PDFs if missing or outdated
-          if (!isOfficialPdfSynced || !parsed.contacts || parsed.contacts.length < 20 || !parsed.holidays || parsed.holidays.length < 15) {
-            parsed.menus = INITIAL_MENUS;
-            parsed.contacts = INITIAL_CONTACTS;
-            parsed.holidays = INITIAL_HOLIDAYS;
-            localStorage.setItem(OFFICIAL_PDF_SYNC_KEY, 'true');
-            hasUpdated = true;
-          }
-
-          // Ensure Dr. Tony Pius is completely purged from contacts
+        if (parsed && typeof parsed === 'object') {
+          // Strictly purge Dr. Tony Pius from contacts
           if (Array.isArray(parsed.contacts)) {
             parsed.contacts = parsed.contacts.filter((c: any) => {
-              const name = String(c.name || '').toLowerCase();
-              return c.id !== 'con-med-1' && !name.includes('tony') && !name.includes('pius');
+              const name = String(c?.name || '').toLowerCase();
+              return c?.id !== 'con-med-1' && !name.includes('tony') && !name.includes('pius');
             });
           }
 
-          if (!parsed.groups || parsed.groups.length < 50) {
-            parsed.groups = INITIAL_GROUPS;
-            hasUpdated = true;
-          }
+          const safeData: SharedCollegeData = {
+            menus: Array.isArray(parsed.menus) ? parsed.menus : INITIAL_MENUS,
+            timetable: Array.isArray(parsed.timetable) ? parsed.timetable : INITIAL_TIMETABLE,
+            groups: Array.isArray(parsed.groups) ? parsed.groups : INITIAL_GROUPS,
+            deadlines: Array.isArray(parsed.deadlines) ? parsed.deadlines : INITIAL_DEADLINES,
+            activities: Array.isArray(parsed.activities) ? parsed.activities : INITIAL_ACTIVITIES,
+            holidays: Array.isArray(parsed.holidays) ? parsed.holidays : INITIAL_HOLIDAYS,
+            examinations: Array.isArray(parsed.examinations) ? parsed.examinations : INITIAL_EXAMINATIONS,
+            contacts: Array.isArray(parsed.contacts) ? parsed.contacts : INITIAL_CONTACTS.filter((c) => !c.name.toLowerCase().includes('tony')),
+            portals: Array.isArray(parsed.portals) ? parsed.portals : INITIAL_PORTALS,
+            placements: Array.isArray(parsed.placements) ? parsed.placements : INITIAL_PLACEMENTS,
+            studyMaterialDriveUrl: typeof parsed.studyMaterialDriveUrl === 'string' && parsed.studyMaterialDriveUrl.trim()
+              ? parsed.studyMaterialDriveUrl
+              : 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10?usp=sharing',
+            clubsGoogleSheetUrl: parsed.clubsGoogleSheetUrl || '',
+            clubsGoogleSheetLastSynced: parsed.clubsGoogleSheetLastSynced || '',
+            clubsGoogleSheetAutoSync: Boolean(parsed.clubsGoogleSheetAutoSync),
+            placecomPassword: parsed.placecomPassword || getStoredPlaceComPassword() || '',
+            adminPassword: parsed.adminPassword || getStoredAdminPassword() || '',
+            placementsGoogleSheetUrl: parsed.placementsGoogleSheetUrl || '',
+            placementsGoogleSheetLastSynced: parsed.placementsGoogleSheetLastSynced || '',
+            placementsGoogleSheetAutoSync: Boolean(parsed.placementsGoogleSheetAutoSync),
+            authorizedUsers: Array.isArray(parsed.authorizedUsers) ? parsed.authorizedUsers : INITIAL_AUTHORIZED_USERS,
+            authorizedUsersLastUpdated: parsed.authorizedUsersLastUpdated || ''
+          };
 
-          if (!parsed.activities || !Array.isArray(parsed.activities)) {
-            parsed.activities = INITIAL_ACTIVITIES;
-            hasUpdated = true;
-          }
-
-          if (!parsed.placements || !Array.isArray(parsed.placements) || parsed.placements.length === 0) {
-            parsed.placements = INITIAL_PLACEMENTS;
-            hasUpdated = true;
-          }
-
-          if (!parsed.authorizedUsers || !Array.isArray(parsed.authorizedUsers) || parsed.authorizedUsers.length === 0) {
-            parsed.authorizedUsers = INITIAL_AUTHORIZED_USERS;
-            hasUpdated = true;
-          }
-
-          if (!parsed.studyMaterialDriveUrl || parsed.studyMaterialDriveUrl.includes('1nmims-hyd-mba-resources')) {
-            parsed.studyMaterialDriveUrl = 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10?usp=sharing';
-            hasUpdated = true;
-          }
-
-          if (hasUpdated) {
-            try {
-              localStorage.setItem(SHARED_DATA_STORAGE_KEY, JSON.stringify(parsed));
-            } catch {}
-          }
-
-          return parsed;
+          return safeData;
         }
       }
-      localStorage.setItem(TIMETABLE_VERSION_STORAGE_KEY, TIMETABLE_VERSION);
-      localStorage.setItem(OFFICIAL_PDF_SYNC_KEY, 'true');
     } catch (e) {
-      console.warn('Could not load shared data from localStorage, using initial mock data.', e);
+      console.warn('Could not load shared data from localStorage, using initial baseline.', e);
     }
 
     return {
@@ -313,13 +333,16 @@ class DataService {
       activities: INITIAL_ACTIVITIES,
       holidays: INITIAL_HOLIDAYS,
       examinations: INITIAL_EXAMINATIONS,
-      contacts: INITIAL_CONTACTS,
+      contacts: INITIAL_CONTACTS.filter((c) => !c.name.toLowerCase().includes('tony')),
       portals: INITIAL_PORTALS,
       placements: INITIAL_PLACEMENTS,
       studyMaterialDriveUrl: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10?usp=sharing',
       clubsGoogleSheetUrl: '',
       clubsGoogleSheetLastSynced: '',
-      clubsGoogleSheetAutoSync: false
+      clubsGoogleSheetAutoSync: false,
+      placecomPassword: getStoredPlaceComPassword(),
+      adminPassword: getStoredAdminPassword(),
+      authorizedUsers: INITIAL_AUTHORIZED_USERS
     };
   }
 
@@ -338,75 +361,8 @@ class DataService {
           snapshot.forEach((docSnap) => {
             const id = docSnap.id;
             const docData = docSnap.data();
-            if (!docData) return;
-
-            if (id === 'menus' && Array.isArray(docData.items)) {
-              this.data.menus = docData.items;
+            if (this.processDocData(id, docData)) {
               hasCloudUpdates = true;
-            } else if (id === 'timetable' && Array.isArray(docData.items)) {
-              this.data.timetable = docData.items;
-              hasCloudUpdates = true;
-            } else if (id === 'groups' && Array.isArray(docData.items)) {
-              this.data.groups = docData.items;
-              hasCloudUpdates = true;
-            } else if (id === 'deadlines' && Array.isArray(docData.items)) {
-              this.data.deadlines = docData.items;
-              hasCloudUpdates = true;
-            } else if (id === 'activities' && Array.isArray(docData.items)) {
-              this.data.activities = docData.items;
-              hasCloudUpdates = true;
-            } else if (id === 'holidays' && Array.isArray(docData.items)) {
-              this.data.holidays = docData.items;
-              hasCloudUpdates = true;
-            } else if (id === 'examinations' && Array.isArray(docData.items)) {
-              this.data.examinations = docData.items;
-              hasCloudUpdates = true;
-            } else if (id === 'contacts' && Array.isArray(docData.items)) {
-              this.data.contacts = docData.items;
-              hasCloudUpdates = true;
-            } else if (id === 'portals' && Array.isArray(docData.items)) {
-              this.data.portals = docData.items;
-              hasCloudUpdates = true;
-            } else if (id === 'placements' && Array.isArray(docData.items)) {
-              this.data.placements = docData.items;
-              hasCloudUpdates = true;
-            } else if (id === 'authorized_users' && Array.isArray(docData.items)) {
-              this.data.authorizedUsers = docData.items;
-              hasCloudUpdates = true;
-            } else if (id === 'settings') {
-              if (typeof docData.studyMaterialDriveUrl === 'string') {
-                this.data.studyMaterialDriveUrl = docData.studyMaterialDriveUrl;
-                hasCloudUpdates = true;
-              }
-              if (typeof docData.clubsGoogleSheetUrl === 'string') {
-                this.data.clubsGoogleSheetUrl = docData.clubsGoogleSheetUrl;
-                hasCloudUpdates = true;
-              }
-              if (typeof docData.clubsGoogleSheetLastSynced === 'string') {
-                this.data.clubsGoogleSheetLastSynced = docData.clubsGoogleSheetLastSynced;
-                hasCloudUpdates = true;
-              }
-              if (typeof docData.clubsGoogleSheetAutoSync === 'boolean') {
-                this.data.clubsGoogleSheetAutoSync = docData.clubsGoogleSheetAutoSync;
-                hasCloudUpdates = true;
-              }
-              if (typeof docData.placecomPassword === 'string') {
-                this.data.placecomPassword = docData.placecomPassword;
-                saveStoredPlaceComPassword(docData.placecomPassword);
-                hasCloudUpdates = true;
-              }
-              if (typeof docData.placementsGoogleSheetUrl === 'string') {
-                this.data.placementsGoogleSheetUrl = docData.placementsGoogleSheetUrl;
-                hasCloudUpdates = true;
-              }
-              if (typeof docData.placementsGoogleSheetLastSynced === 'string') {
-                this.data.placementsGoogleSheetLastSynced = docData.placementsGoogleSheetLastSynced;
-                hasCloudUpdates = true;
-              }
-              if (typeof docData.placementsGoogleSheetAutoSync === 'boolean') {
-                this.data.placementsGoogleSheetAutoSync = docData.placementsGoogleSheetAutoSync;
-                hasCloudUpdates = true;
-              }
             }
           });
 
@@ -501,151 +457,118 @@ class DataService {
     return this.data.studyMaterialDriveUrl;
   }
 
+  private getSettingsPayload(): Record<string, any> {
+    return {
+      studyMaterialDriveUrl: this.data.studyMaterialDriveUrl || '',
+      clubsGoogleSheetUrl: this.data.clubsGoogleSheetUrl || '',
+      clubsGoogleSheetAutoSync: Boolean(this.data.clubsGoogleSheetAutoSync),
+      clubsGoogleSheetLastSynced: this.data.clubsGoogleSheetLastSynced || '',
+      placecomPassword: this.data.placecomPassword || getStoredPlaceComPassword() || '',
+      adminPassword: this.data.adminPassword || getStoredAdminPassword() || '',
+      placementsGoogleSheetUrl: this.data.placementsGoogleSheetUrl || '',
+      placementsGoogleSheetAutoSync: Boolean(this.data.placementsGoogleSheetAutoSync),
+      placementsGoogleSheetLastSynced: this.data.placementsGoogleSheetLastSynced || ''
+    };
+  }
+
+  /**
+   * Resilient Firestore cloud document write with 2-attempt retry & backoff.
+   * Throws if cloud persistence fails so UI can alert the admin.
+   */
+  private async writeSectionToFirestore(sectionId: string, payload: Record<string, any>): Promise<void> {
+    let lastError: any = null;
+    const finalPayload = {
+      sectionId,
+      ...payload,
+      updatedAt: new Date().toISOString(),
+      updatedBy: auth.currentUser?.email || 'admin'
+    };
+
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await setDoc(doc(db, 'college_sections', sectionId), finalPayload);
+        this.lastCloudSyncTimestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        this.broadcastLocalUpdate(sectionId);
+        return;
+      } catch (err) {
+        lastError = err;
+        console.warn(`Firestore write attempt ${attempt} for "${sectionId}" failed:`, err);
+        if (attempt < 2) {
+          await new Promise((resolve) => setTimeout(resolve, 350));
+        }
+      }
+    }
+
+    if (lastError) {
+      console.error(`Failed pushing "${sectionId}" to Firestore cloud:`, lastError);
+      throw new Error(`Cloud database write failed: ${lastError.message || 'Network error'}. Changes are saved locally on this device.`);
+    }
+  }
+
   // Update methods for Centralized Admin with Firestore persistence
   public async updateMenus(menus: DailyMenu[]): Promise<void> {
     this.data.menus = menus;
     this.saveToStorage();
-    try {
-      await setDoc(doc(db, 'college_sections', 'menus'), {
-        sectionId: 'menus',
-        items: menus,
-        updatedAt: new Date().toISOString(),
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-    } catch (error) {
-      console.warn('Firestore updateMenus error (saved locally):', error);
-    }
+    await this.writeSectionToFirestore('menus', { items: menus });
   }
 
   public async updateTimetable(timetable: ClassSession[]): Promise<void> {
     this.data.timetable = timetable;
     this.saveToStorage();
-    try {
-      await setDoc(doc(db, 'college_sections', 'timetable'), {
-        sectionId: 'timetable',
-        items: timetable,
-        updatedAt: new Date().toISOString(),
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-    } catch (error) {
-      console.warn('Firestore updateTimetable error (saved locally):', error);
-    }
+    await this.writeSectionToFirestore('timetable', { items: timetable });
   }
 
   public async updateGroups(groups: StudentGroup[]): Promise<void> {
     this.data.groups = groups;
     this.saveToStorage();
-    try {
-      await setDoc(doc(db, 'college_sections', 'groups'), {
-        sectionId: 'groups',
-        items: groups,
-        updatedAt: new Date().toISOString(),
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-    } catch (error) {
-      console.warn('Firestore updateGroups error (saved locally):', error);
-    }
+    await this.writeSectionToFirestore('groups', { items: groups });
+  }
+
+  public async updateDeadlines(deadlines: DeadlineItem[]): Promise<void> {
+    this.data.deadlines = deadlines;
+    this.saveToStorage();
+    await this.writeSectionToFirestore('deadlines', { items: deadlines });
   }
 
   public async updateHolidays(holidays: CollegeHoliday[]): Promise<void> {
     this.data.holidays = holidays;
     this.saveToStorage();
-    try {
-      await setDoc(doc(db, 'college_sections', 'holidays'), {
-        sectionId: 'holidays',
-        items: holidays,
-        updatedAt: new Date().toISOString(),
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-    } catch (error) {
-      console.warn('Firestore updateHolidays error (saved locally):', error);
-    }
+    await this.writeSectionToFirestore('holidays', { items: holidays });
   }
 
   public async updateExaminations(examinations: Examination[]): Promise<void> {
     this.data.examinations = examinations;
     this.saveToStorage();
-    try {
-      await setDoc(doc(db, 'college_sections', 'examinations'), {
-        sectionId: 'examinations',
-        items: examinations,
-        updatedAt: new Date().toISOString(),
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-    } catch (error) {
-      console.warn('Firestore updateExaminations error (saved locally):', error);
-    }
+    await this.writeSectionToFirestore('examinations', { items: examinations });
   }
 
   public async updateContacts(contacts: ImportantContact[]): Promise<void> {
     const cleanContacts = contacts.filter((c) => {
-      const name = String(c.name || '').toLowerCase();
-      return c.id !== 'con-med-1' && !name.includes('tony') && !name.includes('pius');
+      const name = String(c?.name || '').toLowerCase();
+      return c?.id !== 'con-med-1' && !name.includes('tony') && !name.includes('pius');
     });
     this.data.contacts = cleanContacts;
     this.saveToStorage();
-    try {
-      await setDoc(doc(db, 'college_sections', 'contacts'), {
-        sectionId: 'contacts',
-        items: cleanContacts,
-        updatedAt: new Date().toISOString(),
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-    } catch (error) {
-      console.warn('Firestore updateContacts error (saved locally):', error);
-    }
+    await this.writeSectionToFirestore('contacts', { items: cleanContacts });
   }
 
   public async updatePortals(portals: PortalLink[]): Promise<void> {
     this.data.portals = portals;
     this.saveToStorage();
-    try {
-      await setDoc(doc(db, 'college_sections', 'portals'), {
-        sectionId: 'portals',
-        items: portals,
-        updatedAt: new Date().toISOString(),
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-    } catch (error) {
-      console.warn('Firestore updatePortals error (saved locally):', error);
-    }
+    await this.writeSectionToFirestore('portals', { items: portals });
   }
 
   public async updateStudyMaterialUrl(url: string): Promise<void> {
-    this.data.studyMaterialDriveUrl = url;
+    this.data.studyMaterialDriveUrl = url.trim();
     this.saveToStorage();
-    try {
-      await setDoc(doc(db, 'college_sections', 'settings'), {
-        sectionId: 'settings',
-        studyMaterialDriveUrl: url,
-        clubsGoogleSheetUrl: this.data.clubsGoogleSheetUrl || '',
-        clubsGoogleSheetAutoSync: Boolean(this.data.clubsGoogleSheetAutoSync),
-        clubsGoogleSheetLastSynced: this.data.clubsGoogleSheetLastSynced || '',
-        updatedAt: new Date().toISOString(),
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-    } catch (error) {
-      console.warn('Firestore updateStudyMaterialUrl error (saved locally):', error);
-    }
+    await this.writeSectionToFirestore('settings', this.getSettingsPayload());
   }
 
   public async updateClubsGoogleSheetConfig(url: string, autoSync: boolean = false): Promise<void> {
     this.data.clubsGoogleSheetUrl = url.trim();
     this.data.clubsGoogleSheetAutoSync = autoSync;
     this.saveToStorage();
-    try {
-      await setDoc(doc(db, 'college_sections', 'settings'), {
-        sectionId: 'settings',
-        studyMaterialDriveUrl: this.data.studyMaterialDriveUrl || '',
-        clubsGoogleSheetUrl: url.trim(),
-        clubsGoogleSheetAutoSync: autoSync,
-        clubsGoogleSheetLastSynced: this.data.clubsGoogleSheetLastSynced || '',
-        updatedAt: new Date().toISOString(),
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-    } catch (error) {
-      console.warn('Firestore updateClubsGoogleSheetConfig error (saved locally):', error);
-    }
+    await this.writeSectionToFirestore('settings', this.getSettingsPayload());
   }
 
   public async syncActivitiesFromGoogleSheet(
@@ -682,20 +605,7 @@ class DataService {
       this.data.clubsGoogleSheetUrl = urlOrId.trim();
     }
     this.saveToStorage();
-
-    try {
-      await setDoc(doc(db, 'college_sections', 'settings'), {
-        sectionId: 'settings',
-        studyMaterialDriveUrl: this.data.studyMaterialDriveUrl || '',
-        clubsGoogleSheetUrl: this.data.clubsGoogleSheetUrl || '',
-        clubsGoogleSheetAutoSync: Boolean(this.data.clubsGoogleSheetAutoSync),
-        clubsGoogleSheetLastSynced: nowIso,
-        updatedAt: nowIso,
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-    } catch (error) {
-      console.warn('Failed to update settings sync timestamp to Firestore:', error);
-    }
+    await this.writeSectionToFirestore('settings', this.getSettingsPayload());
 
     return { activities: combined, count: sheetActivities.length, warnings: result.warnings };
   }
@@ -720,17 +630,7 @@ class DataService {
 
     this.data.activities = cleanActivities;
     this.saveToStorage();
-    try {
-      await setDoc(doc(db, 'college_sections', 'activities'), {
-        sectionId: 'activities',
-        items: cleanActivities,
-        updatedAt: new Date().toISOString(),
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-    } catch (error) {
-      console.warn('Firestore updateActivities error (saved locally):', error);
-      throw error;
-    }
+    await this.writeSectionToFirestore('activities', { items: cleanActivities });
   }
 
   public getPlacements(): PlacementCompany[] {
@@ -774,34 +674,7 @@ class DataService {
 
     this.data.placements = cleanPlacements;
     this.saveToStorage();
-    this.notify();
-    this.broadcastLocalUpdate('placements');
-
-    let syncError: any = null;
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        await setDoc(doc(db, 'college_sections', 'placements'), {
-          sectionId: 'placements',
-          items: cleanPlacements,
-          updatedAt: new Date().toISOString(),
-          updatedBy: auth.currentUser?.email || 'placecom'
-        });
-        this.lastCloudSyncTimestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        syncError = null;
-        break;
-      } catch (error) {
-        syncError = error;
-        console.warn(`Firestore updatePlacements attempt ${attempt} warning:`, error);
-        if (attempt < 2) {
-          await new Promise((res) => setTimeout(res, 400));
-        }
-      }
-    }
-
-    if (syncError) {
-      console.error('Failed pushing placements update to Firestore cloud:', syncError);
-      throw new Error(`Cloud database write failed: ${syncError.message || 'Network error'}. Changes are saved locally only.`);
-    }
+    await this.writeSectionToFirestore('placements', { items: cleanPlacements });
   }
 
   public async updatePlaceComPassword(password: string): Promise<void> {
@@ -809,48 +682,22 @@ class DataService {
     saveStoredPlaceComPassword(cleanPw);
     this.data.placecomPassword = cleanPw;
     this.saveToStorage();
-    this.notify();
-    try {
-      await setDoc(doc(db, 'college_sections', 'settings'), {
-        sectionId: 'settings',
-        studyMaterialDriveUrl: this.data.studyMaterialDriveUrl || '',
-        clubsGoogleSheetUrl: this.data.clubsGoogleSheetUrl || '',
-        clubsGoogleSheetAutoSync: Boolean(this.data.clubsGoogleSheetAutoSync),
-        clubsGoogleSheetLastSynced: this.data.clubsGoogleSheetLastSynced || '',
-        placecomPassword: cleanPw,
-        placementsGoogleSheetUrl: this.data.placementsGoogleSheetUrl || '',
-        placementsGoogleSheetAutoSync: Boolean(this.data.placementsGoogleSheetAutoSync),
-        placementsGoogleSheetLastSynced: this.data.placementsGoogleSheetLastSynced || '',
-        updatedAt: new Date().toISOString(),
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-    } catch (error) {
-      console.warn('Firestore updatePlaceComPassword notice (saved locally):', error);
-    }
+    await this.writeSectionToFirestore('settings', this.getSettingsPayload());
+  }
+
+  public async updateAdminPassword(password: string): Promise<void> {
+    const cleanPw = password.trim();
+    saveStoredAdminPassword(cleanPw);
+    this.data.adminPassword = cleanPw;
+    this.saveToStorage();
+    await this.writeSectionToFirestore('settings', this.getSettingsPayload());
   }
 
   public async updatePlacementsGoogleSheetConfig(url: string, autoSync: boolean): Promise<void> {
     this.data.placementsGoogleSheetUrl = url.trim();
     this.data.placementsGoogleSheetAutoSync = autoSync;
     this.saveToStorage();
-    this.notify();
-    try {
-      await setDoc(doc(db, 'college_sections', 'settings'), {
-        sectionId: 'settings',
-        studyMaterialDriveUrl: this.data.studyMaterialDriveUrl || '',
-        clubsGoogleSheetUrl: this.data.clubsGoogleSheetUrl || '',
-        clubsGoogleSheetAutoSync: Boolean(this.data.clubsGoogleSheetAutoSync),
-        clubsGoogleSheetLastSynced: this.data.clubsGoogleSheetLastSynced || '',
-        placecomPassword: this.data.placecomPassword || getStoredPlaceComPassword(),
-        placementsGoogleSheetUrl: url.trim(),
-        placementsGoogleSheetAutoSync: autoSync,
-        placementsGoogleSheetLastSynced: this.data.placementsGoogleSheetLastSynced || '',
-        updatedAt: new Date().toISOString(),
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-    } catch (error) {
-      console.warn('Firestore updatePlacementsGoogleSheetConfig error (saved locally):', error);
-    }
+    await this.writeSectionToFirestore('settings', this.getSettingsPayload());
   }
 
   public async syncPlacementsFromGoogleSheet(
@@ -887,42 +734,9 @@ class DataService {
       this.data.placementsGoogleSheetUrl = urlOrId.trim();
     }
     this.saveToStorage();
-    this.notify();
-
-    try {
-      await setDoc(doc(db, 'college_sections', 'settings'), {
-        sectionId: 'settings',
-        studyMaterialDriveUrl: this.data.studyMaterialDriveUrl || '',
-        clubsGoogleSheetUrl: this.data.clubsGoogleSheetUrl || '',
-        clubsGoogleSheetAutoSync: Boolean(this.data.clubsGoogleSheetAutoSync),
-        clubsGoogleSheetLastSynced: this.data.clubsGoogleSheetLastSynced || '',
-        placecomPassword: this.data.placecomPassword || getStoredPlaceComPassword(),
-        placementsGoogleSheetUrl: this.data.placementsGoogleSheetUrl || '',
-        placementsGoogleSheetAutoSync: Boolean(this.data.placementsGoogleSheetAutoSync),
-        placementsGoogleSheetLastSynced: nowIso,
-        updatedAt: nowIso,
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-    } catch (err) {
-      console.warn('Firestore settings update warning:', err);
-    }
+    await this.writeSectionToFirestore('settings', this.getSettingsPayload());
 
     return { placements: combined, count: sheetPlacements.length, warnings: result.warnings };
-  }
-
-  public async updateDeadlines(deadlines: DeadlineItem[]): Promise<void> {
-    this.data.deadlines = deadlines;
-    this.saveToStorage();
-    try {
-      await setDoc(doc(db, 'college_sections', 'deadlines'), {
-        sectionId: 'deadlines',
-        items: deadlines,
-        updatedAt: new Date().toISOString(),
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-    } catch (error) {
-      console.warn('Firestore updateDeadlines error (saved locally):', error);
-    }
   }
 
   public getAuthorizedUsers(): AuthorizedUserRecord[] {
@@ -942,20 +756,7 @@ class DataService {
     this.data.authorizedUsers = cleanUsers;
     this.data.authorizedUsersLastUpdated = new Date().toISOString();
     this.saveToStorage();
-
-    try {
-      const docRef = doc(db, 'college_sections', 'authorized_users');
-      await setDoc(docRef, {
-        sectionId: 'authorized_users',
-        items: cleanUsers,
-        updatedAt: new Date().toISOString(),
-        updatedBy: auth.currentUser?.email || 'admin'
-      });
-      this.broadcastLocalUpdate('cloud_sync');
-    } catch (err) {
-      console.warn('Failed pushing authorized users to Firestore:', err);
-      throw err;
-    }
+    await this.writeSectionToFirestore('authorized_users', { items: cleanUsers });
   }
 
   // Push all current college data to Firestore (e.g. for initial cloud seed or reset)
@@ -971,7 +772,8 @@ class DataService {
       this.updateContacts(this.data.contacts),
       this.updatePortals(this.data.portals),
       this.updatePlacements(this.data.placements),
-      this.updateStudyMaterialUrl(this.data.studyMaterialDriveUrl)
+      this.updateAuthorizedUsers(this.data.authorizedUsers || INITIAL_AUTHORIZED_USERS),
+      this.writeSectionToFirestore('settings', this.getSettingsPayload())
     ]);
   }
 
@@ -985,10 +787,19 @@ class DataService {
       activities: INITIAL_ACTIVITIES,
       holidays: INITIAL_HOLIDAYS,
       examinations: INITIAL_EXAMINATIONS,
-      contacts: INITIAL_CONTACTS,
+      contacts: INITIAL_CONTACTS.filter((c: any) => {
+        const name = String(c?.name || '').toLowerCase();
+        return c?.id !== 'con-med-1' && !name.includes('tony') && !name.includes('pius');
+      }),
       portals: INITIAL_PORTALS,
       placements: INITIAL_PLACEMENTS,
-      studyMaterialDriveUrl: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10?usp=sharing'
+      studyMaterialDriveUrl: 'https://drive.google.com/drive/folders/1asrzzUguT5RHTnheBWXrqlYVvhHs4C10?usp=sharing',
+      clubsGoogleSheetUrl: '',
+      clubsGoogleSheetLastSynced: '',
+      clubsGoogleSheetAutoSync: false,
+      placecomPassword: getStoredPlaceComPassword(),
+      adminPassword: getStoredAdminPassword(),
+      authorizedUsers: INITIAL_AUTHORIZED_USERS
     };
     this.saveToStorage();
     try {

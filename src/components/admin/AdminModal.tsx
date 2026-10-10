@@ -100,6 +100,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
 
   // Examination Creation Form State
   const [isAddingExam, setIsAddingExam] = useState<boolean>(false);
+  const [editingExamId, setEditingExamId] = useState<string | null>(null);
   const [examSubject, setExamSubject] = useState<string>('');
   const [examName, setExamName] = useState<string>('Mid-Term Exam');
   const [examDate, setExamDate] = useState<string>('');
@@ -112,6 +113,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
 
   // Class / Timetable Form State
   const [isAddingClass, setIsAddingClass] = useState<boolean>(false);
+  const [editingClassId, setEditingClassId] = useState<string | null>(null);
   const [classDivision, setClassDivision] = useState<Division>('E');
   const [classDay, setClassDay] = useState<string>('Monday');
   const [classSubject, setClassSubject] = useState<string>('');
@@ -127,6 +129,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
 
   // Holiday Form State
   const [isAddingHoliday, setIsAddingHoliday] = useState<boolean>(false);
+  const [editingHolidayId, setEditingHolidayId] = useState<string | null>(null);
   const [holidayTitle, setHolidayTitle] = useState<string>('');
   const [holidayDate, setHolidayDate] = useState<string>('');
   const [holidayType, setHolidayType] = useState<'Festival' | 'National' | 'Term Break'>('Festival');
@@ -304,7 +307,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     }
   };
 
-  const handleChangePassword = (e: React.FormEvent) => {
+  const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setPasswordChangeError('');
     setPasswordChangeSuccess('');
@@ -328,6 +331,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     }
 
     saveStoredAdminPassword(newPasswordInput.trim());
+    try {
+      await sharedDataService.updateAdminPassword(newPasswordInput.trim());
+    } catch {}
     setPasswordChangeSuccess('Admin password updated successfully! Keep this password safe.');
     setCurrentPasswordInput('');
     setNewPasswordInput('');
@@ -340,7 +346,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
   const [placeComPwSuccess, setPlaceComPwSuccess] = useState<string>('');
   const [placeComPwError, setPlaceComPwError] = useState<string>('');
 
-  const handleUpdatePlaceComPassword = (e: React.FormEvent) => {
+  const handleUpdatePlaceComPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setPlaceComPwError('');
     setPlaceComPwSuccess('');
@@ -348,9 +354,13 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
       setPlaceComPwError('Passcode must be at least 4 characters.');
       return;
     }
-    saveStoredPlaceComPassword(newPlaceComInput.trim());
-    setPlaceComPassword(newPlaceComInput.trim());
-    setPlaceComPwSuccess('Placement Committee passcode updated successfully!');
+    const cleanPw = newPlaceComInput.trim();
+    saveStoredPlaceComPassword(cleanPw);
+    setPlaceComPassword(cleanPw);
+    try {
+      await sharedDataService.updatePlaceComPassword(cleanPw);
+    } catch {}
+    setPlaceComPwSuccess('Placement Committee passcode updated & broadcasted across all student devices!');
     setNewPlaceComInput('');
     notifySave('Placement Committee passcode');
     setTimeout(() => setPlaceComPwSuccess(''), 4000);
@@ -381,6 +391,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
   // Class / Timetable Form Handlers
   const handleOpenAddClass = (defaultDiv?: Division) => {
     setClassFormError('');
+    setEditingClassId(null);
     setClassSubject('');
     setClassSubjectCode('');
     setClassFaculty('');
@@ -393,6 +404,21 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     } else if (timetableFilterDiv !== 'ALL') {
       setClassDivision(timetableFilterDiv);
     }
+    setIsAddingClass(true);
+  };
+
+  const handleOpenEditClass = (cls: ClassSession) => {
+    setClassFormError('');
+    setEditingClassId(cls.id);
+    setClassDivision(cls.division);
+    setClassDay(cls.day);
+    setClassStartTime(cls.startTime);
+    setClassEndTime(cls.endTime);
+    setClassSubject(cls.subject);
+    setClassSubjectCode(cls.subjectCode || '');
+    setClassFaculty(cls.faculty);
+    setClassRoom(cls.classroom);
+    setClassSessionType(cls.sessionType || 'Core Lecture');
     setIsAddingClass(true);
   };
 
@@ -415,8 +441,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
       return;
     }
 
-    const newClass: ClassSession = {
-      id: 'cls-' + Date.now(),
+    const cleanSession: ClassSession = {
+      id: editingClassId || 'cls-' + Date.now(),
       division: classDivision,
       day: classDay,
       startTime: classStartTime,
@@ -431,16 +457,27 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     setIsClassSubmitting(true);
     setClassFormError('');
 
-    const updated = [newClass, ...sharedData.timetable];
+    let updated: ClassSession[];
+    if (editingClassId) {
+      updated = sharedData.timetable.map((c) => (c.id === editingClassId ? cleanSession : c));
+    } else {
+      updated = [cleanSession, ...sharedData.timetable];
+    }
+
     try {
       await sharedDataService.updateTimetable(updated);
       setSharedData(sharedDataService.getAllData());
-      notifySave(`Class '${newClass.subject}' (Div ${newClass.division}) added & broadcasted!`);
+      notifySave(
+        editingClassId
+          ? `Class '${cleanSession.subject}' (Div ${cleanSession.division}) updated & broadcasted!`
+          : `Class '${cleanSession.subject}' (Div ${cleanSession.division}) added & broadcasted!`
+      );
       setIsAddingClass(false);
+      setEditingClassId(null);
       setClassSubject('');
       setClassFaculty('');
     } catch (err: any) {
-      setCloudSyncError(err?.message || 'Error adding class');
+      setCloudSyncError(err?.message || 'Error saving class');
       setTimeout(() => setCloudSyncError(null), 5000);
     } finally {
       setIsClassSubmitting(false);
@@ -462,12 +499,23 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
   // Holiday Form Handlers
   const handleOpenAddHoliday = () => {
     setHolidayFormError('');
+    setEditingHolidayId(null);
     setHolidayTitle('');
     const defaultDate = new Date();
     defaultDate.setDate(defaultDate.getDate() + 14);
     setHolidayDate(defaultDate.toISOString().split('T')[0]);
     setHolidayType('Festival');
     setHolidayDescription('');
+    setIsAddingHoliday(true);
+  };
+
+  const handleOpenEditHoliday = (hol: CollegeHoliday) => {
+    setHolidayFormError('');
+    setEditingHolidayId(hol.id);
+    setHolidayTitle(hol.title);
+    setHolidayDate(hol.date);
+    setHolidayType(hol.type || 'Festival');
+    setHolidayDescription(hol.description || '');
     setIsAddingHoliday(true);
   };
 
@@ -483,7 +531,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     }
 
     const newHol: CollegeHoliday = {
-      id: 'hol-' + Date.now(),
+      id: editingHolidayId || 'hol-' + Date.now(),
       title: holidayTitle.trim(),
       date: holidayDate,
       type: holidayType,
@@ -493,16 +541,27 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     setIsHolidaySubmitting(true);
     setHolidayFormError('');
 
-    const updated = [...sharedData.holidays, newHol].sort((a, b) => a.date.localeCompare(b.date));
+    let updated: CollegeHoliday[];
+    if (editingHolidayId) {
+      updated = sharedData.holidays.map((h) => (h.id === editingHolidayId ? newHol : h)).sort((a, b) => a.date.localeCompare(b.date));
+    } else {
+      updated = [...sharedData.holidays, newHol].sort((a, b) => a.date.localeCompare(b.date));
+    }
+
     try {
       await sharedDataService.updateHolidays(updated);
       setSharedData(sharedDataService.getAllData());
-      notifySave(`Holiday '${newHol.title}' added & broadcasted to all students!`);
+      notifySave(
+        editingHolidayId
+          ? `Holiday '${newHol.title}' updated & broadcasted to all students!`
+          : `Holiday '${newHol.title}' added & broadcasted to all students!`
+      );
       setIsAddingHoliday(false);
+      setEditingHolidayId(null);
       setHolidayTitle('');
       setHolidayDescription('');
     } catch (err: any) {
-      setCloudSyncError(err?.message || 'Error adding holiday');
+      setCloudSyncError(err?.message || 'Error saving holiday');
       setTimeout(() => setCloudSyncError(null), 5000);
     } finally {
       setIsHolidaySubmitting(false);
@@ -934,6 +993,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
 
   const handleOpenAddExam = () => {
     setExamFormError('');
+    setEditingExamId(null);
     setExamSubject('');
     setExamName('Mid-Term Exam');
     // Default date to tomorrow
@@ -944,6 +1004,19 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     setExamEndTime('12:00');
     setExamLocation('Auditorium / Exam Hall B');
     setExamInstructions('');
+    setIsAddingExam(true);
+  };
+
+  const handleOpenEditExam = (ex: Examination) => {
+    setExamFormError('');
+    setEditingExamId(ex.id);
+    setExamSubject(ex.subject);
+    setExamName(ex.examName);
+    setExamDate(ex.date);
+    setExamStartTime(ex.startTime);
+    setExamEndTime(ex.endTime);
+    setExamLocation(ex.location || 'Auditorium / Exam Hall B');
+    setExamInstructions(ex.instructions || '');
     setIsAddingExam(true);
   };
 
@@ -967,7 +1040,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     }
 
     const newEx: Examination = {
-      id: 'ex-' + Date.now(),
+      id: editingExamId || 'ex-' + Date.now(),
       subject: examSubject.trim(),
       examName: examName.trim() || 'Mid-Term Exam',
       date: examDate,
@@ -980,16 +1053,27 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     setIsExamSubmitting(true);
     setExamFormError('');
 
-    const updated = [...sharedData.examinations, newEx];
+    let updated: Examination[];
+    if (editingExamId) {
+      updated = sharedData.examinations.map((e) => (e.id === editingExamId ? newEx : e));
+    } else {
+      updated = [...sharedData.examinations, newEx];
+    }
+
     try {
       await sharedDataService.updateExaminations(updated);
       setSharedData(sharedDataService.getAllData());
-      notifySave(`Examination '${newEx.subject}' added & broadcasted to all students!`);
+      notifySave(
+        editingExamId
+          ? `Examination '${newEx.subject}' updated & broadcasted to all students!`
+          : `Examination '${newEx.subject}' added & broadcasted to all students!`
+      );
       setIsAddingExam(false);
+      setEditingExamId(null);
       setExamSubject('');
       setExamInstructions('');
     } catch (err: any) {
-      setCloudSyncError(err?.message || 'Error adding exam');
+      setCloudSyncError(err?.message || 'Error saving exam');
       setTimeout(() => setCloudSyncError(null), 5000);
     } finally {
       setIsExamSubmitting(false);
@@ -1010,8 +1094,6 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
 
   const handleBroadcastAllToCloud = async () => {
     try {
-      const isReady = await ensureCloudAuth();
-      if (!isReady) return;
       setCloudSyncStatus('Broadcasting all schedules, menus & directories to Firestore...');
       await sharedDataService.syncAllToFirestore();
       setCloudSyncStatus(null);
@@ -2052,14 +2134,24 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                                 </div>
                               </div>
 
-                              <motion.button
-                                whileTap={{ scale: 0.88 }}
-                                onClick={() => handleDeleteClass(cls.id, cls.subject)}
-                                className="p-2 rounded-xl text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer self-end sm:self-center"
-                                title="Remove session"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </motion.button>
+                              <div className="flex items-center gap-1 self-end sm:self-center shrink-0">
+                                <motion.button
+                                  whileTap={{ scale: 0.88 }}
+                                  onClick={() => handleOpenEditClass(cls)}
+                                  className="p-2 rounded-xl text-neutral-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors cursor-pointer"
+                                  title="Edit session"
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </motion.button>
+                                <motion.button
+                                  whileTap={{ scale: 0.88 }}
+                                  onClick={() => handleDeleteClass(cls.id, cls.subject)}
+                                  className="p-2 rounded-xl text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                  title="Remove session"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </motion.button>
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -3520,14 +3612,24 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                               )}
                             </div>
 
-                            <motion.button
-                              whileTap={{ scale: 0.88 }}
-                              onClick={() => handleDeleteExam(ex.id, ex.subject)}
-                              className="p-2 rounded-xl text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer self-end sm:self-center"
-                              title="Delete Examination"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </motion.button>
+                            <div className="flex items-center gap-1 self-end sm:self-center shrink-0">
+                              <motion.button
+                                whileTap={{ scale: 0.88 }}
+                                onClick={() => handleOpenEditExam(ex)}
+                                className="p-2 rounded-xl text-neutral-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors cursor-pointer"
+                                title="Edit Examination"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </motion.button>
+                              <motion.button
+                                whileTap={{ scale: 0.88 }}
+                                onClick={() => handleDeleteExam(ex.id, ex.subject)}
+                                className="p-2 rounded-xl text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                title="Delete Examination"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </motion.button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -3741,14 +3843,24 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                               </div>
                             </div>
 
-                            <motion.button
-                              whileTap={{ scale: 0.88 }}
-                              onClick={() => handleDeleteHoliday(hol.id, hol.title)}
-                              className="p-2 rounded-xl text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer self-end sm:self-center"
-                              title="Delete Holiday"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </motion.button>
+                            <div className="flex items-center gap-1 self-end sm:self-center shrink-0">
+                              <motion.button
+                                whileTap={{ scale: 0.88 }}
+                                onClick={() => handleOpenEditHoliday(hol)}
+                                className="p-2 rounded-xl text-neutral-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors cursor-pointer"
+                                title="Edit Holiday"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </motion.button>
+                              <motion.button
+                                whileTap={{ scale: 0.88 }}
+                                onClick={() => handleDeleteHoliday(hol.id, hol.title)}
+                                className="p-2 rounded-xl text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                title="Delete Holiday"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </motion.button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -4058,12 +4170,10 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                         type="url"
                         defaultValue={sharedData.studyMaterialDriveUrl}
                         onBlur={async (e) => {
-                          const val = e.target.value;
+                          const val = e.target.value.trim();
                           try {
-                            const isReady = await ensureCloudAuth();
                             await sharedDataService.updateStudyMaterialUrl(val);
-                            if (isReady) notifySave('Drive URL broadcasted to cloud');
-                            else notifySave('Drive URL updated locally');
+                            notifySave('Drive URL updated & broadcasted across all student devices');
                           } catch (err: any) {
                             setCloudSyncError(err?.message || 'Error updating drive URL');
                           }

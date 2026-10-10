@@ -35,13 +35,14 @@ service cloud.firestore {
              data.sectionId.size() <= 64 &&
              data.updatedAt is string &&
              data.updatedAt.size() <= 64 &&
-             (!('items' in data) || (data.items is list && data.items.size() <= 2500)) &&
-             (!('studyMaterialDriveUrl' in data) || (data.studyMaterialDriveUrl is string && data.studyMaterialDriveUrl.size() <= 500)) &&
-             (!('clubsGoogleSheetUrl' in data) || (data.clubsGoogleSheetUrl is string && data.clubsGoogleSheetUrl.size() <= 500)) &&
+             (!('items' in data) || (data.items is list && data.items.size() <= 5000)) &&
+             (!('studyMaterialDriveUrl' in data) || (data.studyMaterialDriveUrl is string && data.studyMaterialDriveUrl.size() <= 1000)) &&
+             (!('clubsGoogleSheetUrl' in data) || (data.clubsGoogleSheetUrl is string && data.clubsGoogleSheetUrl.size() <= 1000)) &&
              (!('clubsGoogleSheetLastSynced' in data) || (data.clubsGoogleSheetLastSynced is string && data.clubsGoogleSheetLastSynced.size() <= 64)) &&
              (!('clubsGoogleSheetAutoSync' in data) || (data.clubsGoogleSheetAutoSync is bool)) &&
              (!('placecomPassword' in data) || (data.placecomPassword is string && data.placecomPassword.size() <= 64)) &&
-             (!('placementsGoogleSheetUrl' in data) || (data.placementsGoogleSheetUrl is string && data.placementsGoogleSheetUrl.size() <= 500)) &&
+             (!('adminPassword' in data) || (data.adminPassword is string && data.adminPassword.size() <= 64)) &&
+             (!('placementsGoogleSheetUrl' in data) || (data.placementsGoogleSheetUrl is string && data.placementsGoogleSheetUrl.size() <= 1000)) &&
              (!('placementsGoogleSheetLastSynced' in data) || (data.placementsGoogleSheetLastSynced is string && data.placementsGoogleSheetLastSynced.size() <= 64)) &&
              (!('placementsGoogleSheetAutoSync' in data) || (data.placementsGoogleSheetAutoSync is bool)) &&
              (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
