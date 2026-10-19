@@ -174,6 +174,85 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
 
   const hasTodayActivity = sortedActivities.some((a) => a.date === dateString);
 
+  // Single-elevation Upcoming Exams section for Today tab
+  const sortedExams = useMemo(() => {
+    const safeExams = exams || [];
+    const upcoming = safeExams
+      .filter((e) => e.date >= dateString)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const past = safeExams
+      .filter((e) => e.date < dateString)
+      .sort((a, b) => b.date.localeCompare(a.date));
+    return [...upcoming, ...past];
+  }, [exams, dateString]);
+
+  const renderUpcomingExamsSection = () => (
+    <section id="upcoming-exams-box" className="space-y-3.5 pt-2">
+      <div className="flex items-baseline justify-between border-b border-neutral-200/70 dark:border-neutral-800 pb-2.5">
+        <div>
+          <h3 className="text-base font-bold text-neutral-950 dark:text-neutral-50 font-display">
+            Upcoming Examinations
+          </h3>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+            {sortedExams.length} scheduled · Official Term Exam Schedule
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigateTab('exams')}
+          className="text-xs font-semibold text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white transition-colors cursor-pointer shrink-0 hover:underline"
+        >
+          All Exams →
+        </button>
+      </div>
+
+      {sortedExams.length === 0 ? (
+        <div className="py-8 text-center text-xs text-neutral-500 dark:text-neutral-400 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 p-4">
+          No examinations currently scheduled.
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {sortedExams.slice(0, 3).map((exam) => {
+            const isUpcoming = exam.date >= dateString;
+            return (
+              <div
+                key={exam.id}
+                className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 flex flex-col justify-between gap-2 shadow-2xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-mono tabular-nums text-amber-600 dark:text-amber-400 font-semibold">
+                      {exam.date} · {exam.startTime} – {exam.endTime}
+                    </div>
+                    <h4 className="text-sm font-bold text-neutral-950 dark:text-white font-display mt-0.5">
+                      {exam.subject}
+                    </h4>
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
+                      {exam.examName}
+                    </div>
+                  </div>
+                  <span
+                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-md shrink-0 ${
+                      isUpcoming
+                        ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
+                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500'
+                    }`}
+                  >
+                    {exam.date === dateString ? 'Today' : isUpcoming ? 'Upcoming' : 'Completed'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 pt-1.5 border-t border-neutral-100 dark:border-neutral-800/80">
+                  <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span className="truncate">{exam.location}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+
   // Single-elevation Club Events section (no nested card-within-card wrapper)
   const renderClubEventsSection = (customTitle?: string) => {
     const title =
@@ -572,6 +651,8 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
               )}
             </section>
 
+            {renderUpcomingExamsSection()}
+
             {renderClubEventsSection()}
           </div>
         </div>
@@ -674,6 +755,8 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
               </section>
             )}
 
+            {renderUpcomingExamsSection()}
+
             {renderClubEventsSection()}
           </div>
         </div>
@@ -711,7 +794,10 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
             </div>
           </div>
 
-          {renderClubEventsSection()}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            {renderUpcomingExamsSection()}
+            {renderClubEventsSection()}
+          </div>
         </div>
       )}
 
@@ -759,6 +845,8 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
           </div>
 
           <div className="space-y-8">
+            {renderUpcomingExamsSection()}
+
             {renderClubEventsSection('Evening Club & Committee Events')}
 
             <section className="space-y-3.5">
@@ -827,7 +915,10 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
             </div>
           </div>
 
-          {renderClubEventsSection()}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            {renderUpcomingExamsSection()}
+            {renderClubEventsSection()}
+          </div>
         </div>
       )}
 
@@ -909,6 +1000,8 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                 </div>
               )}
             </section>
+
+            {renderUpcomingExamsSection()}
 
             {renderClubEventsSection()}
 

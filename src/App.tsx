@@ -608,12 +608,8 @@ export default function App() {
           onOpenAdmin={() => setIsAdminOpen(true)}
           onOpenFuel={() => setIsFuelModalOpen(true)}
           onOpenPlaceCom={() => setIsPlaceComOpen(true)}
-          onOpenSos={() => setIsSosOpen(true)}
           nmimsUser={nmimsUser}
           onSignOutNmimsUser={handleSignOutNmimsUser}
-          examinations={sharedData.examinations}
-          activities={sharedData.activities}
-          currentDateString={dateTime.dateString}
         />
         <NmimsAuthModal
           isOpen={isAuthModalOpen}
@@ -632,11 +628,6 @@ export default function App() {
           }}
         />
         <FuelCreativityModal isOpen={isFuelModalOpen} onClose={() => setIsFuelModalOpen(false)} />
-        <EmergencySosModal
-          isOpen={isSosOpen}
-          onClose={() => setIsSosOpen(false)}
-          contacts={sharedData.contacts}
-        />
       </>
     );
   }
