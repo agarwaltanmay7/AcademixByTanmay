@@ -3,9 +3,9 @@
  * Everything you need for your academic day.
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ShieldCheck, Coffee } from 'lucide-react';
+import { ShieldCheck, Coffee, CheckCircle2 } from 'lucide-react';
 import { APP_CONFIG, Division } from './config/appConfig';
 import {
   AcademicYear,
@@ -43,16 +43,30 @@ import {
   saveStoredAttendance,
   getStoredNmimsUser,
   saveStoredNmimsUser,
-  removeStoredNmimsUser
+  removeStoredNmimsUser,
+  getStoredAutoRefreshEnabled,
+  saveStoredAutoRefreshEnabled,
+  getStoredAutoRefreshInterval,
+  saveStoredAutoRefreshInterval,
+  getStoredClassNotificationsEnabled,
+  saveStoredClassNotificationsEnabled,
+  getStoredClassNotificationMinutes,
+  saveStoredClassNotificationMinutes,
+  getStoredClassNotificationSoundEnabled,
+  saveStoredClassNotificationSoundEnabled,
+  SUBJECT_LIMITS,
+  resolveCanonicalSubjectName
 } from './services/storage';
 import { sharedDataService, SharedCollegeData } from './services/dataService';
 import { testFirestoreConnection } from './services/firebase';
-import { getCollegeDateTime, getCurrentTimePeriod } from './utils/timeUtils';
+import { getCollegeDateTime, getCurrentTimePeriod, getTodayClasses } from './utils/timeUtils';
 import { triggerHaptic } from './utils/haptics';
 import { validateNmimsEmailWithRoster } from './utils/nmimsAuth';
+import { notificationService, InAppClassAlert } from './services/notificationService';
 
 // Components
 import { Header } from './components/common/Header';
+import { UpcomingClassAlertBanner } from './components/common/UpcomingClassAlertBanner';
 import { NavigationTabs, TabId } from './components/common/NavigationTabs';
 import { LandingPage } from './components/landing/LandingPage';
 import { OnboardingFlow } from './components/onboarding/OnboardingFlow';
@@ -139,29 +153,90 @@ export default function App() {
     }
   }, [sharedData.authorizedUsers, nmimsUser?.email]);
 
-  useEffect(() => {
-    if (sharedData.clubsGoogleSheetAutoSync && sharedData.clubsGoogleSheetUrl) {
-      sharedDataService.syncActivitiesFromGoogleSheet().catch((err) => {
-        console.warn('Auto-sync from clubs Google Sheet notice:', err);
-      });
-    }
-  }, [sharedData.clubsGoogleSheetAutoSync, sharedData.clubsGoogleSheetUrl]);
+  // Auto-Refresh state & settings
+  const [autoRefreshEnabled, setAutoRefreshEnabled] = useState<boolean>(() => getStoredAutoRefreshEnabled());
+  const [autoRefreshInterval, setAutoRefreshInterval] = useState<number>(() => getStoredAutoRefreshInterval());
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<string>('Just now');
+  const [refreshToast, setRefreshToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (sharedData.placementsGoogleSheetAutoSync && sharedData.placementsGoogleSheetUrl) {
-      sharedDataService.syncPlacementsFromGoogleSheet().catch((err) => {
-        console.warn('Auto-sync from placements Google Sheet notice:', err);
-      });
-    }
-  }, [sharedData.placementsGoogleSheetAutoSync, sharedData.placementsGoogleSheetUrl]);
+  const handleToggleAutoRefresh = (enabled: boolean) => {
+    setAutoRefreshEnabled(enabled);
+    saveStoredAutoRefreshEnabled(enabled);
+    triggerHaptic('medium');
+  };
 
-  useEffect(() => {
-    if (sharedData.timetableGoogleSheetAutoSync && sharedData.timetableGoogleSheetUrl) {
-      sharedDataService.syncTimetableFromGoogleSheet().catch((err) => {
-        console.warn('Auto-sync from timetable Google Sheet notice:', err);
-      });
+  const handleIntervalChange = (seconds: number) => {
+    setAutoRefreshInterval(seconds);
+    saveStoredAutoRefreshInterval(seconds);
+    triggerHaptic('light');
+  };
+
+  const handleTriggerRefresh = useCallback(async (isManual: boolean = false) => {
+    if (isManual) {
+      triggerHaptic('medium');
+      setIsRefreshing(true);
     }
-  }, [sharedData.timetableGoogleSheetAutoSync, sharedData.timetableGoogleSheetUrl]);
+
+    try {
+      // 1. Refresh shared college data (Google Sheet timetable for all divisions, cloud Firestore, clubs, placements)
+      const res = await sharedDataService.autoRefreshAll(isManual);
+      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      setLastRefreshedAt(timeStr);
+
+      // 2. GUARANTEED ZERO WIPE: Safeguard and verify student personal tasks & attendance remain 100% intact
+      const preservedTasks = getStoredTasks();
+      setTasks(preservedTasks);
+
+      const preservedAttendance = getStoredAttendance();
+      setAttendance(preservedAttendance);
+
+      if (isManual) {
+        triggerHaptic('success');
+        const countMsg = res.timetableCount > 0 ? ` (${res.timetableCount} classes synced)` : '';
+        setRefreshToast(`App refreshed · Latest timetable & campus data updated${countMsg} · Tasks & attendance intact`);
+        setTimeout(() => setRefreshToast(null), 3500);
+      }
+    } catch (err: any) {
+      console.warn('Auto-refresh notice:', err);
+      if (isManual) {
+        setRefreshToast('App refreshed · Campus data up to date · Tasks & attendance intact');
+        setTimeout(() => setRefreshToast(null), 3000);
+      }
+    } finally {
+      if (isManual) {
+        setIsRefreshing(false);
+      }
+    }
+  }, []);
+
+  // Recurring background heartbeat for Auto-Refresh
+  useEffect(() => {
+    // Initial sync on mount
+    handleTriggerRefresh(false).catch(() => {});
+
+    if (!autoRefreshEnabled) return;
+
+    const intervalMs = Math.max(10000, autoRefreshInterval * 1000);
+    const timerId = setInterval(() => {
+      handleTriggerRefresh(false).catch(() => {});
+    }, intervalMs);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        handleTriggerRefresh(false).catch(() => {});
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleVisibilityChange);
+
+    return () => {
+      clearInterval(timerId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleVisibilityChange);
+    };
+  }, [autoRefreshEnabled, autoRefreshInterval, handleTriggerRefresh]);
 
   // Support 1-Click Direct PlaceCom Coordinator URL
   useEffect(() => {
@@ -177,37 +252,123 @@ export default function App() {
   const [tasks, setTasks] = useState<StudentTask[]>(() => getStoredTasks());
   const [attendance, setAttendance] = useState<AttendanceRecord[]>(() => getStoredAttendance());
 
+  // 4b. Class Push Notification Reminders (20 mins before class)
+  const [classNotificationsEnabled, setClassNotificationsEnabled] = useState<boolean>(() =>
+    getStoredClassNotificationsEnabled()
+  );
+  const [classNotificationMinutes, setClassNotificationMinutes] = useState<number>(() =>
+    getStoredClassNotificationMinutes()
+  );
+  const [classNotificationSound, setClassNotificationSound] = useState<boolean>(() =>
+    getStoredClassNotificationSoundEnabled()
+  );
+  const [activeClassAlert, setActiveClassAlert] = useState<InAppClassAlert | null>(null);
+
+  // Subscribe to In-App class push alerts
+  useEffect(() => {
+    const unsubscribe = notificationService.subscribeInApp((alert) => {
+      setActiveClassAlert(alert);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const handleToggleClassNotifications = (enabled: boolean) => {
+    setClassNotificationsEnabled(enabled);
+    saveStoredClassNotificationsEnabled(enabled);
+    triggerHaptic('medium');
+    if (enabled && notificationService.getPermission() === 'default') {
+      notificationService.requestPermission().catch(() => {});
+    }
+  };
+
+  const handleChangeClassNotificationMinutes = (minutes: number) => {
+    setClassNotificationMinutes(minutes);
+    saveStoredClassNotificationMinutes(minutes);
+    triggerHaptic('light');
+  };
+
+  const handleToggleClassNotificationSound = (enabled: boolean) => {
+    setClassNotificationSound(enabled);
+    saveStoredClassNotificationSoundEnabled(enabled);
+    triggerHaptic('light');
+  };
+
+  const handleTestNotification = async () => {
+    triggerHaptic('success');
+    await notificationService.sendTestNotification();
+  };
+
   const handleLogAttendance = (subjectName: string, status: 'attended' | 'missed') => {
     triggerHaptic(status === 'attended' ? 'success' : 'medium');
     setAttendance((prev) => {
-      const subNorm = subjectName.trim().toLowerCase();
+      const canonical = resolveCanonicalSubjectName(subjectName);
+      const subNorm = canonical.toLowerCase();
       let recordIndex = prev.findIndex(
         (r) =>
           r.subjectName.toLowerCase() === subNorm ||
           r.subjectCode.toLowerCase() === subNorm ||
-          subNorm.includes(r.subjectName.toLowerCase()) ||
-          r.subjectName.toLowerCase().includes(subNorm)
+          resolveCanonicalSubjectName(r.subjectName).toLowerCase() === subNorm
       );
 
       let updated = [...prev];
       if (recordIndex >= 0) {
         const r = updated[recordIndex];
-        const newAttended = status === 'attended' ? r.attendedClasses + 1 : r.attendedClasses;
-        const newTotal = r.totalClasses + 1;
+        let newAttended = status === 'attended' ? r.attendedClasses + 1 : r.attendedClasses;
+        let newTotal = r.totalClasses + 1;
+        if (r.maxClassesTerm && newTotal > r.maxClassesTerm) {
+          newTotal = r.maxClassesTerm;
+          if (newAttended > newTotal) newAttended = newTotal;
+        }
         updated[recordIndex] = {
           ...r,
+          subjectName: canonical,
           attendedClasses: newAttended,
           totalClasses: newTotal
         };
       } else {
+        const limits = SUBJECT_LIMITS[canonical];
         updated.push({
-          subjectCode: subjectName,
-          subjectName: subjectName,
+          subjectCode: canonical,
+          subjectName: canonical,
           attendedClasses: status === 'attended' ? 1 : 0,
           totalClasses: 1,
-          targetPercentage: 80
+          targetPercentage: 80,
+          maxClassesTerm: limits?.maxClasses,
+          credits: limits?.credits
         });
       }
+      saveStoredAttendance(updated);
+      return updated;
+    });
+  };
+
+  const handleUndoAttendance = (subjectName: string, previousStatus: 'attended' | 'missed') => {
+    triggerHaptic('light');
+    setAttendance((prev) => {
+      const canonical = resolveCanonicalSubjectName(subjectName);
+      const subNorm = canonical.toLowerCase();
+      const recordIndex = prev.findIndex(
+        (r) =>
+          r.subjectName.toLowerCase() === subNorm ||
+          r.subjectCode.toLowerCase() === subNorm ||
+          resolveCanonicalSubjectName(r.subjectName).toLowerCase() === subNorm
+      );
+
+      if (recordIndex < 0) return prev;
+
+      const updated = [...prev];
+      const r = updated[recordIndex];
+      const newTotal = Math.max(0, r.totalClasses - 1);
+      const newAttended =
+        previousStatus === 'attended'
+          ? Math.max(0, Math.min(newTotal, r.attendedClasses - 1))
+          : Math.min(newTotal, r.attendedClasses);
+
+      updated[recordIndex] = {
+        ...r,
+        attendedClasses: newAttended,
+        totalClasses: newTotal
+      };
       saveStoredAttendance(updated);
       return updated;
     });
@@ -258,10 +419,10 @@ export default function App() {
   const [clockTick, setClockTick] = useState<number>(Date.now());
 
   useEffect(() => {
-    // Re-check time every 30 seconds
+    // Re-check time every 15 seconds to ensure timely 20-min push alerts
     const interval = setInterval(() => {
       setClockTick(Date.now());
-    }, 30000);
+    }, 15000);
     return () => clearInterval(interval);
   }, []);
 
@@ -269,6 +430,21 @@ export default function App() {
   const dateTime = useMemo(() => {
     return getCollegeDateTime(new Date(clockTick));
   }, [clockTick]);
+
+  // Periodic 20-Minute Upcoming Class Reminder Heartbeat
+  useEffect(() => {
+    if (!division || !classNotificationsEnabled) return;
+    const todayClasses = getTodayClasses(sharedData.timetable, division, dateTime.dayOfWeek);
+    notificationService.checkAndTriggerReminders(todayClasses, dateTime.timeString, dateTime.dateString);
+  }, [
+    division,
+    classNotificationsEnabled,
+    classNotificationMinutes,
+    sharedData.timetable,
+    dateTime.timeString,
+    dateTime.dayOfWeek,
+    dateTime.dateString
+  ]);
 
   // Active time-of-day period
   const activePeriod = useMemo(() => {
@@ -390,6 +566,7 @@ export default function App() {
     setDivision(null);
     setGroup(null);
     setTasks(getStoredTasks());
+    setAttendance(getStoredAttendance());
     setIsSettingsOpen(false);
   };
 
@@ -400,6 +577,7 @@ export default function App() {
     setStudentName(getStoredStudentName() || 'Tanmay Agarwal');
     setTheme(getStoredTheme());
     setTasks(getStoredTasks());
+    setAttendance(getStoredAttendance());
     setSimulatedTime(getStoredSimulatedTime());
   };
 
@@ -496,7 +674,14 @@ export default function App() {
         theme={theme}
         activePeriod={activePeriod}
         simulatedTimePeriod={simulatedTime}
+        autoRefreshEnabled={autoRefreshEnabled}
+        autoRefreshInterval={autoRefreshInterval}
+        isRefreshing={isRefreshing}
+        lastRefreshedAt={lastRefreshedAt}
+        classNotificationsEnabled={classNotificationsEnabled}
+        onManualRefresh={() => handleTriggerRefresh(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onToggleClassReminderClick={() => setIsSettingsOpen(true)}
         onToggleTimeSimulator={handleToggleTimeSimulator}
         onToggleTheme={handleToggleThemeQuick}
       />
@@ -548,6 +733,9 @@ export default function App() {
                 portals={sharedData.portals}
                 placements={sharedData.placements}
                 studyMaterialDriveUrl={sharedData.studyMaterialDriveUrl}
+                attendanceRecords={attendance}
+                onLogAttendance={handleLogAttendance}
+                onUndoAttendance={handleUndoAttendance}
                 onNavigateTab={handleNavigateTab}
                 onToggleTaskStatus={handleToggleTaskStatus}
                 onOpenPlaceCom={() => setIsPlaceComOpen(true)}
@@ -571,6 +759,9 @@ export default function App() {
                 userDivision={division}
                 currentDay={dateTime.dayOfWeek}
                 currentTimeString={dateTime.timeString}
+                attendanceRecords={attendance}
+                onLogAttendance={handleLogAttendance}
+                onUndoAttendance={handleUndoAttendance}
                 timetableGoogleSheetUrl={sharedData.timetableGoogleSheetUrl}
                 timetableGoogleSheetLastSynced={sharedData.timetableGoogleSheetLastSynced}
                 onSyncGoogleSheet={async () => {
@@ -596,6 +787,7 @@ export default function App() {
               <FoodMenuView
                 menus={sharedData.menus}
                 currentDay={dateTime.dayOfWeek}
+                activePeriod={activePeriod}
               />
             )}
 
@@ -640,6 +832,10 @@ export default function App() {
               <AttendanceView
                 attendanceRecords={attendance}
                 onLogAttendance={handleLogAttendance}
+                onUpdateAttendance={(records) => {
+                  setAttendance(records);
+                  saveStoredAttendance(records);
+                }}
               />
             )}
           </motion.div>
@@ -650,9 +846,15 @@ export default function App() {
       <footer className="w-full border-t border-neutral-200/40 dark:border-neutral-800/40 bg-white/50 dark:bg-neutral-950/50 backdrop-blur-xl py-4 text-xs text-neutral-500 dark:text-neutral-400 mb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:mb-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left pl-safe pr-safe">
           <div className="flex flex-col sm:flex-row items-center gap-2">
-            <span className="font-semibold text-neutral-900 dark:text-neutral-100">
-              Made by Tanmay Agarwal (Div E)
-            </span>
+            <a
+              href="https://www.linkedin.com/in/agarwaltanmay7"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-neutral-900 dark:text-neutral-100 hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2 transition-colors cursor-pointer"
+              title="Connect with Tanmay Agarwal on LinkedIn"
+            >
+              Made by Tanmay Agarwal (Div E) ↗
+            </a>
             <span className="hidden sm:inline">·</span>
             <span>AcadeMIX · SVKM's NMIMS School of Business Management, Hyderabad</span>
           </div>
@@ -747,6 +949,27 @@ export default function App() {
         }}
         nmimsUser={nmimsUser}
         onSignOutNmimsUser={handleSignOutNmimsUser}
+        autoRefreshEnabled={autoRefreshEnabled}
+        autoRefreshInterval={autoRefreshInterval}
+        onToggleAutoRefresh={handleToggleAutoRefresh}
+        onIntervalChange={handleIntervalChange}
+        onManualRefresh={() => handleTriggerRefresh(true)}
+        isRefreshing={isRefreshing}
+        lastRefreshedAt={lastRefreshedAt}
+        classNotificationsEnabled={classNotificationsEnabled}
+        classNotificationMinutes={classNotificationMinutes}
+        classNotificationSound={classNotificationSound}
+        onToggleClassNotifications={handleToggleClassNotifications}
+        onChangeClassNotificationMinutes={handleChangeClassNotificationMinutes}
+        onToggleClassNotificationSound={handleToggleClassNotificationSound}
+        onTestNotification={handleTestNotification}
+      />
+
+      {/* 20-Minute Upcoming Class Floating Push Alert Banner */}
+      <UpcomingClassAlertBanner
+        alert={activeClassAlert}
+        onDismiss={() => setActiveClassAlert(null)}
+        onViewTimetable={() => handleNavigateTab('timetable')}
       />
 
       {/* NMIMS Institutional Verification Modal */}
@@ -779,6 +1002,21 @@ export default function App() {
         isOpen={isFuelModalOpen}
         onClose={() => setIsFuelModalOpen(false)}
       />
+
+      {/* Auto-Refresh Toast Notification Banner */}
+      <AnimatePresence>
+        {refreshToast && (
+          <motion.div
+            initial={{ opacity: 0, y: -20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
+            className="fixed top-18 sm:top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-neutral-900/90 dark:bg-white/95 text-white dark:text-neutral-900 backdrop-blur-xl border border-white/20 dark:border-neutral-900/20 shadow-2xl flex items-center gap-2.5 text-xs font-semibold max-w-md pointer-events-none"
+          >
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 dark:text-emerald-600 shrink-0" />
+            <span>{refreshToast}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

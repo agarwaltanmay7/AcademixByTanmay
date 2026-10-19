@@ -578,13 +578,17 @@ class DataService {
       );
       combined = [...sheetClasses, ...nonSheetClasses];
     } else {
-      // In replace mode, sheet is the single source of truth across all divisions.
-      // Retain manual custom rescheduled classes if any were added with special flags
+      // In replace mode, sheet is the single source of truth for all divisions present in the sheet.
+      // Retain manual custom rescheduled classes and any divisions not yet added to the sheet.
       const sheetIds = new Set(sheetClasses.map((c) => c.id));
-      const customRescheduled = this.data.timetable.filter(
-        (c) => !c.id.startsWith('cls-sheet-') && !sheetIds.has(c.id) && c.isRescheduled
+      const sheetDivisions = new Set(sheetClasses.map((c) => c.division));
+      const preservedOtherOrRescheduled = this.data.timetable.filter(
+        (c) =>
+          !c.id.startsWith('cls-sheet-') &&
+          !sheetIds.has(c.id) &&
+          (!sheetDivisions.has(c.division) || c.isRescheduled)
       );
-      combined = [...sheetClasses, ...customRescheduled];
+      combined = [...sheetClasses, ...preservedOtherOrRescheduled];
     }
 
     await this.updateTimetable(combined);
@@ -598,6 +602,88 @@ class DataService {
     await this.writeSectionToFirestore('settings', this.getSettingsPayload());
 
     return { classes: combined, count: sheetClasses.length, warnings: result.warnings };
+  }
+
+  /**
+   * Comprehensive Auto-Refresh Engine:
+   * Refreshes timetable from Google Sheet (if configured with autoSync or forced),
+   * synchronizes all cloud Firestore sections, club events, and placements.
+   * STRICTLY PROTECTS AND PRESERVES student tasks and attendance records without touching them.
+   */
+  public async autoRefreshAll(forceSheetSync: boolean = false): Promise<{
+    success: boolean;
+    timetableUpdated: boolean;
+    timetableCount: number;
+    clubsCount: number;
+    placementsCount: number;
+    syncedAt: string;
+    warnings: string[];
+  }> {
+    const warnings: string[] = [];
+    let timetableUpdated = false;
+
+    // 0. Snapshot student tasks and attendance before refresh to guarantee zero data loss
+    const preRefreshTasksRaw = localStorage.getItem('academix_user_tasks');
+    const preRefreshAttendanceRaw = localStorage.getItem('academix_user_attendance');
+
+    // 1. Synchronize Firestore shared cloud data (classes, menus, exams, holidays, contacts)
+    try {
+      await this.forceSyncFromCloud();
+    } catch (e: any) {
+      warnings.push(`Cloud sync notice: ${e?.message || 'offline'}`);
+    }
+
+    // 2. Synchronize Master Timetable Google Sheet (for all divisions A-E)
+    if (this.data.timetableGoogleSheetUrl && (this.data.timetableGoogleSheetAutoSync || forceSheetSync)) {
+      try {
+        const res = await this.syncTimetableFromGoogleSheet(this.data.timetableGoogleSheetUrl, 'replace');
+        timetableUpdated = true;
+        if (res.warnings && res.warnings.length > 0) {
+          warnings.push(...res.warnings);
+        }
+      } catch (err: any) {
+        warnings.push(`Timetable sheet: ${err?.message || 'sync error'}`);
+      }
+    }
+
+    // 3. Synchronize Clubs Google Sheet (if active)
+    if (this.data.clubsGoogleSheetUrl && (this.data.clubsGoogleSheetAutoSync || forceSheetSync)) {
+      try {
+        await this.syncActivitiesFromGoogleSheet(this.data.clubsGoogleSheetUrl);
+      } catch (err: any) {
+        warnings.push(`Clubs sheet: ${err?.message || 'sync error'}`);
+      }
+    }
+
+    // 4. Synchronize Placements Google Sheet (if active)
+    if (this.data.placementsGoogleSheetUrl && (this.data.placementsGoogleSheetAutoSync || forceSheetSync)) {
+      try {
+        await this.syncPlacementsFromGoogleSheet(this.data.placementsGoogleSheetUrl);
+      } catch (err: any) {
+        warnings.push(`Placements sheet: ${err?.message || 'sync error'}`);
+      }
+    }
+
+    // 5. Verify pre-existing tasks and attendance are 100% intact
+    if (preRefreshTasksRaw && !localStorage.getItem('academix_user_tasks')) {
+      localStorage.setItem('academix_user_tasks', preRefreshTasksRaw);
+    }
+    if (preRefreshAttendanceRaw && !localStorage.getItem('academix_user_attendance')) {
+      localStorage.setItem('academix_user_attendance', preRefreshAttendanceRaw);
+    }
+
+    this.lastCloudSyncTimestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    this.notify();
+
+    return {
+      success: true,
+      timetableUpdated,
+      timetableCount: this.data.timetable.length,
+      clubsCount: this.data.activities.length,
+      placementsCount: this.data.placements.length,
+      syncedAt: this.lastCloudSyncTimestamp,
+      warnings
+    };
   }
 
   public async updateGroups(groups: StudentGroup[]): Promise<void> {

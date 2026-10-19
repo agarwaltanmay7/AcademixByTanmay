@@ -160,6 +160,19 @@ export function getClassStatus(startTime: string, endTime: string, currentTime: 
 }
 
 /**
+ * Calculates how many minutes remain between current time (HH:mm) and class start time (HH:mm).
+ * Returns positive number if upcoming, 0 if starting right now, negative if already started.
+ */
+export function getMinutesUntilClass(startTime: string, currentTime: string): number {
+  if (!startTime || !currentTime) return -999;
+  const [sH, sM] = startTime.split(':').map((v) => parseInt(v, 10) || 0);
+  const [cH, cM] = currentTime.split(':').map((v) => parseInt(v, 10) || 0);
+  const startMins = sH * 60 + sM;
+  const currMins = cH * 60 + cM;
+  return startMins - currMins;
+}
+
+/**
  * Filters today's classes for the student's selected division.
  */
 export function getTodayClasses(

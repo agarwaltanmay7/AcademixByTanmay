@@ -1,63 +1,86 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
-import { Plus, Minus, AlertTriangle, Target, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { Plus, Minus, ArrowUpDown } from 'lucide-react';
 import { AttendanceRecord } from '../../types';
 import { sharedDataService } from '../../services/dataService';
-import { getStoredAttendance, saveStoredAttendance } from '../../services/storage';
+import {
+  getStoredAttendance,
+  saveStoredAttendance,
+  SUBJECT_LIMITS,
+  resolveCanonicalSubjectName
+} from '../../services/storage';
 import { triggerHaptic } from '../../utils/haptics';
-
-const SUBJECT_LIMITS: Record<string, { credits: number; maxClasses: number }> = {
-  'Macroeconomics': { credits: 3, maxClasses: 20 },
-  'Industry and Competitive Landscape Analysis': { credits: 1.5, maxClasses: 10 },
-  'Managerial Communication II': { credits: 1.5, maxClasses: 10 },
-  'Management Accounting for Decision Making': { credits: 3, maxClasses: 20 },
-  'Value, Risk and Capital Markets': { credits: 1.5, maxClasses: 10 },
-  'Marketing Management 2': { credits: 3, maxClasses: 20 },
-  'Organizational Behaviour 2': { credits: 3, maxClasses: 20 },
-  'Storytelling with Data': { credits: 1.5, maxClasses: 10 },
-  'Modelling & Optimization for Business Decisions': { credits: 3, maxClasses: 20 }
-};
 
 interface AttendanceViewProps {
   attendanceRecords?: AttendanceRecord[];
   onLogAttendance?: (subjectName: string, status: 'attended' | 'missed') => void;
+  onUpdateAttendance?: (records: AttendanceRecord[]) => void;
 }
 
-export const AttendanceView: React.FC<AttendanceViewProps> = ({ attendanceRecords }) => {
+export const AttendanceView: React.FC<AttendanceViewProps> = ({
+  attendanceRecords,
+  onUpdateAttendance
+}) => {
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [sortMode, setSortMode] = useState<'priority' | 'alphabetical'>('priority');
 
   useEffect(() => {
-    const stored = attendanceRecords && attendanceRecords.length > 0 ? attendanceRecords : getStoredAttendance();
+    const stored =
+      attendanceRecords && attendanceRecords.length > 0
+        ? attendanceRecords
+        : getStoredAttendance();
     const timetable = sharedDataService.getTimetable();
-    
-    const EXCLUDED_SUBJECTS = new Set([
-      'MA', 'MOBD', 'OB-II', 'MADM', 'MM-II', 
-      'Placement Activity', 'STD', 'ICLA', 'VRC', 'MM-I', 'MC-II'
-    ]);
-    
-    // Extract unique subjects from the timetable, ignoring shortcodes
+
+    const EXCLUDED_SUBJECTS = new Set(['Placement Activity']);
+
     const uniqueSubjects = new Set(
       timetable
-        .map(t => t.subject)
-        .filter(sub => !EXCLUDED_SUBJECTS.has(sub))
+        .filter((t) => !t.isPlacementActivity && !EXCLUDED_SUBJECTS.has(t.subject))
+        .map((t) => resolveCanonicalSubjectName(t.subject))
+        .filter(Boolean)
     );
-    
-    // Ensure all defined subjects from the term are included even if missing from this week's timetable
-    Object.keys(SUBJECT_LIMITS).forEach(sub => uniqueSubjects.add(sub));
-    
-    // Merge stored attendance with newly found subjects
-    const merged: AttendanceRecord[] = Array.from(uniqueSubjects).map(sub => {
-      const existing = stored.find(a => a.subjectName === sub);
+
+    Object.keys(SUBJECT_LIMITS).forEach((sub) => uniqueSubjects.add(sub));
+
+    const normalizedMap = new Map<string, AttendanceRecord>();
+    stored.forEach((rec) => {
+      const canonical = resolveCanonicalSubjectName(rec.subjectName);
+      if (!canonical || EXCLUDED_SUBJECTS.has(canonical)) return;
+      const prev = normalizedMap.get(canonical);
+      if (prev) {
+        normalizedMap.set(canonical, {
+          ...prev,
+          attendedClasses: Math.max(prev.attendedClasses, rec.attendedClasses),
+          totalClasses: Math.max(prev.totalClasses, rec.totalClasses)
+        });
+      } else {
+        normalizedMap.set(canonical, {
+          ...rec,
+          subjectName: canonical
+        });
+      }
+    });
+
+    const merged: AttendanceRecord[] = Array.from(uniqueSubjects).map((sub) => {
+      const existing = normalizedMap.get(sub);
       const limits = SUBJECT_LIMITS[sub];
-      
+
       if (existing) {
-        // If limits were added/updated later, backfill them
-        if (limits && existing.maxClassesTerm !== limits.maxClasses) {
-          return { ...existing, maxClassesTerm: limits.maxClasses, credits: limits.credits, targetPercentage: 80 };
+        if (
+          limits &&
+          (existing.maxClassesTerm !== limits.maxClasses ||
+            existing.credits !== limits.credits)
+        ) {
+          return {
+            ...existing,
+            maxClassesTerm: limits.maxClasses,
+            credits: limits.credits,
+            targetPercentage: 80
+          };
         }
         return existing;
       }
-      
+
       return {
         subjectCode: sub,
         subjectName: sub,
@@ -69,64 +92,81 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ attendanceRecord
       };
     });
 
-    // Also include any subjects that might have been removed from timetable but still have attendance
-    // UNLESS they are in the excluded list
-    stored.forEach(s => {
-      if (!merged.find(m => m.subjectName === s.subjectName) && !EXCLUDED_SUBJECTS.has(s.subjectName)) {
-        merged.push(s);
+    normalizedMap.forEach((rec, sub) => {
+      if (!merged.find((m) => m.subjectName === sub)) {
+        merged.push(rec);
       }
     });
 
     setAttendance(merged);
-  }, []);
+    const currentSerialized = JSON.stringify(attendanceRecords || []);
+    const mergedSerialized = JSON.stringify(merged);
+    if (currentSerialized !== mergedSerialized) {
+      saveStoredAttendance(merged);
+      if (onUpdateAttendance) {
+        onUpdateAttendance(merged);
+      }
+    }
+  }, [attendanceRecords]);
 
-  const updateAttendance = (subjectName: string, field: 'attended' | 'total', change: number) => {
+  const updateAttendance = (
+    subjectName: string,
+    field: 'attended' | 'total',
+    change: number
+  ) => {
     triggerHaptic('light');
-    setAttendance(prev => {
-      const updated = prev.map(record => {
+    setAttendance((prev) => {
+      const updated = prev.map((record) => {
         if (record.subjectName === subjectName) {
           let newAttended = record.attendedClasses;
           let newTotal = record.totalClasses;
 
           if (field === 'attended') {
             newAttended = Math.max(0, record.attendedClasses + change);
-            if (newAttended > newTotal) newTotal = newAttended; // Can't attend more than total
+            if (newAttended > newTotal) newTotal = newAttended;
           } else {
             newTotal = Math.max(0, record.totalClasses + change);
-            if (newAttended > newTotal) newAttended = newTotal; // Can't attend more than total
+            if (newAttended > newTotal) newAttended = newTotal;
           }
 
-          // Cap total at maxClassesTerm if it exists
           if (record.maxClassesTerm && newTotal > record.maxClassesTerm) {
             newTotal = record.maxClassesTerm;
             if (newAttended > newTotal) newAttended = newTotal;
           }
 
-          return { ...record, attendedClasses: newAttended, totalClasses: newTotal };
+          return {
+            ...record,
+            attendedClasses: newAttended,
+            totalClasses: newTotal
+          };
         }
         return record;
       });
       saveStoredAttendance(updated);
+      if (onUpdateAttendance) {
+        onUpdateAttendance(updated);
+      }
       return updated;
     });
   };
 
   const calculateStatus = (record: AttendanceRecord) => {
-    const percent = record.totalClasses === 0 ? 100 : Math.round((record.attendedClasses / record.totalClasses) * 100);
+    const percent =
+      record.totalClasses === 0
+        ? 100
+        : Math.round((record.attendedClasses / record.totalClasses) * 100);
     const target = record.targetPercentage; // 80%
-    
+
     if (record.maxClassesTerm) {
-      // 80% End-term Eligibility Math
-      const requiredToPass = Math.ceil(record.maxClassesTerm * (target / 100)); // 16 for 3cr, 8 for 1.5cr
-      const maxMissesAllowed = record.maxClassesTerm - requiredToPass; // 4 for 3cr, 2 for 1.5cr
+      const requiredToPass = Math.ceil(record.maxClassesTerm * (target / 100));
+      const maxMissesAllowed = record.maxClassesTerm - requiredToPass;
       const missedSoFar = record.totalClasses - record.attendedClasses;
       const safeMissesRemaining = maxMissesAllowed - missedSoFar;
-      
       const isEligible = safeMissesRemaining >= 0;
-      
-      return { 
-        percent, 
-        safeMissesRemaining, 
+
+      return {
+        percent,
+        safeMissesRemaining,
         maxMissesAllowed,
         missedSoFar,
         safe: isEligible && percent >= target,
@@ -134,18 +174,22 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ attendanceRecord
         requiredToPass
       };
     } else {
-      // Fallback for subjects without known limits
-      const canMiss = Math.floor((record.attendedClasses * 100 / target) - record.totalClasses);
+      const canMiss = Math.floor(
+        (record.attendedClasses * 100) / target - record.totalClasses
+      );
       let needToAttend = 0;
       if (percent < target) {
-        needToAttend = Math.ceil(((record.totalClasses * (target / 100)) - record.attendedClasses) / (1 - (target / 100)));
+        needToAttend = Math.ceil(
+          (record.totalClasses * (target / 100) - record.attendedClasses) /
+            (1 - target / 100)
+        );
       }
-      return { 
-        percent, 
-        safeMissesRemaining: Math.max(0, canMiss), 
+      return {
+        percent,
+        safeMissesRemaining: Math.max(0, canMiss),
         maxMissesAllowed: 0,
         missedSoFar: record.totalClasses - record.attendedClasses,
-        needToAttend, 
+        needToAttend,
         safe: percent >= target,
         isEligible: percent >= target,
         requiredToPass: 0
@@ -153,116 +197,292 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ attendanceRecord
     }
   };
 
+  // Summary metrics across all subjects
+  const summaryStats = useMemo(() => {
+    let totalAttended = 0;
+    let totalHeld = 0;
+    let atRiskCount = 0;
+    let activeSubjectsCount = 0;
+
+    attendance.forEach((rec) => {
+      totalAttended += rec.attendedClasses;
+      totalHeld += rec.totalClasses;
+      if (rec.totalClasses > 0) {
+        activeSubjectsCount++;
+        const st = calculateStatus(rec);
+        if (!st.safe) atRiskCount++;
+      }
+    });
+
+    const overallPercent =
+      totalHeld === 0 ? 100 : Math.round((totalAttended / totalHeld) * 100);
+
+    return {
+      overallPercent,
+      totalAttended,
+      totalHeld,
+      atRiskCount,
+      activeSubjectsCount
+    };
+  }, [attendance]);
+
+  // Priority sorting: At-Risk (< 80%) first, then subjects with logged classes, then alphabetical
+  const sortedAttendance = useMemo(() => {
+    const list = [...attendance];
+    if (sortMode === 'alphabetical') {
+      return list.sort((a, b) => a.subjectName.localeCompare(b.subjectName));
+    }
+    return list.sort((a, b) => {
+      const stA = calculateStatus(a);
+      const stB = calculateStatus(b);
+
+      const riskA = a.totalClasses > 0 && !stA.safe ? 1 : 0;
+      const riskB = b.totalClasses > 0 && !stB.safe ? 1 : 0;
+      if (riskA !== riskB) return riskB - riskA;
+
+      const activeA = a.totalClasses > 0 ? 1 : 0;
+      const activeB = b.totalClasses > 0 ? 1 : 0;
+      if (activeA !== activeB) return activeB - activeA;
+
+      if (a.totalClasses > 0 && b.totalClasses > 0 && stA.percent !== stB.percent) {
+        return stA.percent - stB.percent;
+      }
+
+      return a.subjectName.localeCompare(b.subjectName);
+    });
+  }, [attendance, sortMode]);
+
   return (
-    <div className="w-full h-full p-4 sm:p-6 lg:p-8 space-y-6 animate-in fade-in pb-32">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-white">Attendance Tracker</h2>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
-            Track eligibility for End-Term Exams (min. 80% required).
-          </p>
+    <div className="space-y-6 pb-20">
+      {/* Top Header & Term Eligibility Summary Bar */}
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl p-5 sm:p-7">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-neutral-100 dark:border-neutral-800">
+          <div>
+            <div className="text-xs font-medium text-neutral-500 dark:text-neutral-400 mb-1">
+              NMIMS End-Term Eligibility · 80% Mandatory Threshold
+            </div>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-950 dark:text-white font-display">
+              Attendance Tracker
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              setSortMode((prev) =>
+                prev === 'priority' ? 'alphabetical' : 'priority'
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200/80 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-xs font-semibold text-neutral-800 dark:text-neutral-200 transition-colors cursor-pointer self-start sm:self-auto"
+          >
+            <ArrowUpDown className="w-3.5 h-3.5 text-neutral-500" />
+            <span>
+              Sort: {sortMode === 'priority' ? 'At-Risk & Active First' : 'A–Z Subject'}
+            </span>
+          </button>
+        </div>
+
+        {/* Unboxed Tabular Summary Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-5">
+          <div>
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">
+              Overall Attendance
+            </div>
+            <div
+              className={`text-2xl font-bold font-mono tabular-nums mt-0.5 ${
+                summaryStats.overallPercent >= 80
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {summaryStats.overallPercent}%
+            </div>
+          </div>
+
+          <div>
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">
+              Sessions Logged
+            </div>
+            <div className="text-2xl font-bold font-mono tabular-nums text-neutral-950 dark:text-white mt-0.5">
+              {summaryStats.totalAttended}
+              <span className="text-sm font-normal text-neutral-400">
+                /{summaryStats.totalHeld}
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">
+              Subjects Below 80%
+            </div>
+            <div
+              className={`text-2xl font-bold font-mono tabular-nums mt-0.5 ${
+                summaryStats.atRiskCount > 0
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : 'text-neutral-950 dark:text-white'
+              }`}
+            >
+              {summaryStats.atRiskCount}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">
+              Active Courses
+            </div>
+            <div className="text-2xl font-bold font-mono tabular-nums text-neutral-950 dark:text-white mt-0.5">
+              {summaryStats.activeSubjectsCount}
+              <span className="text-sm font-normal text-neutral-400">
+                /{attendance.length}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 
+      {/* Subject Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {attendance.map((record) => {
+        {sortedAttendance.map((record) => {
           const status = calculateStatus(record);
-          
+          const isAtRisk = record.totalClasses > 0 && !status.safe;
+
           return (
             <motion.div
               key={record.subjectName}
               layout
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              className="bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md border border-neutral-200 dark:border-neutral-800 rounded-3xl p-5 shadow-lg flex flex-col justify-between will-change-transform transform-gpu"
+              className={`bg-white dark:bg-neutral-900 border rounded-2xl p-5 flex flex-col justify-between transition-colors ${
+                isAtRisk
+                  ? 'border-rose-300 dark:border-rose-900/70'
+                  : 'border-neutral-200/80 dark:border-neutral-800'
+              }`}
             >
               <div>
-                <div className="flex justify-between items-start mb-4">
-                  <div className="flex-1 pr-4">
-                    <h3 className="font-semibold text-neutral-900 dark:text-neutral-100 leading-tight">
-                      {record.subjectName}
-                    </h3>
+                <div className="flex justify-between items-start gap-3 mb-3">
+                  <div className="min-w-0">
                     {record.maxClassesTerm && (
-                      <div className="text-[10px] font-semibold text-neutral-400 dark:text-neutral-500 mt-1 tracking-wide uppercase">
-                        {record.credits} Credits · {record.maxClassesTerm} Classes Total
+                      <div className="text-[11px] font-mono tabular-nums text-neutral-500 dark:text-neutral-400 mb-1">
+                        {record.credits} Credits · {record.maxClassesTerm} Sessions Term
                       </div>
                     )}
+                    <h3 className="font-bold text-base text-neutral-950 dark:text-neutral-100 leading-snug font-display">
+                      {record.subjectName}
+                    </h3>
                   </div>
-                  
-                  {/* Apple Fitness Style Radial Ring */}
+
+                  {/* Radial Ring */}
                   <div className="relative w-14 h-14 shrink-0 flex items-center justify-center">
                     <svg className="w-14 h-14 transform -rotate-90">
-                      <circle cx="28" cy="28" r="24" stroke="currentColor" strokeWidth="5" fill="transparent" className="text-neutral-100 dark:text-neutral-800/60" />
-                      <motion.circle 
-                        cx="28" cy="28" r="24" stroke="currentColor" strokeWidth="5" fill="transparent"
+                      <circle
+                        cx="28"
+                        cy="28"
+                        r="24"
+                        stroke="currentColor"
+                        strokeWidth="4.5"
+                        fill="transparent"
+                        className="text-neutral-100 dark:text-neutral-800"
+                      />
+                      <motion.circle
+                        cx="28"
+                        cy="28"
+                        r="24"
+                        stroke="currentColor"
+                        strokeWidth="4.5"
+                        fill="transparent"
                         strokeDasharray={2 * Math.PI * 24}
                         initial={{ strokeDashoffset: 2 * Math.PI * 24 }}
-                        animate={{ strokeDashoffset: 2 * Math.PI * 24 - (Math.min(100, status.percent) / 100) * (2 * Math.PI * 24) }}
-                        transition={{ duration: 1.2, type: "spring", bounce: 0, damping: 20 }}
-                        className={status.safe ? "text-emerald-500" : "text-rose-500"}
+                        animate={{
+                          strokeDashoffset:
+                            2 * Math.PI * 24 -
+                            (Math.min(100, status.percent) / 100) * (2 * Math.PI * 24)
+                        }}
+                        transition={{ duration: 0.9, type: 'spring', bounce: 0 }}
+                        className={status.safe ? 'text-emerald-500' : 'text-rose-500'}
                         strokeLinecap="round"
                       />
                     </svg>
-                    <span className="absolute text-[11px] font-bold tabular-nums text-neutral-900 dark:text-neutral-100">
+                    <span className="absolute text-xs font-bold font-mono tabular-nums text-neutral-900 dark:text-neutral-100">
                       {status.percent}%
                     </span>
                   </div>
                 </div>
 
-                {/* Insights */}
-                <div className="text-xs font-medium mb-5 min-h-[2.5rem]">
+                {/* Eligibility Insight */}
+                <div className="text-xs font-medium mb-5 min-h-[2.25rem]">
                   {record.totalClasses === 0 ? (
-                    <span className="text-neutral-500">No classes recorded yet.</span>
+                    <span className="text-neutral-400 dark:text-neutral-500">
+                      No sessions logged yet · Max {record.maxClassesTerm ? Math.floor(record.maxClassesTerm * 0.2) : 4} misses allowed
+                    </span>
                   ) : record.maxClassesTerm ? (
                     status.isEligible ? (
                       <span className="text-emerald-600 dark:text-emerald-400">
-                        Safe zone. You can afford to miss {status.safeMissesRemaining} more {status.safeMissesRemaining === 1 ? 'class' : 'classes'} this term.
+                        Eligible · {status.safeMissesRemaining} safe{' '}
+                        {status.safeMissesRemaining === 1 ? 'miss' : 'misses'} remaining this term
                       </span>
                     ) : (
-                      <span className="text-rose-600 dark:text-rose-400">
-                        Exam Eligibility at Risk! You've missed {status.missedSoFar} classes. The maximum allowed is {status.maxMissesAllowed}.
+                      <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                        Eligibility Alert · Missed {status.missedSoFar} of {status.maxMissesAllowed} max allowed
                       </span>
                     )
+                  ) : status.safe ? (
+                    <span className="text-emerald-600 dark:text-emerald-400">
+                      On track · {status.safeMissesRemaining} safe{' '}
+                      {status.safeMissesRemaining === 1 ? 'miss' : 'misses'} buffer
+                    </span>
                   ) : (
-                    status.safe ? (
-                      <span className="text-emerald-600 dark:text-emerald-400">
-                        On track. You can afford to miss {status.safeMissesRemaining} more {status.safeMissesRemaining === 1 ? 'class' : 'classes'}.
-                      </span>
-                    ) : (
-                      <span className="text-rose-600 dark:text-rose-400">
-                        Danger zone! Attend the next {status.needToAttend} {status.needToAttend === 1 ? 'class' : 'classes'} to reach {record.targetPercentage}%.
-                      </span>
-                    )
+                    <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                      Attend next {status.needToAttend}{' '}
+                      {status.needToAttend === 1 ? 'session' : 'sessions'} to reach {record.targetPercentage}%
+                    </span>
                   )}
                 </div>
               </div>
 
               {/* Counters */}
-              <div className="grid grid-cols-2 gap-3 mt-auto">
-                <div className="flex flex-col items-center bg-neutral-50 dark:bg-neutral-950 rounded-2xl p-2 border border-neutral-100 dark:border-neutral-800">
-                  <span className="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold mb-2">Attended</span>
-                  <div className="flex items-center gap-2">
-                    <button onClick={() => updateAttendance(record.subjectName, 'attended', -1)} className="p-1.5 rounded-full hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors cursor-pointer">
-                      <Minus className="w-4 h-4" />
+              <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-neutral-100 dark:border-neutral-800/80">
+                <div className="flex items-center justify-between bg-neutral-50 dark:bg-neutral-950 rounded-xl px-3 py-2 border border-neutral-200/60 dark:border-neutral-800">
+                  <span className="text-[11px] text-neutral-500 font-medium">Attended</span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => updateAttendance(record.subjectName, 'attended', -1)}
+                      className="p-1 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors cursor-pointer"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
                     </button>
-                    <span className="text-lg font-bold w-6 text-center tabular-nums">{record.attendedClasses}</span>
-                    <button onClick={() => updateAttendance(record.subjectName, 'attended', 1)} className="p-1.5 rounded-full hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors cursor-pointer">
-                      <Plus className="w-4 h-4" />
+                    <span className="text-sm font-bold font-mono tabular-nums w-5 text-center">
+                      {record.attendedClasses}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updateAttendance(record.subjectName, 'attended', 1)}
+                      className="p-1 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
 
-                <div className="flex flex-col items-center bg-neutral-50 dark:bg-neutral-950 rounded-2xl p-2 border border-neutral-100 dark:border-neutral-800">
-                  <span className="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold mb-2">Conducted</span>
-                  <div className="flex items-center gap-2">
-                    <button onClick={() => updateAttendance(record.subjectName, 'total', -1)} className="p-1.5 rounded-full hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors cursor-pointer">
-                      <Minus className="w-4 h-4" />
+                <div className="flex items-center justify-between bg-neutral-50 dark:bg-neutral-950 rounded-xl px-3 py-2 border border-neutral-200/60 dark:border-neutral-800">
+                  <span className="text-[11px] text-neutral-500 font-medium">Total</span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => updateAttendance(record.subjectName, 'total', -1)}
+                      className="p-1 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors cursor-pointer"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
                     </button>
-                    <span className="text-lg font-bold w-6 text-center tabular-nums">
-                      {record.totalClasses}{record.maxClassesTerm ? <span className="text-xs text-neutral-400">/{record.maxClassesTerm}</span> : ''}
+                    <span className="text-sm font-bold font-mono tabular-nums w-5 text-center">
+                      {record.totalClasses}
                     </span>
-                    <button onClick={() => updateAttendance(record.subjectName, 'total', 1)} className="p-1.5 rounded-full hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors cursor-pointer">
-                      <Plus className="w-4 h-4" />
+                    <button
+                      type="button"
+                      onClick={() => updateAttendance(record.subjectName, 'total', 1)}
+                      className="p-1 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>

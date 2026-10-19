@@ -332,7 +332,16 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
         {/* Footer Credit */}
         <div className="mt-8 text-center text-xs text-neutral-400 dark:text-neutral-500">
-          Made by <span className="font-semibold text-neutral-700 dark:text-neutral-300">Tanmay Agarwal (Div E)</span> · NMIMS Hyderabad
+          <a
+            href="https://www.linkedin.com/in/agarwaltanmay7"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-neutral-700 dark:text-neutral-300 hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2 transition-colors cursor-pointer"
+            title="Connect with Tanmay Agarwal on LinkedIn"
+          >
+            Made by Tanmay Agarwal (Div E) ↗
+          </a>{' '}
+          · NMIMS Hyderabad
         </div>
       </div>
     </div>

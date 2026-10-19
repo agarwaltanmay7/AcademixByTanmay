@@ -15,7 +15,15 @@ const STORAGE_KEYS = {
   ADMIN_PASSWORD: 'academix_admin_password',
   PLACECOM_PASSWORD: 'academix_placecom_password',
   USER_ATTENDANCE: 'academix_user_attendance',
-  NMIMS_USER: 'academix_nmims_user'
+  NMIMS_USER: 'academix_nmims_user',
+  AUTO_REFRESH_ENABLED: 'academix_auto_refresh_enabled',
+  AUTO_REFRESH_INTERVAL: 'academix_auto_refresh_interval',
+  TASKS_SAFETY_BACKUP: 'academix_tasks_safety_backup',
+  ATTENDANCE_SAFETY_BACKUP: 'academix_attendance_safety_backup',
+  CLASS_NOTIFICATIONS_ENABLED: 'academix_class_notifications_enabled',
+  CLASS_NOTIFICATION_MINUTES: 'academix_class_notification_minutes',
+  CLASS_NOTIFICATION_SOUND: 'academix_class_notification_sound',
+  NOTIFIED_CLASSES: 'academix_notified_classes'
 };
 
 // Admin custom password management
@@ -213,25 +221,33 @@ export function saveStoredSimulatedTime(timePeriod: TimePeriod | 'live'): void {
   }
 }
 
-// User tasks - Initialized empty for every student
+// User tasks - Initialized empty for every student, preserved across refreshes
 const DEFAULT_TASKS: StudentTask[] = [];
 
 export function getStoredTasks(): StudentTask[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.USER_TASKS);
     if (!raw) {
-      saveStoredTasks([]);
+      // Check safety backup to ensure pre-existing tasks are never lost on refresh
+      const backup = localStorage.getItem(STORAGE_KEYS.TASKS_SAFETY_BACKUP);
+      if (backup) {
+        try {
+          const parsedBackup = JSON.parse(backup);
+          if (Array.isArray(parsedBackup) && parsedBackup.length > 0) {
+            localStorage.setItem(STORAGE_KEYS.USER_TASKS, backup);
+            return parsedBackup;
+          }
+        } catch {}
+      }
       return [];
     }
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
-      // If the stored tasks are only the old default dummy sample tasks, clean them out
-      const isOnlyOldSampleTasks =
-        parsed.length > 0 &&
-        parsed.every((t) => ['task-1', 'task-2', 'task-3', 'task-4', 'task-5'].includes(t.id));
-      if (isOnlyOldSampleTasks) {
-        saveStoredTasks([]);
-        return [];
+      if (parsed.length > 0) {
+        // Keep safety backup refreshed
+        try {
+          localStorage.setItem(STORAGE_KEYS.TASKS_SAFETY_BACKUP, raw);
+        } catch {}
       }
       return parsed;
     }
@@ -243,18 +259,44 @@ export function getStoredTasks(): StudentTask[] {
 
 export function saveStoredTasks(tasks: StudentTask[]): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.USER_TASKS, JSON.stringify(tasks));
+    const serialized = JSON.stringify(tasks);
+    localStorage.setItem(STORAGE_KEYS.USER_TASKS, serialized);
+    if (tasks.length > 0) {
+      localStorage.setItem(STORAGE_KEYS.TASKS_SAFETY_BACKUP, serialized);
+    }
   } catch (err) {
     console.warn('Failed to save tasks', err);
   }
 }
 
-// User Attendance
+// User Attendance - Preserved across all app and Google Sheet refreshes
 export function getStoredAttendance(): import('../types').AttendanceRecord[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.USER_ATTENDANCE);
-    if (!raw) return [];
-    return JSON.parse(raw);
+    if (!raw) {
+      // Check safety backup
+      const backup = localStorage.getItem(STORAGE_KEYS.ATTENDANCE_SAFETY_BACKUP);
+      if (backup) {
+        try {
+          const parsedBackup = JSON.parse(backup);
+          if (Array.isArray(parsedBackup) && parsedBackup.length > 0) {
+            localStorage.setItem(STORAGE_KEYS.USER_ATTENDANCE, backup);
+            return parsedBackup;
+          }
+        } catch {}
+      }
+      return [];
+    }
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      if (parsed.length > 0) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.ATTENDANCE_SAFETY_BACKUP, raw);
+        } catch {}
+      }
+      return parsed;
+    }
+    return [];
   } catch {
     return [];
   }
@@ -262,9 +304,121 @@ export function getStoredAttendance(): import('../types').AttendanceRecord[] {
 
 export function saveStoredAttendance(attendance: import('../types').AttendanceRecord[]): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.USER_ATTENDANCE, JSON.stringify(attendance));
+    const serialized = JSON.stringify(attendance);
+    localStorage.setItem(STORAGE_KEYS.USER_ATTENDANCE, serialized);
+    if (attendance.length > 0) {
+      localStorage.setItem(STORAGE_KEYS.ATTENDANCE_SAFETY_BACKUP, serialized);
+    }
   } catch (err) {
     console.warn('Failed to save attendance', err);
+  }
+}
+
+// Auto-Refresh Configuration
+export function getStoredAutoRefreshEnabled(): boolean {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.AUTO_REFRESH_ENABLED);
+    return raw !== null ? raw === 'true' : true; // Default ON
+  } catch {
+    return true;
+  }
+}
+
+export function saveStoredAutoRefreshEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.AUTO_REFRESH_ENABLED, String(enabled));
+  } catch (err) {
+    console.warn('Failed to save auto refresh enabled', err);
+  }
+}
+
+export function getStoredAutoRefreshInterval(): number {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.AUTO_REFRESH_INTERVAL);
+    if (!raw) return 60; // 60 seconds default
+    const num = parseInt(raw, 10);
+    return isNaN(num) || num < 10 ? 60 : num;
+  } catch {
+    return 60;
+  }
+}
+
+export function saveStoredAutoRefreshInterval(seconds: number): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.AUTO_REFRESH_INTERVAL, String(seconds));
+  } catch (err) {
+    console.warn('Failed to save auto refresh interval', err);
+  }
+}
+
+// Class Push Notifications Configuration (20 mins before class)
+export function getStoredClassNotificationsEnabled(): boolean {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.CLASS_NOTIFICATIONS_ENABLED);
+    return raw !== null ? raw === 'true' : true; // Default ON
+  } catch {
+    return true;
+  }
+}
+
+export function saveStoredClassNotificationsEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.CLASS_NOTIFICATIONS_ENABLED, String(enabled));
+  } catch (err) {
+    console.warn('Failed to save class notifications setting', err);
+  }
+}
+
+export function getStoredClassNotificationMinutes(): number {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.CLASS_NOTIFICATION_MINUTES);
+    if (!raw) return 20; // 20 minutes before class
+    const num = parseInt(raw, 10);
+    return isNaN(num) || num < 1 ? 20 : num;
+  } catch {
+    return 20;
+  }
+}
+
+export function saveStoredClassNotificationMinutes(minutes: number): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.CLASS_NOTIFICATION_MINUTES, String(minutes));
+  } catch (err) {
+    console.warn('Failed to save notification minutes', err);
+  }
+}
+
+export function getStoredClassNotificationSoundEnabled(): boolean {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.CLASS_NOTIFICATION_SOUND);
+    return raw !== null ? raw === 'true' : true;
+  } catch {
+    return true;
+  }
+}
+
+export function saveStoredClassNotificationSoundEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.CLASS_NOTIFICATION_SOUND, String(enabled));
+  } catch (err) {
+    console.warn('Failed to save notification sound setting', err);
+  }
+}
+
+export function getStoredNotifiedClasses(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.NOTIFIED_CLASSES);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveStoredNotifiedClasses(records: Record<string, number>): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.NOTIFIED_CLASSES, JSON.stringify(records));
+  } catch (err) {
+    console.warn('Failed to save notified classes record', err);
   }
 }
 
@@ -331,6 +485,53 @@ export function restoreUserDataFromJSON(jsonString: string): { success: boolean;
   }
 }
 
+export const SUBJECT_LIMITS: Record<string, { credits: number; maxClasses: number }> = {
+  'Macroeconomics': { credits: 3, maxClasses: 20 },
+  'Industry and Competitive Landscape Analysis': { credits: 1.5, maxClasses: 10 },
+  'Managerial Communication II': { credits: 1.5, maxClasses: 10 },
+  'Management Accounting for Decision Making': { credits: 3, maxClasses: 20 },
+  'Value, Risk and Capital Markets': { credits: 1.5, maxClasses: 10 },
+  'Marketing Management 2': { credits: 3, maxClasses: 20 },
+  'Organizational Behaviour 2': { credits: 3, maxClasses: 20 },
+  'Storytelling with Data': { credits: 1.5, maxClasses: 10 },
+  'Modelling & Optimization for Business Decisions': { credits: 3, maxClasses: 20 }
+};
+
+const SUBJECT_SHORTCODE_MAP: Record<string, string> = {
+  'ma': 'Macroeconomics',
+  'macroeconomics': 'Macroeconomics',
+  'managerial accounting (ma)': 'Macroeconomics',
+  'icla': 'Industry and Competitive Landscape Analysis',
+  'indian culture & leadership approach (icla)': 'Industry and Competitive Landscape Analysis',
+  'mc-ii': 'Managerial Communication II',
+  'mc': 'Managerial Communication II',
+  'madm': 'Management Accounting for Decision Making',
+  'management accounting for decision making (madm)': 'Management Accounting for Decision Making',
+  'vrc': 'Value, Risk and Capital Markets',
+  'verbal reasoning & communication (vrc)': 'Value, Risk and Capital Markets',
+  'mm-ii': 'Marketing Management 2',
+  'mm-i': 'Marketing Management 2',
+  'mm': 'Marketing Management 2',
+  'marketing management ii': 'Marketing Management 2',
+  'marketing management ii (mm-ii)': 'Marketing Management 2',
+  'marketing management i (mm-i)': 'Marketing Management 2',
+  'ob-ii': 'Organizational Behaviour 2',
+  'ob': 'Organizational Behaviour 2',
+  'organizational behaviour ii': 'Organizational Behaviour 2',
+  'organizational behaviour ii (ob-ii)': 'Organizational Behaviour 2',
+  'std': 'Storytelling with Data',
+  'strategic management & design (std)': 'Storytelling with Data',
+  'mobd': 'Modelling & Optimization for Business Decisions',
+  'managing organizational behaviour & dynamics (mobd)': 'Modelling & Optimization for Business Decisions'
+};
+
+export function resolveCanonicalSubjectName(subjectOrCode: string): string {
+  if (!subjectOrCode) return '';
+  const trimmed = subjectOrCode.trim();
+  const mapped = SUBJECT_SHORTCODE_MAP[trimmed.toLowerCase()];
+  return mapped || trimmed;
+}
+
 // Reset AcadeMIX: removes user-specific settings and tasks but preserves shared college data
 export function resetAcadeMIXUserData(): void {
   try {
@@ -340,7 +541,10 @@ export function resetAcadeMIXUserData(): void {
     localStorage.removeItem(STORAGE_KEYS.GROUP);
     localStorage.removeItem(STORAGE_KEYS.STUDENT_NAME);
     localStorage.removeItem(STORAGE_KEYS.USER_TASKS);
+    localStorage.removeItem(STORAGE_KEYS.TASKS_SAFETY_BACKUP);
     localStorage.removeItem(STORAGE_KEYS.USER_ATTENDANCE);
+    localStorage.removeItem(STORAGE_KEYS.ATTENDANCE_SAFETY_BACKUP);
+    localStorage.removeItem(STORAGE_KEYS.NOTIFIED_CLASSES);
     localStorage.removeItem(STORAGE_KEYS.SIMULATED_TIME);
     localStorage.removeItem(STORAGE_KEYS.NMIMS_USER);
     // Keep deviceId so anonymous metrics don't fragment, or regenerate

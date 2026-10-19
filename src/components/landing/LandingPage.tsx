@@ -213,9 +213,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <footer className="w-full py-6 border-t border-neutral-200/60 dark:border-neutral-800/60 text-xs text-neutral-500 dark:text-neutral-400">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
           <div className="flex flex-col sm:flex-row items-center gap-2">
-            <span className="font-semibold text-neutral-900 dark:text-neutral-100">
-              Made by Tanmay Agarwal (Div E)
-            </span>
+            <a
+              href="https://www.linkedin.com/in/agarwaltanmay7"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-neutral-900 dark:text-neutral-100 hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2 transition-colors cursor-pointer"
+              title="Connect with Tanmay Agarwal on LinkedIn"
+            >
+              Made by Tanmay Agarwal (Div E) ↗
+            </a>
             <span className="hidden sm:inline">·</span>
             <span>NMIMS School of Business Management, Hyderabad · AcadeMIX</span>
           </div>

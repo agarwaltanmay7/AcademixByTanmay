@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Sun, Moon, Clock } from 'lucide-react';
+import { Settings, Sun, Moon, Clock, RefreshCw, Bell } from 'lucide-react';
 import { Division } from '../../config/appConfig';
 import { TimePeriod } from '../../types';
 
@@ -13,9 +13,16 @@ interface HeaderProps {
   theme: 'light' | 'dark' | 'system';
   activePeriod: TimePeriod;
   simulatedTimePeriod?: TimePeriod | 'live';
+  autoRefreshEnabled?: boolean;
+  autoRefreshInterval?: number;
+  isRefreshing?: boolean;
+  lastRefreshedAt?: string;
+  classNotificationsEnabled?: boolean;
+  onManualRefresh?: () => void;
   onOpenSettings: () => void;
   onToggleTimeSimulator: () => void;
   onToggleTheme: () => void;
+  onToggleClassReminderClick?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -28,9 +35,16 @@ export const Header: React.FC<HeaderProps> = ({
   theme,
   activePeriod,
   simulatedTimePeriod,
+  autoRefreshEnabled = true,
+  autoRefreshInterval = 60,
+  isRefreshing = false,
+  lastRefreshedAt,
+  classNotificationsEnabled = true,
+  onManualRefresh,
   onOpenSettings,
   onToggleTimeSimulator,
-  onToggleTheme
+  onToggleTheme,
+  onToggleClassReminderClick
 }) => {
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -74,58 +88,111 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           <div className="flex flex-col min-w-0 justify-center">
-            <div className="flex items-baseline gap-1.5 sm:gap-2">
-              <span className={`font-extrabold tracking-tighter text-neutral-950 dark:text-neutral-50 font-sans transition-all duration-500 ${isScrolled ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'}`}>
+            <div className="flex items-baseline gap-2">
+              <span className={`font-extrabold tracking-tight text-neutral-950 dark:text-neutral-50 font-display transition-all duration-500 ${isScrolled ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'}`}>
                 AcadeMIX
               </span>
-              <span className={`hidden sm:inline-block font-semibold text-neutral-500 dark:text-neutral-400 transition-all duration-500 ${isScrolled ? 'text-[10px] opacity-0 -translate-y-2 absolute' : 'text-xs opacity-100 translate-y-0 relative'}`}>
-                NMIMS Hyderabad
+              <span className={`hidden sm:inline-block font-medium text-neutral-500 dark:text-neutral-400 transition-all duration-500 ${isScrolled ? 'text-[10px] opacity-0 -translate-y-2 absolute' : 'text-xs opacity-100 translate-y-0 relative'}`}>
+                NMIMS Hyderabad{nmimsEmail ? ' · Verified' : ''}
               </span>
-              {nmimsEmail && (
-                <span
-                  title={`Authenticated with NMIMS institutional account: ${nmimsEmail}`}
-                  className="hidden md:inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-1.5 py-0.2 rounded-md"
-                >
-                  ✓ NMIMS
-                </span>
-              )}
             </div>
             {division && group ? (
               <button
                 onClick={onOpenSettings}
                 title="Click to view or switch your Division, Group, or Student Name"
-                className={`font-medium text-neutral-500 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white truncate flex items-center gap-1 transition-all duration-500 cursor-pointer text-left ${isScrolled ? 'h-0 opacity-0 overflow-hidden' : 'h-auto opacity-100 mt-0.5'}`}
+                className={`text-xs font-medium text-neutral-500 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white truncate flex items-center gap-1.5 transition-all duration-500 cursor-pointer text-left ${isScrolled ? 'h-0 opacity-0 overflow-hidden' : 'h-auto opacity-100 mt-0.5'}`}
               >
-                <span className="truncate">Div {division} · {group}</span>
-                <span className="text-[9px] sm:text-[10px] text-neutral-400 underline underline-offset-2 shrink-0">Switch</span>
+                <span className="truncate">Division {division} · {group}</span>
+                <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">·</span>
+                <span className="text-[11px] text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 underline underline-offset-2 shrink-0">Switch</span>
               </button>
             ) : null}
           </div>
         </div>
 
-        {/* Zone 2: Middle contextual time & live status (Desktop only) */}
-        <div className={`hidden md:flex items-center gap-3 text-xs text-neutral-600 dark:text-neutral-300 transition-opacity duration-300 ${isScrolled ? 'opacity-60' : 'opacity-100'}`}>
-          <span className="font-semibold text-neutral-900 dark:text-neutral-100">{currentDateFormatted}</span>
-          <span className="text-neutral-300 dark:text-neutral-700">·</span>
+        {/* Zone 2: Middle contextual time & live status (Desktop only - Unboxed Typography) */}
+        <div className={`hidden md:flex items-center gap-2.5 text-xs text-neutral-500 dark:text-neutral-400 transition-opacity duration-300 ${isScrolled ? 'opacity-75' : 'opacity-100'}`}>
+          <span className="font-medium text-neutral-800 dark:text-neutral-200">{currentDateFormatted}</span>
+          <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">·</span>
           <span className="tabular-nums font-mono font-medium text-neutral-800 dark:text-neutral-200">{currentTimeString} IST</span>
-          <span className="text-neutral-300 dark:text-neutral-700">·</span>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-neutral-100 dark:bg-neutral-800/90 text-neutral-800 dark:text-neutral-200 border border-neutral-200/60 dark:border-neutral-700/50">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>{periodLabels[activePeriod]} Phase</span>
-            {simulatedTimePeriod && simulatedTimePeriod !== 'live' && (
-              <button
-                onClick={onToggleTimeSimulator}
-                title="Simulation active. Click to reset to live campus time"
-                className="ml-1 text-[10px] text-amber-600 dark:text-amber-400 font-bold hover:underline cursor-pointer"
-              >
-                (Reset Live)
-              </button>
-            )}
-          </div>
+          <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">·</span>
+          <span className="inline-flex items-center gap-1.5 font-medium text-neutral-600 dark:text-neutral-300">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <span>{periodLabels[activePeriod]}</span>
+          </span>
         </div>
 
-        {/* Zone 3: Actions (Admin & Settings & Theme) */}
+        {/* Zone 3: Actions (Auto-Refresh, Reminders, Theme, Settings) */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {/* Show Reset Live only when Day Phase Preview simulation is active */}
+          {simulatedTimePeriod && simulatedTimePeriod !== 'live' && (
+            <button
+              onClick={onToggleTimeSimulator}
+              title="Day Phase Preview active. Click to cycle or return to Live Campus Time"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-semibold cursor-pointer transition-colors"
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>Preview: {periodLabels[activePeriod]}</span>
+            </button>
+          )}
+
+          {/* Quick Auto-Refresh / Manual Refresh Trigger */}
+          {onManualRefresh && (
+            <button
+              onClick={onManualRefresh}
+              disabled={isRefreshing}
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer hover:scale-102 active:scale-95 disabled:opacity-60 ${
+                isRefreshing
+                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                  : autoRefreshEnabled
+                  ? 'bg-neutral-100 hover:bg-neutral-200/80 dark:bg-neutral-800/80 dark:hover:bg-neutral-700/80 border-neutral-200/70 dark:border-neutral-700/70 text-neutral-800 dark:text-neutral-200'
+                  : 'bg-neutral-100/50 hover:bg-neutral-100 dark:bg-neutral-800/40 dark:hover:bg-neutral-800 border-neutral-200/40 dark:border-neutral-700/40 text-neutral-500'
+              }`}
+              title={
+                autoRefreshEnabled
+                  ? `Auto-Refresh active (every ${autoRefreshInterval}s) · Click to refresh now · Personal tasks & attendance are 100% preserved`
+                  : 'Auto-Refresh paused · Click to refresh now · Tasks & attendance intact'
+              }
+              aria-label="Refresh App Data"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 ${
+                  isRefreshing ? 'animate-spin' : ''
+                }`}
+              />
+              <span className="hidden sm:inline font-medium text-[11px]">
+                {isRefreshing ? 'Refreshing...' : 'Refresh'}
+              </span>
+              {autoRefreshEnabled && (
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"
+                  title="Auto-refresh heartbeat active"
+                />
+              )}
+            </button>
+          )}
+
+          {/* Class 20-min Reminder Bell */}
+          <button
+            onClick={onToggleClassReminderClick || onOpenSettings}
+            className={`w-10 h-10 relative flex items-center justify-center rounded-xl transition-all cursor-pointer active:scale-95 ${
+              classNotificationsEnabled
+                ? 'text-amber-600 dark:text-amber-400 hover:bg-amber-500/10'
+                : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+            }`}
+            title={
+              classNotificationsEnabled
+                ? 'Class Reminders ON: Push notifications & audio chime 20 minutes before each class'
+                : 'Class Reminders OFF: Click to configure push notifications'
+            }
+            aria-label="Class Reminders"
+          >
+            <Bell className="w-4 h-4" />
+            {classNotificationsEnabled && (
+              <span className="absolute top-2.5 right-2.5 w-1.5 h-1.5 rounded-full bg-amber-500" />
+            )}
+          </button>
+
           {/* Quick theme toggle */}
           <button
             onClick={onToggleTheme}
@@ -138,16 +205,6 @@ export const Header: React.FC<HeaderProps> = ({
             ) : (
               <Moon className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />
             )}
-          </button>
-
-          {/* Quick simulation button on mobile */}
-          <button
-            onClick={onToggleTimeSimulator}
-            className="md:hidden w-10 h-10 flex items-center justify-center rounded-xl text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 active:scale-95 transition-all cursor-pointer"
-            title="Switch Day Phase (Morning / Noon / Evening / Night)"
-            aria-label="Switch Day Phase"
-          >
-            <Clock className="w-4 h-4" />
           </button>
 
           {/* Settings modal trigger */}

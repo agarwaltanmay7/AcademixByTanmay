@@ -14,7 +14,11 @@ import {
   Check,
   AlertTriangle,
   ShieldCheck,
-  Briefcase
+  Briefcase,
+  RefreshCw,
+  Bell,
+  Volume2,
+  VolumeX
 } from 'lucide-react';
 import { APP_CONFIG, Division } from '../../config/appConfig';
 import { TimePeriod, NmimsVerifiedUser } from '../../types';
@@ -23,6 +27,7 @@ import {
   restoreUserDataFromJSON,
   resetAcadeMIXUserData
 } from '../../services/storage';
+import { notificationService } from '../../services/notificationService';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -46,6 +51,20 @@ interface SettingsModalProps {
   onOpenPlaceCom?: () => void;
   nmimsUser?: NmimsVerifiedUser | null;
   onSignOutNmimsUser?: () => void;
+  autoRefreshEnabled?: boolean;
+  autoRefreshInterval?: number;
+  onToggleAutoRefresh?: (enabled: boolean) => void;
+  onIntervalChange?: (seconds: number) => void;
+  onManualRefresh?: () => void;
+  isRefreshing?: boolean;
+  lastRefreshedAt?: string;
+  classNotificationsEnabled?: boolean;
+  classNotificationMinutes?: number;
+  classNotificationSound?: boolean;
+  onToggleClassNotifications?: (enabled: boolean) => void;
+  onChangeClassNotificationMinutes?: (minutes: number) => void;
+  onToggleClassNotificationSound?: (enabled: boolean) => void;
+  onTestNotification?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -69,10 +88,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onOpenAdmin,
   onOpenPlaceCom,
   nmimsUser,
-  onSignOutNmimsUser
+  onSignOutNmimsUser,
+  autoRefreshEnabled = true,
+  autoRefreshInterval = 60,
+  onToggleAutoRefresh,
+  onIntervalChange,
+  onManualRefresh,
+  isRefreshing = false,
+  lastRefreshedAt,
+  classNotificationsEnabled = true,
+  classNotificationMinutes = 20,
+  classNotificationSound = true,
+  onToggleClassNotifications,
+  onChangeClassNotificationMinutes,
+  onToggleClassNotificationSound,
+  onTestNotification
 }) => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [restoreStatus, setRestoreStatus] = useState<{ message: string; isError: boolean } | null>(null);
+  const [browserPermission, setBrowserPermission] = useState<NotificationPermission>(() =>
+    notificationService.getPermission()
+  );
+  const [testNotice, setTestNotice] = useState<string | null>(null);
+
+  const handleRequestPushPermission = async () => {
+    const res = await notificationService.requestPermission();
+    setBrowserPermission(res);
+  };
+
+  const handleSendTestAlert = async () => {
+    if (onTestNotification) {
+      onTestNotification();
+    } else {
+      await notificationService.sendTestNotification();
+    }
+    setTestNotice('🔔 20-min test alert dispatched!');
+    setTimeout(() => setTestNotice(null), 3500);
+  };
 
   // Direct manipulation drag-to-dismiss handler
   const handleDragEnd = (_: any, info: PanInfo) => {
@@ -367,6 +419,257 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </motion.button>
                   ))}
                 </div>
+              </div>
+
+              {/* AUTO-REFRESH CAMPUS DATA */}
+              <div className="pt-4 border-t border-neutral-100 dark:border-neutral-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                      Auto-Refresh Live Campus Feeds
+                    </label>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                      Automatically pulls new classes from Google Sheet & campus broadcasts in the background.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onToggleAutoRefresh && onToggleAutoRefresh(!autoRefreshEnabled)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                      autoRefreshEnabled ? 'bg-emerald-600' : 'bg-neutral-300 dark:bg-neutral-700'
+                    }`}
+                    role="switch"
+                    aria-checked={autoRefreshEnabled}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                        autoRefreshEnabled ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {autoRefreshEnabled && (
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-semibold text-neutral-600 dark:text-neutral-300">
+                      Refresh Frequency
+                    </span>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {[
+                        { label: '30s', desc: 'Live', seconds: 30 },
+                        { label: '60s', desc: 'Standard', seconds: 60 },
+                        { label: '2 min', desc: 'Relaxed', seconds: 120 },
+                        { label: '5 min', desc: 'Battery', seconds: 300 }
+                      ].map((freq) => (
+                        <button
+                          key={freq.seconds}
+                          type="button"
+                          onClick={() => onIntervalChange && onIntervalChange(freq.seconds)}
+                          className={`py-1.5 px-2 rounded-xl text-xs font-medium border text-center transition-colors cursor-pointer ${
+                            autoRefreshInterval === freq.seconds
+                              ? 'bg-emerald-600 text-white border-transparent font-bold shadow-2xs'
+                              : 'bg-neutral-50 dark:bg-neutral-800/40 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700/60 hover:bg-neutral-100'
+                          }`}
+                        >
+                          <div>{freq.label}</div>
+                          <div className={`text-[9px] ${autoRefreshInterval === freq.seconds ? 'text-emerald-100' : 'text-neutral-400'}`}>
+                            {freq.desc}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Explicit Safety Guarantee Notice */}
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-900 dark:text-emerald-200 flex items-start gap-2">
+                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold">Zero-Wipe Guarantee:</span>{' '}
+                    <span>
+                      Auto-refresh refreshes shared classes from Google Sheet, dining menus, and exams without ever touching or deleting your pre-existing tasks and attendance records.
+                    </span>
+                  </div>
+                </div>
+
+                {/* Immediate Refresh Button */}
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                    {lastRefreshedAt ? `Last refreshed: ${lastRefreshedAt}` : 'Synchronized with cloud'}
+                  </span>
+                  {onManualRefresh && (
+                    <motion.button
+                      whileTap={{ scale: 0.95 }}
+                      onClick={onManualRefresh}
+                      disabled={isRefreshing}
+                      className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-neutral-950 text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                      <span>{isRefreshing ? 'Refreshing...' : 'Refresh App Now'}</span>
+                    </motion.button>
+                  )}
+                </div>
+              </div>
+
+              {/* CLASS PUSH NOTIFICATIONS (20 MINS BEFORE CLASS) */}
+              <div className="pt-4 border-t border-neutral-100 dark:border-neutral-800 space-y-3.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                      <Bell className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                        Upcoming Class Reminders
+                      </label>
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                        Push notification & sound alert 20 minutes before each class
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onToggleClassNotifications &&
+                      onToggleClassNotifications(!classNotificationsEnabled)
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                      classNotificationsEnabled ? 'bg-amber-500' : 'bg-neutral-300 dark:bg-neutral-700'
+                    }`}
+                    role="switch"
+                    aria-checked={classNotificationsEnabled}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                        classNotificationsEnabled ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {classNotificationsEnabled && (
+                  <div className="space-y-3 pl-1">
+                    {/* Browser System Permission Status */}
+                    <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-2.5">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-900 dark:text-white">
+                          <span>System Push Notifications:</span>
+                          {browserPermission === 'granted' ? (
+                            <span className="text-emerald-600 dark:text-emerald-400 font-bold">Enabled ✓</span>
+                          ) : browserPermission === 'denied' ? (
+                            <span className="text-rose-600 dark:text-rose-400 font-bold">Blocked in Browser</span>
+                          ) : (
+                            <span className="text-amber-600 dark:text-amber-400 font-bold">Action Needed</span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
+                          {browserPermission === 'granted'
+                            ? 'Your device will receive lockscreen and background push banners.'
+                            : browserPermission === 'denied'
+                            ? 'Please allow notifications for AcadeMIX in browser site settings.'
+                            : 'Click "Enable Push" so alerts can be sent even when your screen is locked.'}
+                        </p>
+                      </div>
+
+                      {browserPermission !== 'granted' && browserPermission !== 'denied' && (
+                        <button
+                          type="button"
+                          onClick={handleRequestPushPermission}
+                          className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs shrink-0 cursor-pointer shadow-2xs transition-colors"
+                        >
+                          Enable Push
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Reminder Timing Selector */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold text-neutral-600 dark:text-neutral-300">
+                          Notify me before class starts:
+                        </span>
+                        <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                          {classNotificationMinutes} Minutes Prior
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {[
+                          { label: '10 mins', mins: 10 },
+                          { label: '15 mins', mins: 15 },
+                          { label: '20 mins', mins: 20, isDefault: true },
+                          { label: '30 mins', mins: 30 }
+                        ].map((item) => (
+                          <button
+                            key={item.mins}
+                            type="button"
+                            onClick={() =>
+                              onChangeClassNotificationMinutes &&
+                              onChangeClassNotificationMinutes(item.mins)
+                            }
+                            className={`py-1.5 px-2 rounded-xl text-xs font-medium border text-center transition-colors cursor-pointer ${
+                              classNotificationMinutes === item.mins
+                                ? 'bg-amber-500 text-neutral-950 border-transparent font-bold shadow-2xs'
+                                : 'bg-neutral-50 dark:bg-neutral-800/40 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700/60 hover:bg-neutral-100'
+                            }`}
+                          >
+                            <div>{item.label}</div>
+                            {item.isDefault && (
+                              <div className="text-[9px] text-neutral-500 dark:text-neutral-400">Default</div>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Sound & Chime Toggle */}
+                    <div className="flex items-center justify-between pt-1">
+                      <div className="flex items-center gap-2">
+                        {classNotificationSound ? (
+                          <Volume2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                        ) : (
+                          <VolumeX className="w-4 h-4 text-neutral-400" />
+                        )}
+                        <span className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                          Play pleasant audio chime with alert
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onToggleClassNotificationSound &&
+                          onToggleClassNotificationSound(!classNotificationSound)
+                        }
+                        className={`text-xs font-bold px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
+                          classNotificationSound
+                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-neutral-100 dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700 text-neutral-500'
+                        }`}
+                      >
+                        {classNotificationSound ? 'Sound ON' : 'Muted'}
+                      </button>
+                    </div>
+
+                    {/* Test Button & Feedback */}
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                        {testNotice || 'Verify push alert and chime on this device'}
+                      </span>
+                      <motion.button
+                        whileTap={{ scale: 0.95 }}
+                        onClick={handleSendTestAlert}
+                        className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                      >
+                        <Bell className="w-3.5 h-3.5" />
+                        <span>Test 20-Min Alert</span>
+                      </motion.button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* 5. BACKUP & RESTORE PREFERENCES */}
