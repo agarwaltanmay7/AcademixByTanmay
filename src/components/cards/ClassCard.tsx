@@ -276,7 +276,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                   handleMark('attended');
                 }}
                 title="Mark session as Attended"
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-xs font-semibold transition-colors cursor-pointer active:scale-95"
+                className="inline-flex items-center justify-center gap-1 px-3.5 py-1.5 min-h-[34px] rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-xs font-semibold transition-colors cursor-pointer active:scale-95"
               >
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>Attended</span>
@@ -289,7 +289,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                   handleMark('missed');
                 }}
                 title="Mark session as Missed"
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/25 text-xs font-semibold transition-colors cursor-pointer active:scale-95"
+                className="inline-flex items-center justify-center gap-1 px-3.5 py-1.5 min-h-[34px] rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/25 text-xs font-semibold transition-colors cursor-pointer active:scale-95"
               >
                 <XCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                 <span>Missed</span>

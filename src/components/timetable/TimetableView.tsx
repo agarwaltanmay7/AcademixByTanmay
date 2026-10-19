@@ -154,13 +154,13 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
             {/* Day List vs Week Matrix Toggle */}
-            <div className="flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-800 rounded-xl border border-neutral-200/60 dark:border-neutral-700/60">
+            <div className="grid grid-cols-2 sm:flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-800 rounded-xl border border-neutral-200/60 dark:border-neutral-700/60">
               <button
                 type="button"
                 onClick={() => setViewMode('day')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[36px] sm:min-h-0 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   viewMode === 'day'
                     ? 'bg-white dark:bg-neutral-900 text-neutral-950 dark:text-white shadow-2xs'
                     : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
@@ -172,7 +172,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode('week')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[36px] sm:min-h-0 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   viewMode === 'week'
                     ? 'bg-white dark:bg-neutral-900 text-neutral-950 dark:text-white shadow-2xs'
                     : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
@@ -193,7 +193,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   key={div}
                   type="button"
                   onClick={() => setSelectedDivision(div)}
-                  className={`py-1.5 px-3 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+                  className={`flex-1 sm:flex-initial py-2 sm:py-1.5 px-2.5 sm:px-3 min-h-[36px] sm:min-h-0 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
                     selectedDivision === div
                       ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 shadow-2xs'
                       : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
@@ -206,9 +206,9 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
           </div>
         </div>
 
-        {/* Day of Week Selector (shown in Day List mode) */}
+        {/* Day of Week Selector (7-column 1-tap grid on mobile, flex row on desktop) */}
         {viewMode === 'day' && (
-          <div className="flex space-x-1.5 overflow-x-auto no-scrollbar mt-5 pt-4 border-t border-neutral-100 dark:border-neutral-800">
+          <div className="grid grid-cols-7 gap-1 sm:flex sm:space-x-1.5 sm:overflow-x-auto no-scrollbar mt-4 sm:mt-5 pt-3.5 sm:pt-4 border-t border-neutral-100 dark:border-neutral-800">
             {days.map((day) => {
               const isSelected = selectedDay === day;
               const isToday = currentDay.toLowerCase() === day.toLowerCase();
@@ -218,13 +218,14 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   key={day}
                   type="button"
                   onClick={() => setSelectedDay(day)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
+                  className={`px-1 sm:px-3.5 py-2 sm:py-2 min-h-[38px] rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 ${
                     isSelected
                       ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 shadow-2xs'
                       : 'bg-neutral-50 dark:bg-neutral-800/50 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
                   }`}
                 >
-                  <span>{day}</span>
+                  <span className="sm:hidden">{day.slice(0, 3)}</span>
+                  <span className="hidden sm:inline">{day}</span>
                   {isToday && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
                 </button>
               );

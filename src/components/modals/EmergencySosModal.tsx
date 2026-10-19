@@ -108,7 +108,7 @@ export const EmergencySosModal: React.FC<EmergencySosModalProps> = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
           {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
@@ -120,23 +120,23 @@ export const EmergencySosModal: React.FC<EmergencySosModalProps> = ({
 
           {/* Modal Dialog */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 12 }}
+            initial={{ opacity: 0, scale: 0.96, y: 24 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 12 }}
+            exit={{ opacity: 0, scale: 0.96, y: 24 }}
             transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-            className="relative w-full max-w-2xl bg-white dark:bg-neutral-900 border border-rose-200 dark:border-rose-900/60 rounded-3xl shadow-2xl overflow-hidden z-10 max-h-[88vh] flex flex-col"
+            className="relative w-full max-w-2xl bg-white dark:bg-neutral-900 border border-rose-200 dark:border-rose-900/60 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden z-10 max-h-[90dvh] sm:max-h-[88vh] pb-safe flex flex-col"
           >
             {/* Urgent Red Header */}
-            <div className="p-5 sm:px-6 bg-rose-600 text-white flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+            <div className="p-4 sm:p-5 sm:px-6 bg-rose-600 text-white flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
                   <Siren className="w-5 h-5 text-white animate-pulse" />
                 </div>
-                <div>
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-rose-100 font-semibold">
+                <div className="min-w-0">
+                  <div className="text-[10px] sm:text-[11px] font-mono uppercase tracking-wider text-rose-100 font-semibold truncate">
                     NMIMS Hyderabad · 24x7 Direct Dial
                   </div>
-                  <h2 className="text-lg sm:text-xl font-bold tracking-tight font-display">
+                  <h2 className="text-base sm:text-xl font-bold tracking-tight font-display truncate">
                     Campus SOS &amp; Emergency Numbers
                   </h2>
                 </div>
@@ -148,7 +148,7 @@ export const EmergencySosModal: React.FC<EmergencySosModalProps> = ({
                   triggerHaptic('light');
                   onClose();
                 }}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer shrink-0"
                 aria-label="Close SOS Modal"
               >
                 <X className="w-5 h-5" />
@@ -156,9 +156,9 @@ export const EmergencySosModal: React.FC<EmergencySosModalProps> = ({
             </div>
 
             {/* Scrollable Body */}
-            <div className="p-5 sm:p-6 overflow-y-auto space-y-6">
+            <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5">
               <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
-                Tap any contact below to immediately place a direct phone call (<span className="font-mono font-semibold">tel:</span>) from your device.
+                Tap any contact below to immediately place a direct phone call (<span className="font-mono font-semibold">tel:</span>) from your smartphone.
               </p>
 
               {/* Primary 1-Tap Emergency Grid */}

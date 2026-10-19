@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Check, ArrowRight, ArrowLeft, Users, Sparkles, UserCheck, ShieldCheck } from 'lucide-react';
+import { Check, ArrowRight, ArrowLeft, Users, Sparkles } from 'lucide-react';
 import { APP_CONFIG, Division } from '../../config/appConfig';
 import { StudentGroup } from '../../types';
+import { NmimsLogo } from '../common/NmimsLogo';
 
 interface OnboardingFlowProps {
   groups: StudentGroup[];
@@ -27,16 +28,17 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
   // Filter groups for selected division (all 10 groups from official PDF roster)
   const divisionGroups = groups.filter((g) => g.division === selectedDivision);
-  const activeGroupObj = divisionGroups.find((g) => g.groupName === selectedGroup) || divisionGroups[0];
+  const activeGroupObj =
+    divisionGroups.find((g) => g.groupName === selectedGroup) || divisionGroups[0];
 
   const handleSelectDivision = (div: Division) => {
     setSelectedDivision(div);
     const divGrps = groups.filter((g) => g.division === div);
     if (divGrps.length > 0) {
-      // If Division E, default to Group 3 (Tanmay Agarwal)
-      const defaultGrp = div === 'E' 
-        ? (divGrps.find((g) => g.groupName === 'Group 3') || divGrps[0])
-        : divGrps[0];
+      const defaultGrp =
+        div === 'E'
+          ? divGrps.find((g) => g.groupName === 'Group 3') || divGrps[0]
+          : divGrps[0];
       setSelectedGroup(defaultGrp.groupName);
       if (defaultGrp.members && defaultGrp.members.length > 0) {
         setSelectedStudentName(defaultGrp.members[0]);
@@ -59,7 +61,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
   const handleMemberQuickSelect = (name: string) => {
     setSelectedStudentName(name);
-    // Proceed to profile step or finish
     setStep('profile');
   };
 
@@ -68,26 +69,29 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 flex flex-col justify-center items-center px-4 py-8 sm:py-12 selection:bg-neutral-200 dark:selection:bg-neutral-800">
-      <div className="w-full max-w-xl bg-white dark:bg-neutral-900 border border-neutral-200/90 dark:border-neutral-800 rounded-3xl p-6 sm:p-10 shadow-xs">
+    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 flex flex-col justify-center items-center px-3.5 sm:px-4 py-5 sm:py-12 pt-safe pb-safe selection:bg-neutral-200 dark:selection:bg-neutral-800">
+      <div className="w-full max-w-xl bg-white dark:bg-neutral-900 border border-neutral-200/90 dark:border-neutral-800 rounded-3xl p-5 sm:p-10 shadow-xs">
         {/* Step indicator */}
-        <div className="flex items-center justify-between mb-8 pb-4 border-b border-neutral-100 dark:border-neutral-800 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-neutral-950 dark:text-white">AcadeMIX Setup</span>
+        <div className="flex items-center justify-between gap-2 mb-5 sm:mb-8 pb-3.5 sm:pb-4 border-b border-neutral-100 dark:border-neutral-800 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <NmimsLogo className="w-7 h-7 sm:w-8 sm:h-8" />
+            <span className="font-bold text-neutral-950 dark:text-white shrink-0">
+              AcadeMIX
+            </span>
             <span className="text-neutral-300 dark:text-neutral-700">·</span>
-            <span className="text-neutral-500 dark:text-neutral-400 font-medium">
-              {step === 'division' && 'Step 1 of 3: Division'}
-              {step === 'group' && 'Step 2 of 3: Academic Team Group'}
-              {step === 'profile' && 'Step 3 of 3: Student Identity'}
+            <span className="text-neutral-500 dark:text-neutral-400 font-medium truncate">
+              {step === 'division' && 'Step 1/3: Division'}
+              {step === 'group' && 'Step 2/3: Team Group'}
+              {step === 'profile' && 'Step 3/3: Identity'}
             </span>
           </div>
 
           {onBackToLanding && step === 'division' && (
             <button
               onClick={onBackToLanding}
-              className="text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 cursor-pointer font-medium"
+              className="text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 cursor-pointer font-medium shrink-0 py-1"
             >
-              Exit to Home
+              Home
             </button>
           )}
         </div>
@@ -96,22 +100,23 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         {step === 'division' && (
           <div>
             {nmimsEmail && (
-              <div className="mb-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold">
-                <Check className="w-3.5 h-3.5" />
-                <span>Verified NMIMS Account: {nmimsEmail}</span>
+              <div className="mb-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] sm:text-xs font-semibold max-w-full">
+                <Check className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Verified: {nmimsEmail}</span>
               </div>
             )}
             <div className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1">
               First Year MBA · Batch 2026–2028
             </div>
-            <h2 className="text-2xl font-bold tracking-tight text-neutral-950 dark:text-white mb-2">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-950 dark:text-white mb-1.5 sm:mb-2">
               Select Your Division
             </h2>
-            <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-6 leading-relaxed">
+            <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 mb-5 sm:mb-6 leading-relaxed">
               Timetable schedules, classroom allocations, and official project groups are mapped for each division.
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 mb-8">
+            {/* 5-column thumb-friendly grid on both mobile and desktop */}
+            <div className="grid grid-cols-5 gap-2 sm:gap-2.5 mb-6 sm:mb-8">
               {APP_CONFIG.DIVISIONS.map((div) => {
                 const isSelected = selectedDivision === div;
                 const divCount = groups.filter((g) => g.division === div).length;
@@ -119,28 +124,37 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                   <button
                     key={div}
                     onClick={() => handleSelectDivision(div)}
-                    className={`p-4 rounded-2xl flex flex-col items-center justify-center border transition-all cursor-pointer ${
+                    className={`py-3.5 sm:p-4 px-1 rounded-2xl flex flex-col items-center justify-center border transition-all cursor-pointer active:scale-95 ${
                       isSelected
                         ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 border-transparent shadow-xs scale-102'
                         : 'bg-neutral-50 dark:bg-neutral-800/40 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700/60 hover:border-neutral-400'
                     }`}
                   >
-                    <span className="text-[11px] uppercase tracking-wider opacity-70">Division</span>
-                    <span className="text-3xl font-extrabold my-1">{div}</span>
-                    <span className="text-[10px] opacity-75 font-normal">{divCount || 10} Teams</span>
+                    <span className="text-[10px] sm:text-[11px] uppercase tracking-wider opacity-70">
+                      Div
+                    </span>
+                    <span className="text-2xl sm:text-3xl font-extrabold my-0.5 sm:my-1">
+                      {div}
+                    </span>
+                    <span className="text-[9px] sm:text-[10px] opacity-75 font-normal">
+                      {divCount || 10} Teams
+                    </span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex items-center justify-between pt-4 border-t border-neutral-100 dark:border-neutral-800">
-              <span className="text-xs text-neutral-500 dark:text-neutral-400">
-                Selected: <strong className="text-neutral-950 dark:text-white">Division {selectedDivision}</strong>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-neutral-100 dark:border-neutral-800">
+              <span className="text-xs text-neutral-500 dark:text-neutral-400 text-center sm:text-left">
+                Selected:{' '}
+                <strong className="text-neutral-950 dark:text-white">
+                  Division {selectedDivision}
+                </strong>
               </span>
 
               <button
                 onClick={() => handleDivisionConfirm(selectedDivision)}
-                className="inline-flex items-center gap-2 py-2.5 px-6 rounded-xl bg-neutral-950 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-sm font-semibold transition-colors cursor-pointer shadow-xs"
+                className="w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 py-2.5 px-6 rounded-xl bg-neutral-950 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-sm font-semibold transition-colors cursor-pointer shadow-xs active:scale-98"
               >
                 <span>Continue to Groups</span>
                 <ArrowRight className="w-4 h-4" />
@@ -157,22 +171,22 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                 Division {selectedDivision} · Official SBM Roster
               </div>
             </div>
-            <h2 className="text-2xl font-bold tracking-tight text-neutral-950 dark:text-white mb-2">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-950 dark:text-white mb-1.5 sm:mb-2">
               Select Your Team Group
             </h2>
-            <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-6 leading-relaxed">
+            <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 mb-4 sm:mb-6 leading-relaxed">
               Division {selectedDivision} has 10 official academic teams (5 to 6 students each). Choose your group number below.
             </p>
 
             {/* List of 10 groups in 2 neat rows of 5 */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-6">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-5 sm:mb-6">
               {divisionGroups.map((grp) => {
                 const isSelected = selectedGroup === grp.groupName;
                 return (
                   <button
                     key={grp.id}
                     onClick={() => handleGroupSelect(grp.groupName)}
-                    className={`py-3 px-3 rounded-xl text-center text-xs font-semibold border transition-all cursor-pointer ${
+                    className={`py-2.5 sm:py-3 px-2.5 rounded-xl text-center text-xs font-semibold border transition-all cursor-pointer active:scale-97 ${
                       isSelected
                         ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 border-transparent shadow-xs'
                         : 'bg-neutral-50 dark:bg-neutral-800/40 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700/60 hover:border-neutral-400'
@@ -189,11 +203,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
             {/* Group Members Preview from PDF */}
             {activeGroupObj && (
-              <div className="bg-neutral-50 dark:bg-neutral-800/40 rounded-2xl p-4 sm:p-5 mb-6 border border-neutral-200/80 dark:border-neutral-800">
-                <div className="flex items-center justify-between text-xs font-semibold text-neutral-950 dark:text-neutral-50 mb-3">
+              <div className="bg-neutral-50 dark:bg-neutral-800/40 rounded-2xl p-3.5 sm:p-5 mb-5 sm:mb-6 border border-neutral-200/80 dark:border-neutral-800">
+                <div className="flex items-center justify-between text-xs font-semibold text-neutral-950 dark:text-neutral-50 mb-2.5 sm:mb-3">
                   <div className="flex items-center gap-1.5">
                     <Users className="w-4 h-4 text-neutral-500" />
-                    <span>Official Team Members ({activeGroupObj.groupName}):</span>
+                    <span>Official Team ({activeGroupObj.groupName}):</span>
                   </div>
                   <span className="text-[11px] font-normal text-neutral-500 dark:text-neutral-400">
                     {activeGroupObj.members.length} Students
@@ -207,12 +221,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                       <button
                         key={idx}
                         onClick={() => handleMemberQuickSelect(member)}
-                        className={`flex items-center justify-between py-2 px-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                        className={`flex items-center justify-between py-2.5 px-3 rounded-xl border text-left transition-colors cursor-pointer min-h-[42px] ${
                           isSelected
                             ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 border-transparent font-semibold shadow-xs'
                             : 'bg-white dark:bg-neutral-900 border-neutral-200/80 dark:border-neutral-800 text-neutral-800 dark:text-neutral-200 hover:border-neutral-400'
                         }`}
-                        title="Click to select as yourself"
+                        title="Tap to select as yourself"
                       >
                         <div className="flex items-center gap-2 truncate">
                           <span className="w-5 h-5 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-[10px] font-bold text-neutral-600 dark:text-neutral-300 shrink-0">
@@ -221,11 +235,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                           <span className="truncate">{member}</span>
                         </div>
                         {isSelected ? (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white/20 text-white dark:bg-neutral-950/20 dark:text-neutral-950">
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white/20 text-white dark:bg-neutral-950/20 dark:text-neutral-950 shrink-0">
                             You
                           </span>
                         ) : (
-                          <span className="text-[10px] text-neutral-400 group-hover:text-neutral-600">
+                          <span className="text-[10px] text-neutral-400 shrink-0">
                             Select
                           </span>
                         )}
@@ -234,24 +248,24 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                   })}
                 </div>
 
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-3 text-center">
-                  💡 Click your name above to select yourself directly, or click <strong>Continue</strong> below.
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-2.5 text-center">
+                  Tap your name above to jump straight in, or tap <strong>Continue</strong> below.
                 </p>
               </div>
             )}
 
-            <div className="flex items-center justify-between pt-4 border-t border-neutral-100 dark:border-neutral-800">
+            <div className="flex items-center justify-between gap-3 pt-4 border-t border-neutral-100 dark:border-neutral-800">
               <button
                 onClick={() => setStep('division')}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white cursor-pointer py-2"
               >
                 <ArrowLeft className="w-4 h-4" />
-                <span>Change Division</span>
+                <span>Division</span>
               </button>
 
               <button
                 onClick={() => setStep('profile')}
-                className="inline-flex items-center gap-2 py-2.5 px-6 rounded-xl bg-neutral-950 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-sm font-semibold transition-colors cursor-pointer shadow-xs"
+                className="min-h-[44px] inline-flex items-center gap-2 py-2.5 px-5 sm:px-6 rounded-xl bg-neutral-950 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-sm font-semibold transition-colors cursor-pointer shadow-xs"
               >
                 <span>Select Your Name</span>
                 <ArrowRight className="w-4 h-4" />
@@ -266,10 +280,10 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             <div className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1">
               Division {selectedDivision} · {selectedGroup}
             </div>
-            <h2 className="text-2xl font-bold tracking-tight text-neutral-950 dark:text-white mb-2">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-950 dark:text-white mb-1.5 sm:mb-2">
               Confirm Your Name
             </h2>
-            <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-6 leading-relaxed">
+            <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 mb-5 sm:mb-6 leading-relaxed">
               Select your name from the {selectedGroup} roster below so AcadeMIX can personalize your greeting, schedule, and team view.
             </p>
 
@@ -280,15 +294,15 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                   <button
                     key={idx}
                     onClick={() => setSelectedStudentName(name)}
-                    className={`w-full flex items-center justify-between p-3.5 rounded-xl border text-sm font-medium transition-all cursor-pointer ${
+                    className={`w-full flex items-center justify-between p-3.5 rounded-xl border text-sm font-medium transition-all cursor-pointer min-h-[48px] ${
                       isSelected
                         ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 border-transparent shadow-xs font-semibold'
                         : 'bg-neutral-50 dark:bg-neutral-800/40 text-neutral-800 dark:text-neutral-200 border-neutral-200 dark:border-neutral-700/60 hover:border-neutral-400'
                     }`}
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <div
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
                           isSelected
                             ? 'bg-white/20 text-white dark:bg-neutral-900/20 dark:text-neutral-950'
                             : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-300'
@@ -296,11 +310,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                       >
                         {idx + 1}
                       </div>
-                      <span>{name}</span>
+                      <span className="truncate">{name}</span>
                     </div>
 
                     {isSelected && (
-                      <span className="flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md bg-white/20 text-white dark:bg-neutral-950/20 dark:text-neutral-950">
+                      <span className="flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md bg-white/20 text-white dark:bg-neutral-950/20 dark:text-neutral-950 shrink-0">
                         <Check className="w-3.5 h-3.5" />
                         <span>You</span>
                       </span>
@@ -310,18 +324,18 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
               })}
             </div>
 
-            <div className="flex items-center justify-between pt-4 border-t border-neutral-100 dark:border-neutral-800">
+            <div className="flex items-center justify-between gap-3 pt-4 border-t border-neutral-100 dark:border-neutral-800">
               <button
                 onClick={() => setStep('group')}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white cursor-pointer py-2"
               >
                 <ArrowLeft className="w-4 h-4" />
-                <span>Back to Groups</span>
+                <span>Groups</span>
               </button>
 
               <button
                 onClick={handleFinish}
-                className="inline-flex items-center gap-2 py-2.5 px-6 rounded-xl bg-neutral-950 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-sm font-semibold transition-colors cursor-pointer shadow-xs"
+                className="min-h-[46px] inline-flex items-center gap-2 py-2.5 px-6 rounded-xl bg-neutral-950 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-sm font-semibold transition-colors cursor-pointer shadow-xs"
               >
                 <span>Enter Dashboard</span>
                 <Sparkles className="w-4 h-4" />
@@ -331,7 +345,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         )}
 
         {/* Footer Credit */}
-        <div className="mt-8 text-center text-xs text-neutral-400 dark:text-neutral-500">
+        <div className="mt-6 sm:mt-8 text-center text-xs text-neutral-400 dark:text-neutral-500">
           <a
             href="https://www.linkedin.com/in/agarwaltanmay7"
             target="_blank"

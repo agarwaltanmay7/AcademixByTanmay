@@ -185,12 +185,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             className="fixed inset-0 bg-neutral-950/40 dark:bg-black/60 backdrop-blur-md"
           />
 
-          {/* Fluid Direct-Manipulation Sheet/Modal */}
+          {/* Fluid Sheet/Modal with smooth native touch scrolling */}
           <motion.div
-            drag="y"
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0.04, bottom: 0.7 }}
-            onDragEnd={handleDragEnd}
             initial={{ opacity: 0, y: 32, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 48, scale: 0.96 }}
@@ -200,10 +196,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               stiffness: 280,
               mass: 0.8
             }}
-            className="relative w-full max-w-xl max-h-[92vh] sm:max-h-[88vh] bg-white/60 dark:bg-neutral-950/60 backdrop-blur-3xl border border-white/50 dark:border-neutral-800/80 rounded-t-3xl sm:rounded-3xl p-4 sm:p-8 pb-safe sm:pb-8 shadow-2xl overflow-y-auto z-10 touch-pan-y"
+            className="relative w-full max-w-xl max-h-[90dvh] sm:max-h-[88vh] bg-white/95 dark:bg-neutral-950/95 backdrop-blur-3xl border border-neutral-200/80 dark:border-neutral-800/80 rounded-t-3xl sm:rounded-3xl p-4 sm:p-8 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:pb-8 shadow-2xl overflow-y-auto overscroll-contain z-10"
           >
-            {/* Grab handle indicator for touch physics */}
-            <div className="w-12 h-1 rounded-full bg-neutral-300 dark:bg-neutral-700 mx-auto mb-4 sm:hidden shrink-0" />
+            {/* Grab handle indicator for mobile sheet */}
+            <motion.div
+              onPanEnd={handleDragEnd}
+              className="w-12 h-1.5 rounded-full bg-neutral-300 dark:bg-neutral-700 mx-auto mb-3.5 sm:hidden shrink-0"
+            />
 
             {/* Header */}
             <div className="flex items-center justify-between pb-4 mb-6 border-b border-neutral-100 dark:border-neutral-800">

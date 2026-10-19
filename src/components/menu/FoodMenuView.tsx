@@ -140,8 +140,8 @@ export const FoodMenuView: React.FC<FoodMenuViewProps> = ({
           )}
         </div>
 
-        {/* Day Selector */}
-        <div className="flex space-x-1.5 overflow-x-auto no-scrollbar pt-3 border-t border-neutral-100 dark:border-neutral-800">
+        {/* Day Selector (7-column 1-tap grid on mobile, flex row on desktop) */}
+        <div className="grid grid-cols-7 gap-1 sm:flex sm:space-x-1.5 sm:overflow-x-auto no-scrollbar pt-3 border-t border-neutral-100 dark:border-neutral-800">
           {days.map((day) => {
             const isSelected = selectedDay === day;
             const isToday = currentDay.toLowerCase() === day.toLowerCase();
@@ -151,13 +151,14 @@ export const FoodMenuView: React.FC<FoodMenuViewProps> = ({
                 key={day}
                 type="button"
                 onClick={() => setSelectedDay(day)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`px-1 sm:px-3.5 py-2 min-h-[38px] rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 ${
                   isSelected
                     ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 shadow-2xs'
                     : 'bg-neutral-50 dark:bg-neutral-800/40 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
                 }`}
               >
-                <span>{day}</span>
+                <span className="sm:hidden">{day.slice(0, 3)}</span>
+                <span className="hidden sm:inline">{day}</span>
                 {isToday && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
               </button>
             );

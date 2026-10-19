@@ -23,16 +23,17 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onToggleStatus, onDele
     <motion.div
       layout
       drag="x"
+      dragDirectionLock
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={0.15}
       onDragEnd={(_, info) => {
-        if (Math.abs(info.offset.x) > 60) {
+        if (Math.abs(info.offset.x) > 65) {
           onToggleStatus(task.id);
         }
       }}
       whileTap={{ scale: 0.99 }}
       transition={{ type: 'spring', stiffness: 350, damping: 32, mass: 0.9 }}
-      className={`group relative rounded-xl p-3.5 sm:p-4 transition-colors duration-150 border select-none will-change-transform transform-gpu ${
+      className={`group relative rounded-xl p-3.5 sm:p-4 transition-colors duration-150 border select-none touch-pan-y will-change-transform transform-gpu ${
         isCompleted
           ? 'bg-neutral-50/60 dark:bg-neutral-900/40 border-neutral-200/60 dark:border-neutral-800/60'
           : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700 shadow-2xs'

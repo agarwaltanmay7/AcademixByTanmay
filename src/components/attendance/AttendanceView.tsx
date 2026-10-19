@@ -441,46 +441,50 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
               {/* Counters */}
               <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-neutral-100 dark:border-neutral-800/80">
-                <div className="flex items-center justify-between bg-neutral-50 dark:bg-neutral-950 rounded-xl px-3 py-2 border border-neutral-200/60 dark:border-neutral-800">
+                <div className="flex items-center justify-between bg-neutral-50 dark:bg-neutral-950 rounded-xl px-2.5 sm:px-3 py-2 border border-neutral-200/60 dark:border-neutral-800">
                   <span className="text-[11px] text-neutral-500 font-medium">Attended</span>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => updateAttendance(record.subjectName, 'attended', -1)}
-                      className="p-1 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors cursor-pointer"
+                      aria-label={`Decrease attended classes for ${record.subjectName}`}
+                      className="w-8 h-8 sm:w-7 sm:h-7 flex items-center justify-center rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200/70 dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 transition-all cursor-pointer active:scale-90 shadow-2xs"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
-                    <span className="text-sm font-bold font-mono tabular-nums w-5 text-center">
+                    <span className="text-sm font-bold font-mono tabular-nums w-6 text-center">
                       {record.attendedClasses}
                     </span>
                     <button
                       type="button"
                       onClick={() => updateAttendance(record.subjectName, 'attended', 1)}
-                      className="p-1 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors cursor-pointer"
+                      aria-label={`Increase attended classes for ${record.subjectName}`}
+                      className="w-8 h-8 sm:w-7 sm:h-7 flex items-center justify-center rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200/70 dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 transition-all cursor-pointer active:scale-90 shadow-2xs"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between bg-neutral-50 dark:bg-neutral-950 rounded-xl px-3 py-2 border border-neutral-200/60 dark:border-neutral-800">
+                <div className="flex items-center justify-between bg-neutral-50 dark:bg-neutral-950 rounded-xl px-2.5 sm:px-3 py-2 border border-neutral-200/60 dark:border-neutral-800">
                   <span className="text-[11px] text-neutral-500 font-medium">Total</span>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => updateAttendance(record.subjectName, 'total', -1)}
-                      className="p-1 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors cursor-pointer"
+                      aria-label={`Decrease total classes for ${record.subjectName}`}
+                      className="w-8 h-8 sm:w-7 sm:h-7 flex items-center justify-center rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200/70 dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 transition-all cursor-pointer active:scale-90 shadow-2xs"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
-                    <span className="text-sm font-bold font-mono tabular-nums w-5 text-center">
+                    <span className="text-sm font-bold font-mono tabular-nums w-6 text-center">
                       {record.totalClasses}
                     </span>
                     <button
                       type="button"
                       onClick={() => updateAttendance(record.subjectName, 'total', 1)}
-                      className="p-1 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors cursor-pointer"
+                      aria-label={`Increase total classes for ${record.subjectName}`}
+                      className="w-8 h-8 sm:w-7 sm:h-7 flex items-center justify-center rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200/70 dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 transition-all cursor-pointer active:scale-90 shadow-2xs"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>

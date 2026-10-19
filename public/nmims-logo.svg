@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 285" fill="none">
+  <defs>
+    <!-- Clip path for the lower-left striped quadrant of the shield -->
+    <clipPath id="nmims-lower-left-clip">
+      <path d="M91 163 H147 V213 C124 206 103 189 91 163 Z" />
+    </clipPath>
+    <!-- Arc path for "Deemed to be UNIVERSITY" -->
+    <path id="nmims-bottom-arc" d="M 36,184 A 118,108 0 0,0 264,184" />
+  </defs>
+
+  <!-- Outer Shield Frame (Left & Right Arms) -->
+  <path
+    d="M 113 22 H 64 C 42 22 28 36 30 58 L 44 176"
+    stroke="#58595B"
+    stroke-width="6.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M 187 22 H 236 C 258 22 272 36 270 58 L 256 176"
+    stroke="#58595B"
+    stroke-width="6.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Top "SVKM'S" -->
+  <text
+    x="150"
+    y="27"
+    text-anchor="middle"
+    fill="#231F20"
+    font-family="Georgia, 'Times New Roman', Times, serif"
+    font-size="16.5"
+    font-weight="700"
+    letter-spacing="0.8"
+  >
+    SVKM’S
+  </text>
+
+  <!-- Main "NMIMS" Wordmark -->
+  <text
+    x="150"
+    y="67"
+    text-anchor="middle"
+    fill="#111111"
+    font-family="Georgia, 'Times New Roman', Times, serif"
+    font-size="39"
+    font-weight="700"
+    letter-spacing="1.5"
+  >
+    NMIMS
+  </text>
+
+  <!-- Inner Shield: Top-Left Quadrant -->
+  <path
+    d="M 102 77 H 147 V 157 H 86 V 95 C 86 84 93 77 102 77 Z"
+    fill="#58595B"
+  />
+
+  <!-- Inner Shield: Top-Right Quadrant with iconic S-curve negative space -->
+  <path
+    d="M 153 77 H 198 C 207 77 214 84 214 95 V 126 C 214 118 206 112 195 106 C 181 98 175 88 175 77 H 153 Z"
+    fill="#58595B"
+  />
+  <path
+    d="M 153 77 H 198 C 207 77 214 84 214 95 V 135 C 214 144 212 151 209 157 H 203 C 206 150 208 143 208 135 C 208 122 197 115 184 107 C 169 98 160 89 158 77 Z"
+    fill="#58595B"
+  />
+
+  <!-- Inner Shield: Bottom-Left Quadrant (3 Horizontal Black Bars) -->
+  <g clip-path="url(#nmims-lower-left-clip)">
+    <rect x="85" y="163" width="65" height="11" fill="#0B0B0B" />
+    <rect x="85" y="180" width="65" height="11" fill="#0B0B0B" />
+    <rect x="85" y="197" width="65" height="14" fill="#0B0B0B" />
+  </g>
+
+  <!-- Inner Shield: Bottom-Right Quadrant (Crimson Red) -->
+  <path
+    d="M 153 163 H 209 C 197 189 176 206 153 213 V 163 Z"
+    fill="#C8102E"
+  />
+
+  <!-- Laurel Wreath (Left Branch) -->
+  <g fill="#58595B">
+    <path
+      d="M 81 163 C 92 194 117 215 154 224"
+      stroke="#58595B"
+      stroke-width="2.2"
+      stroke-linecap="round"
+      fill="none"
+    />
+    <!-- Outer & Inner Leaves Left -->
+    <path d="M 81 162 C 77 167 78 173 84 175 C 85 169 84 164 81 162 Z" />
+    <path d="M 88 166 C 89 171 87 176 83 177 C 82 172 84 168 88 166 Z" />
+    <path d="M 85 176 C 81 181 83 187 90 189 C 90 183 89 178 85 176 Z" />
+    <path d="M 94 179 C 95 184 93 189 89 190 C 88 185 90 181 94 179 Z" />
+    <path d="M 93 190 C 89 195 92 201 99 202 C 99 196 97 192 93 190 Z" />
+    <path d="M 103 191 C 105 196 103 201 98 202 C 97 197 99 193 103 191 Z" />
+    <path d="M 104 202 C 101 207 105 212 112 213 C 111 207 108 203 104 202 Z" />
+    <path d="M 115 201 C 117 206 115 211 110 212 C 109 207 111 203 115 201 Z" />
+    <path d="M 118 211 C 116 216 121 220 128 220 C 126 215 123 212 118 211 Z" />
+    <path d="M 129 209 C 131 214 129 218 124 220 C 123 215 125 211 129 209 Z" />
+    <path d="M 134 217 C 133 221 138 224 145 223 C 142 219 139 217 134 217 Z" />
+  </g>
+
+  <!-- Laurel Wreath (Right Branch) -->
+  <g fill="#58595B">
+    <path
+      d="M 219 163 C 208 194 183 215 146 224"
+      stroke="#58595B"
+      stroke-width="2.2"
+      stroke-linecap="round"
+      fill="none"
+    />
+    <!-- Outer & Inner Leaves Right -->
+    <path d="M 219 162 C 223 167 222 173 216 175 C 215 169 216 164 219 162 Z" />
+    <path d="M 212 166 C 211 171 213 176 217 177 C 218 172 216 168 212 166 Z" />
+    <path d="M 215 176 C 219 181 217 187 210 189 C 210 183 211 178 215 176 Z" />
+    <path d="M 206 179 C 205 184 207 189 211 190 C 212 185 210 181 206 179 Z" />
+    <path d="M 207 190 C 211 195 208 201 201 202 C 201 196 203 192 207 190 Z" />
+    <path d="M 197 191 C 195 196 197 201 202 202 C 203 197 201 193 197 191 Z" />
+    <path d="M 196 202 C 199 207 195 212 188 213 C 189 207 192 203 196 202 Z" />
+    <path d="M 185 201 C 183 206 185 211 190 212 C 191 207 189 203 185 201 Z" />
+    <path d="M 182 211 C 184 216 179 220 172 220 C 174 215 177 212 182 211 Z" />
+    <path d="M 171 209 C 169 214 171 218 176 220 C 177 215 175 211 171 209 Z" />
+    <path d="M 166 217 C 167 221 162 224 155 223 C 158 219 161 217 166 217 Z" />
+  </g>
+
+  <!-- Bottom Curved Motto: "Deemed to be UNIVERSITY" -->
+  <text
+    fill="#181818"
+    font-family="Georgia, 'Times New Roman', Times, serif"
+    font-size="22.5"
+    letter-spacing="0.6"
+  >
+    <textPath href="#nmims-bottom-arc" startOffset="50%" text-anchor="middle">
+      <tspan font-weight="500">Deemed to be </tspan>
+      <tspan font-weight="700" font-size="21.5" letter-spacing="1.1">UNIVERSITY</tspan>
+    </textPath>
+  </text>
+</svg>

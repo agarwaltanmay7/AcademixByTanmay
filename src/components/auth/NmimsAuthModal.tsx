@@ -20,6 +20,7 @@ import { AcademicYear, NmimsVerifiedUser, AuthorizedUserRecord } from '../../typ
 import { isNmimsEmail, extractNameFromNmimsEmail, detectRoleFromEmail, validateNmimsEmailWithRoster } from '../../utils/nmimsAuth';
 import { signInAdminWithGoogle, signOutAdmin } from '../../services/firebase';
 import { sharedDataService } from '../../services/dataService';
+import { NmimsLogo } from '../common/NmimsLogo';
 
 interface NmimsAuthModalProps {
   isOpen: boolean;
@@ -205,9 +206,7 @@ export const NmimsAuthModal: React.FC<NmimsAuthModalProps> = ({
 
             <div className="flex items-start justify-between relative z-10">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-white shadow-inner">
-                  <School className="w-6 h-6 text-blue-300" />
-                </div>
+                <NmimsLogo className="w-11 h-11" />
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="text-lg font-bold tracking-tight">

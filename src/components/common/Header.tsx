@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Settings, Sun, Moon, Clock, RefreshCw, Bell, Siren } from 'lucide-react';
 import { Division } from '../../config/appConfig';
 import { TimePeriod } from '../../types';
+import { NmimsLogo } from './NmimsLogo';
 
 interface HeaderProps {
   currentDateFormatted: string;
@@ -39,7 +40,6 @@ export const Header: React.FC<HeaderProps> = ({
   autoRefreshEnabled = true,
   autoRefreshInterval = 60,
   isRefreshing = false,
-  lastRefreshedAt,
   classNotificationsEnabled = true,
   onManualRefresh,
   onOpenSettings,
@@ -77,47 +77,96 @@ export const Header: React.FC<HeaderProps> = ({
     : 'TA';
 
   return (
-    <header className={`sticky top-0 z-40 w-full transition-all duration-500 pt-safe ${isScrolled ? 'backdrop-blur-3xl bg-white/70 dark:bg-neutral-950/70 border-b border-neutral-200/50 dark:border-neutral-800/50 shadow-sm' : 'backdrop-blur-none bg-transparent border-b border-transparent shadow-none'}`}>
-      <div className={`max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 pl-safe pr-safe transition-all duration-500 ${isScrolled ? 'h-12 sm:h-14 py-2' : 'h-16 sm:h-20 py-4'}`}>
-        {/* Zone 1: Brand title & student badge */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink">
+    <header
+      className={`sticky top-0 z-40 w-full transition-all duration-300 pt-safe backdrop-blur-2xl bg-white/85 dark:bg-neutral-950/85 border-b border-neutral-200/60 dark:border-neutral-800/60 ${
+        isScrolled
+          ? 'shadow-xs'
+          : 'sm:backdrop-blur-none sm:bg-transparent sm:border-transparent sm:shadow-none'
+      }`}
+    >
+      <div
+        className={`max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 pl-safe pr-safe h-14 transition-all duration-300 ${
+          isScrolled ? 'sm:h-14 sm:py-2' : 'sm:h-20 sm:py-4'
+        }`}
+      >
+        {/* Zone 1: NMIMS Crest, Brand title & student division/group */}
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
+          <NmimsLogo
+            className={`w-8 h-8 transition-all duration-300 ${
+              isScrolled ? 'sm:w-9 sm:h-9' : 'sm:w-11 sm:h-11'
+            }`}
+          />
+
           <button
             onClick={onOpenSettings}
             title="Open Student Profile & Settings"
-            className={`rounded-xl bg-neutral-950 dark:bg-white text-white dark:text-neutral-950 flex items-center justify-center font-bold text-xs shrink-0 cursor-pointer shadow-2xs hover:scale-105 active:scale-95 transition-all duration-500 ${isScrolled ? 'w-9 h-9 opacity-90' : 'w-11 h-11 opacity-100'}`}
+            className={`hidden sm:flex rounded-xl bg-neutral-950 dark:bg-white text-white dark:text-neutral-950 items-center justify-center font-bold text-xs shrink-0 cursor-pointer shadow-2xs hover:scale-105 active:scale-95 transition-all duration-300 ${
+              isScrolled ? 'w-9 h-9 opacity-90' : 'w-11 h-11 opacity-100'
+            }`}
           >
             {studentInitials}
           </button>
 
           <div className="flex flex-col min-w-0 justify-center">
             <div className="flex items-baseline gap-2">
-              <span className={`font-extrabold tracking-tight text-neutral-950 dark:text-neutral-50 font-display transition-all duration-500 ${isScrolled ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'}`}>
+              <span
+                className={`font-extrabold tracking-tight text-neutral-950 dark:text-neutral-50 font-display leading-none transition-all duration-300 text-base ${
+                  isScrolled ? 'sm:text-xl' : 'sm:text-2xl'
+                }`}
+              >
                 AcadeMIX
               </span>
-              <span className={`hidden sm:inline-block font-medium text-neutral-500 dark:text-neutral-400 transition-all duration-500 ${isScrolled ? 'text-[10px] opacity-0 -translate-y-2 absolute' : 'text-xs opacity-100 translate-y-0 relative'}`}>
+              <span
+                className={`hidden sm:inline-block font-medium text-neutral-500 dark:text-neutral-400 transition-all duration-300 ${
+                  isScrolled
+                    ? 'text-[10px] opacity-0 -translate-y-2 absolute'
+                    : 'text-xs opacity-100 translate-y-0 relative'
+                }`}
+              >
                 NMIMS Hyderabad{nmimsEmail ? ' · Verified' : ''}
               </span>
             </div>
+
             {division && group ? (
               <button
                 onClick={onOpenSettings}
                 title="Click to view or switch your Division, Group, or Student Name"
-                className={`text-xs font-medium text-neutral-500 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white truncate flex items-center gap-1.5 transition-all duration-500 cursor-pointer text-left ${isScrolled ? 'h-0 opacity-0 overflow-hidden' : 'h-auto opacity-100 mt-0.5'}`}
+                className={`text-[11px] sm:text-xs font-medium text-neutral-500 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white truncate flex items-center gap-1 transition-all duration-300 cursor-pointer text-left mt-0.5 ${
+                  isScrolled ? 'sm:h-0 sm:opacity-0 sm:overflow-hidden sm:mt-0' : 'sm:h-auto sm:opacity-100'
+                }`}
               >
-                <span className="truncate">Division {division} · {group}</span>
-                <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">·</span>
-                <span className="text-[11px] text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 underline underline-offset-2 shrink-0">Switch</span>
+                <span className="truncate font-semibold text-neutral-700 dark:text-neutral-300">
+                  Div {division} · {group}
+                </span>
+                <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+                  ·
+                </span>
+                <span className="text-[10px] sm:text-[11px] text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 underline underline-offset-2 shrink-0">
+                  Switch
+                </span>
               </button>
             ) : null}
           </div>
         </div>
 
         {/* Zone 2: Middle contextual time & live status (Desktop only - Unboxed Typography) */}
-        <div className={`hidden md:flex items-center gap-2.5 text-xs text-neutral-500 dark:text-neutral-400 transition-opacity duration-300 ${isScrolled ? 'opacity-75' : 'opacity-100'}`}>
-          <span className="font-medium text-neutral-800 dark:text-neutral-200">{currentDateFormatted}</span>
-          <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">·</span>
-          <span className="tabular-nums font-mono font-medium text-neutral-800 dark:text-neutral-200">{currentTimeString} IST</span>
-          <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">·</span>
+        <div
+          className={`hidden md:flex items-center gap-2.5 text-xs text-neutral-500 dark:text-neutral-400 transition-opacity duration-300 ${
+            isScrolled ? 'opacity-75' : 'opacity-100'
+          }`}
+        >
+          <span className="font-medium text-neutral-800 dark:text-neutral-200">
+            {currentDateFormatted}
+          </span>
+          <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+            ·
+          </span>
+          <span className="tabular-nums font-mono font-medium text-neutral-800 dark:text-neutral-200">
+            {currentTimeString} IST
+          </span>
+          <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+            ·
+          </span>
           <span className="inline-flex items-center gap-1.5 font-medium text-neutral-600 dark:text-neutral-300">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
             <span>{periodLabels[activePeriod]}</span>
@@ -133,9 +182,9 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onOpenSos}
               title="24x7 Campus SOS & Emergency Direct Dial"
               aria-label="SOS Emergency"
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-95"
+              className="inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 h-9 sm:h-9 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-95"
             >
-              <Siren className="w-3.5 h-3.5 animate-pulse" />
+              <Siren className="w-3.5 h-3.5 animate-pulse shrink-0" />
               <span>SOS</span>
             </button>
           )}
@@ -145,10 +194,10 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={onToggleTimeSimulator}
               title="Day Phase Preview active. Click to cycle or return to Live Campus Time"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-semibold cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 px-2 sm:px-2.5 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-semibold cursor-pointer transition-colors"
             >
-              <Clock className="w-3.5 h-3.5" />
-              <span>Preview: {periodLabels[activePeriod]}</span>
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Preview: {periodLabels[activePeriod]}</span>
             </button>
           )}
 
@@ -157,7 +206,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={onManualRefresh}
               disabled={isRefreshing}
-              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer hover:scale-102 active:scale-95 disabled:opacity-60 ${
+              className={`inline-flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer active:scale-95 disabled:opacity-60 ${
                 isRefreshing
                   ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
                   : autoRefreshEnabled
@@ -166,8 +215,8 @@ export const Header: React.FC<HeaderProps> = ({
               }`}
               title={
                 autoRefreshEnabled
-                  ? `Auto-Refresh active (every ${autoRefreshInterval}s) · Click to refresh now · Personal tasks & attendance are 100% preserved`
-                  : 'Auto-Refresh paused · Click to refresh now · Tasks & attendance intact'
+                  ? `Auto-Refresh active (every ${autoRefreshInterval}s) · Click to refresh now`
+                  : 'Auto-Refresh paused · Click to refresh now'
               }
               aria-label="Refresh App Data"
             >
@@ -181,17 +230,17 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
               {autoRefreshEnabled && (
                 <span
-                  className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"
+                  className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"
                   title="Auto-refresh heartbeat active"
                 />
               )}
             </button>
           )}
 
-          {/* Class 20-min Reminder Bell */}
+          {/* Class 20-min Reminder Bell (Desktop/Tablet - accessible in Settings on mobile) */}
           <button
             onClick={onToggleClassReminderClick || onOpenSettings}
-            className={`w-10 h-10 relative flex items-center justify-center rounded-xl transition-all cursor-pointer active:scale-95 ${
+            className={`hidden sm:flex w-9 h-9 sm:w-10 sm:h-10 relative items-center justify-center rounded-xl transition-all cursor-pointer active:scale-95 ${
               classNotificationsEnabled
                 ? 'text-amber-600 dark:text-amber-400 hover:bg-amber-500/10'
                 : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800'
@@ -205,14 +254,14 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Bell className="w-4 h-4" />
             {classNotificationsEnabled && (
-              <span className="absolute top-2.5 right-2.5 w-1.5 h-1.5 rounded-full bg-amber-500" />
+              <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-amber-500" />
             )}
           </button>
 
           {/* Quick theme toggle */}
           <button
             onClick={onToggleTheme}
-            className="w-10 h-10 flex items-center justify-center rounded-xl text-neutral-700 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-neutral-50 hover:bg-neutral-100 dark:hover:bg-neutral-800 active:scale-95 transition-all cursor-pointer"
+            className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl text-neutral-700 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-neutral-50 hover:bg-neutral-100 dark:hover:bg-neutral-800 active:scale-95 transition-all cursor-pointer"
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             aria-label="Toggle Theme"
           >
@@ -226,7 +275,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Settings modal trigger */}
           <button
             onClick={onOpenSettings}
-            className="w-10 h-10 flex items-center justify-center rounded-xl text-neutral-700 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-neutral-50 hover:bg-neutral-100 dark:hover:bg-neutral-800 active:scale-95 transition-all cursor-pointer"
+            className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl text-neutral-700 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-neutral-50 hover:bg-neutral-100 dark:hover:bg-neutral-800 active:scale-95 transition-all cursor-pointer"
             title="Settings & Preferences"
             aria-label="Settings"
           >

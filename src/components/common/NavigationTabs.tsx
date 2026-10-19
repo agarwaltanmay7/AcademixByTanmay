@@ -11,6 +11,7 @@ import {
   Target,
   Briefcase
 } from 'lucide-react';
+import { triggerHaptic } from '../../utils/haptics';
 
 export type TabId =
   | 'today'
@@ -46,6 +47,7 @@ interface PillarConfig {
   subTabs?: {
     id: TabId;
     label: string;
+    mobileLabel: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
   }[];
@@ -73,9 +75,24 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
       memberTabs: ['timetable', 'attendance', 'exams'],
       icon: CalendarDays,
       subTabs: [
-        { id: 'timetable', label: 'Weekly Timetable', icon: CalendarDays },
-        { id: 'attendance', label: 'Attendance Tracker', icon: Target },
-        { id: 'exams', label: 'Exams, Holidays & Events', icon: Award }
+        {
+          id: 'timetable',
+          label: 'Weekly Timetable',
+          mobileLabel: 'Timetable',
+          icon: CalendarDays
+        },
+        {
+          id: 'attendance',
+          label: 'Attendance Tracker',
+          mobileLabel: 'Attendance',
+          icon: Target
+        },
+        {
+          id: 'exams',
+          label: 'Exams, Holidays & Events',
+          mobileLabel: 'Exams & Events',
+          icon: Award
+        }
       ]
     },
     {
@@ -90,10 +107,16 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
         {
           id: 'tasks',
           label: 'Pre-reads & Tasks',
+          mobileLabel: 'Tasks',
           icon: CheckSquare,
           badge: pendingTasksCount > 0 ? pendingTasksCount : undefined
         },
-        { id: 'group', label: 'My Group Roster', icon: Users }
+        {
+          id: 'group',
+          label: 'My Group Roster',
+          mobileLabel: 'My Group',
+          icon: Users
+        }
       ]
     },
     {
@@ -112,8 +135,18 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
       memberTabs: ['menu', 'directory'],
       icon: UtensilsCrossed,
       subTabs: [
-        { id: 'menu', label: 'Dining Hall Menu', icon: UtensilsCrossed },
-        { id: 'directory', label: 'Directory & Portals', icon: BookOpen }
+        {
+          id: 'menu',
+          label: 'Dining Hall Menu',
+          mobileLabel: 'Dining Menu',
+          icon: UtensilsCrossed
+        },
+        {
+          id: 'directory',
+          label: 'Directory & Portals',
+          mobileLabel: 'Directory',
+          icon: BookOpen
+        }
       ]
     }
   ];
@@ -211,26 +244,34 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
 
       {/* ======================================================== */}
       {/* 2. MOBILE SUB-PILLAR SEGMENTED BAR (md:hidden)            */}
-      {/* Instant 1-tap switching within Academics, Tasks, Campus   */}
+      {/* Flush sticky top-14 under mobile header; fits 360px width */}
       {/* ======================================================== */}
       {activePillar.subTabs && (
-        <div className="md:hidden sticky top-12 z-30 bg-white/85 dark:bg-neutral-950/85 backdrop-blur-xl px-3 py-2 border-b border-neutral-200/60 dark:border-neutral-800/60">
-          <div className="flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-900 rounded-xl border border-neutral-200/60 dark:border-neutral-800 overflow-x-auto no-scrollbar">
+        <div className="md:hidden sticky top-14 z-30 bg-white/90 dark:bg-neutral-950/90 backdrop-blur-xl px-3 py-1.5 border-b border-neutral-200/60 dark:border-neutral-800/60">
+          <div className="grid grid-flow-col auto-cols-fr gap-1 p-1 bg-neutral-100 dark:bg-neutral-900 rounded-xl border border-neutral-200/60 dark:border-neutral-800">
             {activePillar.subTabs.map((sub) => {
               const SubIcon = sub.icon;
               const isSubActive = activeTab === sub.id;
               return (
                 <button
                   key={sub.id}
-                  onClick={() => onTabChange(sub.id)}
-                  className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer min-h-[34px] ${
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onTabChange(sub.id);
+                  }}
+                  className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer min-h-[36px] ${
                     isSubActive
                       ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-2xs'
                       : 'text-neutral-500 dark:text-neutral-400'
                   }`}
                 >
                   <SubIcon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{sub.label}</span>
+                  <span className="truncate">{sub.mobileLabel}</span>
+                  {sub.badge !== undefined && (
+                    <span className="font-mono tabular-nums text-[10px] text-amber-600 dark:text-amber-400">
+                      ({sub.badge})
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -240,13 +281,13 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
 
       {/* ======================================================== */}
       {/* 3. MOBILE FIXED 5-PILLAR BOTTOM TAB BAR (md:hidden)       */}
-      {/* Direct 1-tap access to all 5 pillars without a More sheet */}
+      {/* Edge-to-edge native dock with generous 56px thumb targets */}
       {/* ======================================================== */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed z-40 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] left-3 right-3 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-2xl border border-neutral-200/70 dark:border-neutral-800 rounded-2xl shadow-xl transition-colors"
+        className="md:hidden fixed z-40 bottom-0 left-0 right-0 pb-[env(safe-area-inset-bottom,0px)] bg-white/95 dark:bg-neutral-950/95 backdrop-blur-2xl border-t border-neutral-200/80 dark:border-neutral-800/80 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] transition-colors"
       >
-        <div className="grid grid-cols-5 h-14 items-center px-1">
+        <div className="grid grid-cols-5 h-15 items-center px-1 max-w-lg mx-auto">
           {pillars.map((pillar) => {
             const Icon = pillar.icon;
             const isActive = activePillar.id === pillar.id;
@@ -255,32 +296,46 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
               <button
                 key={pillar.id}
                 onClick={() => {
+                  triggerHaptic('light');
                   if (!pillar.memberTabs.includes(activeTab)) {
+                    onTabChange(pillar.defaultTab);
+                  } else if (pillar.defaultTab !== activeTab) {
                     onTabChange(pillar.defaultTab);
                   }
                 }}
-                className={`relative flex flex-col items-center justify-center h-full w-full py-1 cursor-pointer select-none transition-colors ${
+                className={`relative flex flex-col items-center justify-center h-full w-full py-1.5 cursor-pointer select-none transition-colors active:scale-95 ${
                   isActive
                     ? 'text-neutral-950 dark:text-white font-bold'
                     : 'text-neutral-400 hover:text-neutral-700 dark:text-neutral-500 dark:hover:text-neutral-300'
                 }`}
               >
-                <div className="relative">
-                  <Icon className={`w-4 h-4 transition-transform ${isActive ? 'scale-110' : ''}`} />
+                <div
+                  className={`relative flex items-center justify-center w-9 h-6 rounded-full transition-colors ${
+                    isActive
+                      ? 'bg-neutral-950/8 dark:bg-white/12'
+                      : 'bg-transparent'
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 transition-transform ${
+                      isActive ? 'scale-105 stroke-[2.4]' : ''
+                    }`}
+                  />
                   {pillar.badge !== undefined && (
-                    <span className="absolute -top-1.5 -right-2.5 font-mono tabular-nums text-[9px] font-bold text-amber-600 dark:text-amber-400">
+                    <span className="absolute -top-1 -right-1.5 font-mono tabular-nums text-[9px] font-bold px-1 rounded-full bg-amber-500 text-neutral-950">
                       {pillar.badge > 9 ? '9+' : pillar.badge}
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] tracking-tight mt-1">
+                <span className="text-[10px] tracking-tight mt-0.5 leading-tight">
                   {pillar.shortLabel}
                 </span>
 
                 {isActive && (
                   <motion.div
-                    layoutId="mobileActiveTabDot"
-                    className="absolute bottom-1 w-4 h-0.5 rounded-full bg-neutral-950 dark:bg-white"
+                    layoutId="mobileBottomPillarDot"
+                    className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-0.5 rounded-full bg-neutral-950 dark:bg-white"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                   />
                 )}
               </button>

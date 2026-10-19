@@ -66,6 +66,7 @@ import { notificationService, InAppClassAlert } from './services/notificationSer
 
 // Components
 import { Header } from './components/common/Header';
+import { NmimsLogo } from './components/common/NmimsLogo';
 import { UpcomingClassAlertBanner } from './components/common/UpcomingClassAlertBanner';
 import { NavigationTabs, TabId } from './components/common/NavigationTabs';
 import { LandingPage } from './components/landing/LandingPage';
@@ -847,18 +848,21 @@ export default function App() {
       </main>
 
       {/* Bottom Footer with Made by Tanmay Agarwal (Div E) & Support AcademiX */}
-      <footer className="w-full border-t border-neutral-200/40 dark:border-neutral-800/40 bg-white/50 dark:bg-neutral-950/50 backdrop-blur-xl py-4 text-xs text-neutral-500 dark:text-neutral-400 mb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:mb-0">
+      <footer className="w-full border-t border-neutral-200/40 dark:border-neutral-800/40 bg-white/50 dark:bg-neutral-950/50 backdrop-blur-xl py-4 text-xs text-neutral-500 dark:text-neutral-400 mb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:mb-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left pl-safe pr-safe">
           <div className="flex flex-col sm:flex-row items-center gap-2">
-            <a
-              href="https://www.linkedin.com/in/agarwaltanmay7"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-neutral-900 dark:text-neutral-100 hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2 transition-colors cursor-pointer"
-              title="Connect with Tanmay Agarwal on LinkedIn"
-            >
-              Made by Tanmay Agarwal (Div E) ↗
-            </a>
+            <div className="flex items-center gap-2">
+              <NmimsLogo className="w-6 h-6 sm:w-7 sm:h-7" />
+              <a
+                href="https://www.linkedin.com/in/agarwaltanmay7"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-neutral-900 dark:text-neutral-100 hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2 transition-colors cursor-pointer"
+                title="Connect with Tanmay Agarwal on LinkedIn"
+              >
+                Made by Tanmay Agarwal (Div E) ↗
+              </a>
+            </div>
             <span className="hidden sm:inline">·</span>
             <span>AcadeMIX · SVKM's NMIMS School of Business Management, Hyderabad</span>
           </div>
