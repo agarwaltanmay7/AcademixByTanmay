@@ -7,12 +7,16 @@ import {
   RefreshCw,
   ExternalLink,
   LayoutList,
-  Grid3X3
+  Grid3X3,
+  DoorOpen,
+  Users
 } from 'lucide-react';
 import { Division, APP_CONFIG } from '../../config/appConfig';
 import { ClassSession, AttendanceRecord } from '../../types';
 import { ClassCard } from '../cards/ClassCard';
 import { getClassStatus } from '../../utils/timeUtils';
+import { computeClassroomAvailability } from '../../utils/campusSpaceUtils';
+import { CampusSpaceFinder } from './CampusSpaceFinder';
 
 interface TimetableViewProps {
   timetable: ClassSession[];
@@ -46,8 +50,17 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
     days.includes(currentDay) ? currentDay : 'Monday'
   );
   const [selectedDivision, setSelectedDivision] = useState<Division>(userDivision);
-  const [viewMode, setViewMode] = useState<'day' | 'week'>('day');
+  const [viewMode, setViewMode] = useState<'day' | 'week' | 'rooms' | 'matcher'>('day');
   const [isSyncing, setIsSyncing] = useState(false);
+
+  const liveFreeRoomsCount = useMemo(() => {
+    const rooms = computeClassroomAvailability(
+      timetable,
+      days.includes(currentDay) ? currentDay : 'Monday',
+      currentTimeString || '10:00'
+    );
+    return rooms.filter((r) => r.isFree).length;
+  }, [timetable, currentDay, currentTimeString]);
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
   const handleManualSync = async () => {
@@ -155,12 +168,12 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
-            {/* Day List vs Week Matrix Toggle */}
+            {/* Day List / Week Matrix / Empty Rooms / Free-Slot Matcher Toggle */}
             <div className="grid grid-cols-2 sm:flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-800 rounded-xl border border-neutral-200/60 dark:border-neutral-700/60">
               <button
                 type="button"
                 onClick={() => setViewMode('day')}
-                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[36px] sm:min-h-0 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1.5 min-h-[36px] sm:min-h-0 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   viewMode === 'day'
                     ? 'bg-white dark:bg-neutral-900 text-neutral-950 dark:text-white shadow-2xs'
                     : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
@@ -172,7 +185,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode('week')}
-                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[36px] sm:min-h-0 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1.5 min-h-[36px] sm:min-h-0 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   viewMode === 'week'
                     ? 'bg-white dark:bg-neutral-900 text-neutral-950 dark:text-white shadow-2xs'
                     : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
@@ -181,28 +194,54 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                 <Grid3X3 className="w-3.5 h-3.5" />
                 <span>Week Matrix</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('rooms')}
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1.5 min-h-[36px] sm:min-h-0 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  viewMode === 'rooms'
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : 'text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200'
+                }`}
+              >
+                <DoorOpen className="w-3.5 h-3.5" />
+                <span>Empty Rooms ({liveFreeRoomsCount})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('matcher')}
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1.5 min-h-[36px] sm:min-h-0 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  viewMode === 'matcher'
+                    ? 'bg-white dark:bg-neutral-900 text-neutral-950 dark:text-white shadow-2xs'
+                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Free-Slot Matcher</span>
+              </button>
             </div>
 
-            {/* Division Selector */}
-            <div className="flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-800 rounded-xl border border-neutral-200/60 dark:border-neutral-700/60">
-              <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 px-2 shrink-0">
-                Div
-              </span>
-              {APP_CONFIG.DIVISIONS.map((div) => (
-                <button
-                  key={div}
-                  type="button"
-                  onClick={() => setSelectedDivision(div)}
-                  className={`flex-1 sm:flex-initial py-2 sm:py-1.5 px-2.5 sm:px-3 min-h-[36px] sm:min-h-0 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
-                    selectedDivision === div
-                      ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 shadow-2xs'
-                      : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
-                  }`}
-                >
-                  {div}
-                </button>
-              ))}
-            </div>
+            {/* Division Selector (for Day & Week modes) */}
+            {(viewMode === 'day' || viewMode === 'week') && (
+              <div className="flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-800 rounded-xl border border-neutral-200/60 dark:border-neutral-700/60">
+                <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 px-2 shrink-0">
+                  Div
+                </span>
+                {APP_CONFIG.DIVISIONS.map((div) => (
+                  <button
+                    key={div}
+                    type="button"
+                    onClick={() => setSelectedDivision(div)}
+                    className={`flex-1 sm:flex-initial py-2 sm:py-1.5 px-2.5 sm:px-3 min-h-[36px] sm:min-h-0 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+                      selectedDivision === div
+                        ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 shadow-2xs'
+                        : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
+                    }`}
+                  >
+                    {div}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -288,8 +327,18 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
         </div>
       )}
 
-      {/* MODE 1: DAY LIST VIEW */}
-      {viewMode === 'day' ? (
+      {/* MODE 3 & 4: EMPTY CLASSROOM FINDER / CROSS-DIVISION FREE-SLOT MATCHER */}
+      {viewMode === 'rooms' || viewMode === 'matcher' ? (
+        <CampusSpaceFinder
+          key={viewMode}
+          timetable={timetable}
+          userDivision={userDivision}
+          currentDay={currentDay}
+          currentTimeString={currentTimeString}
+          initialMode={viewMode}
+          hideModeSwitcher
+        />
+      ) : viewMode === 'day' ? (
         <div className="space-y-3">
           <div className="flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400 px-1 font-medium">
             <span>

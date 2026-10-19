@@ -14,7 +14,9 @@ import {
   Compass,
   Bell,
   Siren,
-  Phone
+  Phone,
+  DoorOpen,
+  Users
 } from 'lucide-react';
 import { Division } from '../../config/appConfig';
 import {
@@ -53,6 +55,9 @@ import { ActivityCard } from '../cards/ActivityCard';
 import { StudyMaterialCard } from '../cards/StudyMaterialCard';
 import { TabId } from '../common/NavigationTabs';
 import { SipPlacementsSection } from './SipPlacementsSection';
+import { computeClassroomAvailability } from '../../utils/campusSpaceUtils';
+import { buildExamCalendarEvent } from '../../utils/calendarExport';
+import { AddToCalendarButton } from '../common/AddToCalendarButton';
 
 interface TimeDashboardProps {
   division: Division;
@@ -241,9 +246,16 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                     {exam.date === dateString ? 'Today' : isUpcoming ? 'Upcoming' : 'Completed'}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 pt-1.5 border-t border-neutral-100 dark:border-neutral-800/80">
-                  <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <span className="truncate">{exam.location}</span>
+                <div className="flex items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400 pt-2 border-t border-neutral-100 dark:border-neutral-800/80">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span className="truncate">{exam.location}</span>
+                  </div>
+                  <AddToCalendarButton
+                    event={buildExamCalendarEvent(exam)}
+                    label="Calendar"
+                    compact
+                  />
                 </div>
               </div>
             );
@@ -361,6 +373,11 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
   };
 
   const pendingTasksCount = tasks.filter((t) => t.status !== 'Completed').length;
+
+  // Compute live free classrooms right now across Div A-E timetable
+  const liveFreeRooms = useMemo(() => {
+    return computeClassroomAvailability(timetable, dayOfWeek, timeString).filter((r) => r.isFree);
+  }, [timetable, dayOfWeek, timeString]);
 
   return (
     <motion.div
@@ -533,11 +550,60 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                 {nextExam.subject} ({nextExam.examName})
               </span>
             </div>
-            <div className="font-mono tabular-nums text-neutral-500 dark:text-neutral-400 shrink-0">
-              {nextExam.date} · {nextExam.startTime}–{nextExam.endTime} · {nextExam.location}
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <span className="font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
+                {nextExam.date} · {nextExam.startTime}–{nextExam.endTime} · {nextExam.location}
+              </span>
+              <AddToCalendarButton
+                event={buildExamCalendarEvent(nextExam)}
+                label="30m Alarm"
+                compact
+              />
             </div>
           </div>
         )}
+
+        {/* LIVE EMPTY CLASSROOMS & CROSS-DIVISION COLLABORATION STRIP */}
+        <div className="mt-4 pt-4 border-t border-neutral-100 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <DoorOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="font-semibold text-neutral-800 dark:text-neutral-200">
+              Empty Rooms Right Now ({liveFreeRooms.length}):
+            </span>
+            <div className="flex flex-wrap items-center gap-1">
+              {liveFreeRooms.slice(0, 5).map((room) => (
+                <span
+                  key={room.roomName}
+                  className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-mono text-[11px] font-bold"
+                  title={room.statusLabel}
+                >
+                  {room.shortCode}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigateTab('timetable')}
+              className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+            >
+              <span>Room Finder →</span>
+            </button>
+            <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+              ·
+            </span>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('group')}
+              className="inline-flex items-center gap-1 font-semibold text-neutral-800 dark:text-neutral-200 hover:underline cursor-pointer"
+            >
+              <Users className="w-3.5 h-3.5 text-neutral-500" />
+              <span>Cross-Div Slot Matcher →</span>
+            </button>
+          </div>
+        </div>
       </section>
 
       {/* 2. DYNAMIC TIME-BASED WORKSPACE (Flattened Single-Elevation Sections) */}

@@ -1,0 +1,285 @@
+import { ClassSession, ClubActivity, Examination, PlacementCompany } from '../types';
+
+export interface CalendarEventInput {
+  title: string;
+  description: string;
+  location: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** HH:mm (24h) */
+  startTime: string;
+  /** HH:mm (24h) */
+  endTime: string;
+  /** Minutes before start for native VALARM reminder (default 30) */
+  reminderMinutesBefore?: number;
+}
+
+/**
+ * Normalizes a time string like '09:30', '17:30 - 19:00', '10:00 AM', etc. into HH:mm (24h).
+ */
+export function parseTimeRange(
+  rawTime?: string,
+  fallbackStart = '10:00',
+  fallbackEnd = '11:30'
+): { startTime: string; endTime: string } {
+  if (!rawTime || !rawTime.trim()) {
+    return { startTime: fallbackStart, endTime: fallbackEnd };
+  }
+
+  const parseSingleTime = (part: string, defaultVal: string): string => {
+    const clean = part.trim().toUpperCase();
+    const match = clean.match(/(\d{1,2})[:.](\d{2})\s*(AM|PM)?/);
+    if (!match) {
+      const hourOnly = clean.match(/(\d{1,2})\s*(AM|PM)/);
+      if (hourOnly) {
+        let h = parseInt(hourOnly[1], 10);
+        const mer = hourOnly[2];
+        if (mer === 'PM' && h < 12) h += 12;
+        if (mer === 'AM' && h === 12) h = 0;
+        return `${String(h).padStart(2, '0')}:00`;
+      }
+      return defaultVal;
+    }
+    let hours = parseInt(match[1], 10);
+    const minutes = parseInt(match[2], 10);
+    const meridiem = match[3];
+
+    if (meridiem === 'PM' && hours < 12) hours += 12;
+    if (meridiem === 'AM' && hours === 12) hours = 0;
+
+    return `${String(Math.min(23, Math.max(0, hours))).padStart(2, '0')}:${String(
+      Math.min(59, Math.max(0, minutes))
+    ).padStart(2, '0')}`;
+  };
+
+  const parts = rawTime.split(/[-–—to]+/i);
+  const start = parseSingleTime(parts[0] || '', fallbackStart);
+
+  if (parts.length > 1 && parts[1].trim()) {
+    const end = parseSingleTime(parts[1], fallbackEnd);
+    return { startTime: start, endTime: end };
+  }
+
+  // Add 90 minutes to start time if no end time provided
+  const [sH, sM] = start.split(':').map((n) => parseInt(n, 10) || 0);
+  const totalEndMins = Math.min(23 * 60 + 59, sH * 60 + sM + 90);
+  const eH = Math.floor(totalEndMins / 60);
+  const eM = totalEndMins % 60;
+  return {
+    startTime: start,
+    endTime: `${String(eH).padStart(2, '0')}:${String(eM).padStart(2, '0')}`
+  };
+}
+
+/**
+ * Resolves the next occurrence YYYY-MM-DD for a given weekday name ('Monday', 'Tuesday', etc.)
+ */
+export function getNextDateForDayName(dayName: string): string {
+  const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  const targetIdx = days.indexOf(dayName.trim().toLowerCase());
+  const now = new Date();
+  if (targetIdx === -1) {
+    return now.toISOString().split('T')[0];
+  }
+  const currentIdx = now.getDay();
+  let diff = targetIdx - currentIdx;
+  if (diff < 0) diff += 7;
+  const targetDate = new Date(now.getTime() + diff * 86400000);
+  const y = targetDate.getFullYear();
+  const m = String(targetDate.getMonth() + 1).padStart(2, '0');
+  const d = String(targetDate.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Formats YYYY-MM-DD and HH:mm (Asia/Kolkata IST +05:30) into UTC YYYYMMDDTHHMMSSZ
+ */
+function toUtcCalendarTimestamp(dateStr: string, timeStr: string): string {
+  try {
+    const cleanDate = dateStr.trim();
+    const cleanTime = (timeStr || '10:00').trim().slice(0, 5);
+    const isoWithIst = `${cleanDate}T${cleanTime}:00+05:30`;
+    const parsed = new Date(isoWithIst);
+    if (isNaN(parsed.getTime())) {
+      throw new Error('Invalid date');
+    }
+    return parsed.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  } catch {
+    const fallback = new Date();
+    return fallback.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  }
+}
+
+/**
+ * Generates a Google Calendar template URL (pre-filled with IST timezone and event details).
+ */
+export function getGoogleCalendarUrl(event: CalendarEventInput): string {
+  const startUtc = toUtcCalendarTimestamp(event.date, event.startTime);
+  const endUtc = toUtcCalendarTimestamp(event.date, event.endTime);
+  const reminderNote = `\n\n⏰ Reminder: Report 30 minutes prior (${event.startTime} IST) · Exported via AcadeMIX NMIMS Hyderabad`;
+
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: event.title,
+    dates: `${startUtc}/${endUtc}`,
+    details: `${event.description}${reminderNote}`,
+    location: event.location || 'NMIMS Hyderabad, Jadcherla Campus',
+    ctz: 'Asia/Kolkata'
+  });
+
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+/**
+ * Generates and downloads an Apple / Outlook / Android native .ics calendar file
+ * with a built-in 30-minute prior VALARM lock-screen notification.
+ */
+export function downloadIcsCalendarFile(event: CalendarEventInput): void {
+  const startUtc = toUtcCalendarTimestamp(event.date, event.startTime);
+  const endUtc = toUtcCalendarTimestamp(event.date, event.endTime);
+  const nowUtc = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const alarmMinutes = event.reminderMinutesBefore ?? 30;
+
+  const escapeIcsText = (str: string) =>
+    (str || '')
+      .replace(/\\/g, '\\\\')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,')
+      .replace(/\r?\n/g, '\\n');
+
+  const uid = `academix-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@nmimshyd.in`;
+
+  const icsLines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//AcadeMIX//NMIMS Hyderabad Student Companion//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${nowUtc}`,
+    `DTSTART:${startUtc}`,
+    `DTEND:${endUtc}`,
+    `SUMMARY:${escapeIcsText(event.title)}`,
+    `DESCRIPTION:${escapeIcsText(
+      `${event.description}\n\nReporting Reminder: ${alarmMinutes} minutes before start time.`
+    )}`,
+    `LOCATION:${escapeIcsText(event.location || 'NMIMS Hyderabad, Jadcherla Campus')}`,
+    'STATUS:CONFIRMED',
+    'BEGIN:VALARM',
+    `TRIGGER:-PT${alarmMinutes}M`,
+    'ACTION:DISPLAY',
+    `DESCRIPTION:Reminder: ${escapeIcsText(event.title)} starts in ${alarmMinutes} minutes (${event.location})`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ];
+
+  const icsContent = icsLines.join('\r\n');
+  const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+
+  const safeFilename =
+    event.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+      .slice(0, 45) || 'nmims-event';
+
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', `${safeFilename}.ics`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/**
+ * Helper builders for Exam, Club Activity, Placement, and Class Session
+ */
+export function buildExamCalendarEvent(exam: Examination): CalendarEventInput {
+  return {
+    title: `[NMIMS Exam] ${exam.subject} (${exam.examName})`,
+    description: `${exam.examName} — ${exam.subject}${
+      exam.instructions ? `\nInstructions: ${exam.instructions}` : ''
+    }\nMandatory: Carry your NMIMS Student ID Card and report 30 minutes before start time.`,
+    location: exam.location || 'NMIMS Hyderabad Examination Hall',
+    date: exam.date,
+    startTime: exam.startTime || '10:00',
+    endTime: exam.endTime || '12:00',
+    reminderMinutesBefore: 30
+  };
+}
+
+export function buildActivityCalendarEvent(activity: ClubActivity): CalendarEventInput {
+  const { startTime, endTime } = parseTimeRange(activity.time, '17:30', '19:00');
+  return {
+    title: `[${activity.clubName}] ${activity.title}`,
+    description: `${activity.description || ''}${
+      activity.registrationLink ? `\nRegistration Link: ${activity.registrationLink}` : ''
+    }\nOrganized by: ${activity.clubName}`,
+    location: activity.location || 'NMIMS Hyderabad Campus',
+    date: activity.date,
+    startTime,
+    endTime,
+    reminderMinutesBefore: 30
+  };
+}
+
+export function buildPlacementCalendarEvent(
+  company: PlacementCompany,
+  mode: 'drive' | 'deadline' = 'drive'
+): CalendarEventInput {
+  if (mode === 'deadline') {
+    const deadlineTime = company.formDeadlineTime || '23:59';
+    // Set calendar block 1 hour before deadline
+    const [h, m] = deadlineTime.split(':').map((n) => parseInt(n, 10) || 0);
+    const startTotal = Math.max(0, h * 60 + m - 60);
+    const startH = String(Math.floor(startTotal / 60)).padStart(2, '0');
+    const startM = String(startTotal % 60).padStart(2, '0');
+    return {
+      title: `[Placement Deadline] ${company.companyName} — ${company.role}`,
+      description: `Application Deadline for ${company.companyName} (${company.role} · ${company.sector}).\nSPOC: ${company.spoc.name} (${company.spoc.phone})${
+        company.applicationLink ? `\nApply Link: ${company.applicationLink}` : ''
+      }`,
+      location: company.spoc.roomOrLocation || 'PlaceCom Portal · NMIMS Hyderabad',
+      date: company.formDeadlineDate,
+      startTime: `${startH}:${startM}`,
+      endTime: deadlineTime,
+      reminderMinutesBefore: 30
+    };
+  }
+
+  const { startTime, endTime } = parseTimeRange(company.driveTime, '10:00', '12:00');
+  return {
+    title: `[Placement Drive] ${company.companyName} — ${company.role}`,
+    description: `Corporate Placement Process / Pre-Placement Talk for ${company.companyName} (${company.role}).${
+      company.driveScheduleNotes ? `\nSchedule Notes: ${company.driveScheduleNotes}` : ''
+    }\nPlaceCom SPOC: ${company.spoc.name} (${company.spoc.phone})\nDress Code: Business Formals Mandatory · Report 30 minutes prior.`,
+    location: company.driveVenue || 'NMIMS Hyderabad Campus',
+    date: company.driveDate,
+    startTime,
+    endTime,
+    reminderMinutesBefore: 30
+  };
+}
+
+export function buildClassCalendarEvent(
+  session: ClassSession,
+  explicitDate?: string
+): CalendarEventInput {
+  const date = explicitDate || getNextDateForDayName(session.day);
+  const subjectTitle = session.fullSubjectName || session.subject;
+  return {
+    title: `[Div ${session.division}] ${session.subject} — ${session.classroom}`,
+    description: `${subjectTitle}\nFaculty: ${session.faculty}\nSession Type: ${
+      session.sessionType || 'Core Lecture'
+    }\nDivision ${session.division} · NMIMS SBM Hyderabad`,
+    location: `${session.classroom}, NMIMS Hyderabad`,
+    date,
+    startTime: session.startTime,
+    endTime: session.endTime,
+    reminderMinutesBefore: 30
+  };
+}

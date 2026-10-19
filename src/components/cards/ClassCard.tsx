@@ -3,6 +3,8 @@ import { motion } from 'motion/react';
 import { MapPin, User, Bell, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
 import { ClassSession, ClassStatus, AttendanceRecord } from '../../types';
 import { getMinutesUntilClass } from '../../utils/timeUtils';
+import { buildClassCalendarEvent } from '../../utils/calendarExport';
+import { AddToCalendarButton } from '../common/AddToCalendarButton';
 
 interface ClassCardProps {
   session: ClassSession;
@@ -199,6 +201,13 @@ export const ClassCard: React.FC<ClassCardProps> = ({
           <User className="w-3.5 h-3.5 shrink-0 opacity-75" />
           <span className="font-medium truncate">{session.faculty}</span>
         </div>
+
+        <AddToCalendarButton
+          event={buildClassCalendarEvent(session)}
+          label="Remind"
+          compact
+          variant={status === 'ongoing' ? 'inverted' : 'subtle'}
+        />
       </div>
 
       {/* 1-Tap Attendance Logger with Session State & Undo */}

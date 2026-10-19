@@ -22,6 +22,8 @@ import {
   BadgeAlert
 } from 'lucide-react';
 import { PlacementCompany } from '../../types';
+import { buildPlacementCalendarEvent } from '../../utils/calendarExport';
+import { AddToCalendarButton } from '../common/AddToCalendarButton';
 
 interface PlacementCompanyCardProps {
   company: PlacementCompany;
@@ -204,56 +206,72 @@ export const PlacementCompanyCard: React.FC<PlacementCompanyCardProps> = ({
         {/* HIGHLIGHT STRIP: DRIVE DATE & APPLICATION DEADLINE */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4 pt-3.5 border-t border-neutral-100 dark:border-neutral-800/80">
           {/* Placement Drive Schedule */}
-          <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/40 border border-neutral-200/60 dark:border-neutral-700/60 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-              <Calendar className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
-                Placement Drive Date
-              </p>
-              <p className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white truncate">
-                {new Date(company.driveDate).toLocaleDateString('en-US', {
-                  weekday: 'short',
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric'
-                })}
-              </p>
-              {company.driveTime && (
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                  {company.driveTime} {company.driveVenue ? `• ${company.driveVenue}` : ''}
+          <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/40 border border-neutral-200/60 dark:border-neutral-700/60 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <Calendar className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
+                  Placement Drive Date
                 </p>
-              )}
+                <p className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white truncate">
+                  {new Date(company.driveDate).toLocaleDateString('en-US', {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric'
+                  })}
+                </p>
+                {company.driveTime && (
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                    {company.driveTime} {company.driveVenue ? `• ${company.driveVenue}` : ''}
+                  </p>
+                )}
+              </div>
             </div>
+
+            <AddToCalendarButton
+              event={buildPlacementCalendarEvent(company, 'drive')}
+              label="Calendar"
+              compact
+            />
           </div>
 
           {/* Form Deadline */}
-          <div className="p-3 rounded-xl bg-amber-500/5 dark:bg-amber-500/10 border border-amber-500/20 dark:border-amber-500/30 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-              <Clock className="w-4 h-4" />
+          <div className="p-3 rounded-xl bg-amber-500/5 dark:bg-amber-500/10 border border-amber-500/20 dark:border-amber-500/30 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <Clock className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                  Form Submission Deadline
+                </p>
+                <p className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white truncate">
+                  {new Date(company.formDeadlineDate).toLocaleDateString('en-US', {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric'
+                  })}
+                  {company.formDeadlineTime && (
+                    <span className="font-mono text-amber-700 dark:text-amber-300 ml-1">
+                      @ {company.formDeadlineTime}
+                    </span>
+                  )}
+                </p>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                  Strict deadline by Placement Committee
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                Form Submission Deadline
-              </p>
-              <p className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white truncate">
-                {new Date(company.formDeadlineDate).toLocaleDateString('en-US', {
-                  weekday: 'short',
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric'
-                })}
-                {company.formDeadlineTime && (
-                  <span className="font-mono text-amber-700 dark:text-amber-300 ml-1">
-                    @ {company.formDeadlineTime}
-                  </span>
-                )}
-              </p>
-              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                Strict deadline by Placement Committee
-              </p>
-            </div>
+
+            <AddToCalendarButton
+              event={buildPlacementCalendarEvent(company, 'deadline')}
+              label="Remind"
+              compact
+            />
           </div>
         </div>
 

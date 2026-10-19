@@ -796,13 +796,16 @@ export default function App() {
               />
             )}
 
-            {/* TAB 5: MY GROUP */}
+            {/* TAB 5: MY GROUP & CROSS-DIVISION COLLABORATION */}
             {activeTab === 'group' && (
               <GroupView
                 division={division}
                 userGroupName={group}
                 studentName={studentName}
                 groups={sharedData.groups}
+                timetable={sharedData.timetable}
+                currentDay={dateTime.dayOfWeek}
+                currentTimeString={dateTime.timeString}
                 onChangeGroupClick={() => setIsSettingsOpen(true)}
               />
             )}

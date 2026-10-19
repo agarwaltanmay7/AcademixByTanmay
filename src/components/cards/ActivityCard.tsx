@@ -1,18 +1,24 @@
 import React from 'react';
 import { MapPin, Clock, ExternalLink, Calendar, Sparkles } from 'lucide-react';
 import { ClubActivity } from '../../types';
+import { buildActivityCalendarEvent } from '../../utils/calendarExport';
+import { AddToCalendarButton } from '../common/AddToCalendarButton';
 
 interface ActivityCardProps {
   activity: ClubActivity;
 }
 
 export const ActivityCard: React.FC<ActivityCardProps> = ({ activity }) => {
+  const calendarEvent = buildActivityCalendarEvent(activity);
+
   return (
-    <div className={`border rounded-2xl p-4 transition-all duration-150 shadow-2xs ${
-      activity.isImportant
-        ? 'bg-amber-50/40 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/80 hover:border-amber-300'
-        : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700'
-    }`}>
+    <div
+      className={`border rounded-2xl p-4 transition-all duration-150 shadow-2xs ${
+        activity.isImportant
+          ? 'bg-amber-50/40 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/80 hover:border-amber-300'
+          : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700'
+      }`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 mb-1">
@@ -53,17 +59,21 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({ activity }) => {
           </span>
         </div>
 
-        {activity.registrationLink && (
-          <a
-            href={activity.registrationLink}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs font-medium text-neutral-900 dark:text-neutral-100 hover:underline"
-          >
-            <span>Register</span>
-            <ExternalLink className="w-3 h-3" />
-          </a>
-        )}
+        <div className="flex items-center gap-2">
+          <AddToCalendarButton event={calendarEvent} label="Calendar" compact />
+
+          {activity.registrationLink && (
+            <a
+              href={activity.registrationLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 text-[11px] font-semibold hover:opacity-90 transition-opacity"
+            >
+              <span>Register</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          )}
+        </div>
       </div>
     </div>
   );

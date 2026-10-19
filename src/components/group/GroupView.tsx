@@ -1,14 +1,18 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Users, User, Shield, BookOpen, Settings, Copy, Check, MessageSquare, Mail } from 'lucide-react';
+import { Settings, Copy, Check, Users, DoorOpen } from 'lucide-react';
 import { Division } from '../../config/appConfig';
-import { StudentGroup } from '../../types';
+import { StudentGroup, ClassSession } from '../../types';
+import { CampusSpaceFinder } from '../timetable/CampusSpaceFinder';
 
 interface GroupViewProps {
   division: Division;
   userGroupName: string;
   studentName?: string;
   groups: StudentGroup[];
+  timetable: ClassSession[];
+  currentDay: string;
+  currentTimeString: string;
   onChangeGroupClick: () => void;
 }
 
@@ -17,6 +21,9 @@ export const GroupView: React.FC<GroupViewProps> = ({
   userGroupName,
   studentName,
   groups,
+  timetable,
+  currentDay,
+  currentTimeString,
   onChangeGroupClick
 }) => {
   const [copied, setCopied] = useState(false);
@@ -25,7 +32,9 @@ export const GroupView: React.FC<GroupViewProps> = ({
 
   const handleCopyRoster = () => {
     if (!myGroup) return;
-    const text = `${myGroup.groupName} (Division ${division}):\n` + myGroup.members.map((m, i) => `${i + 1}. ${m}`).join('\n');
+    const text =
+      `${myGroup.groupName} (Division ${division}):\n` +
+      myGroup.members.map((m, i) => `${i + 1}. ${m}`).join('\n');
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -53,7 +62,11 @@ export const GroupView: React.FC<GroupViewProps> = ({
               onClick={handleCopyRoster}
               className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-xs font-semibold text-neutral-800 dark:text-neutral-200 transition-colors cursor-pointer min-h-[36px]"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-neutral-500" />}
+              {copied ? (
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="w-3.5 h-3.5 text-neutral-500" />
+              )}
               <span>{copied ? 'Copied!' : 'Copy Roster'}</span>
             </motion.button>
 
@@ -89,7 +102,8 @@ export const GroupView: React.FC<GroupViewProps> = ({
             {myGroup?.members.map((member, idx) => {
               const isCurrentUser =
                 studentName && member.toLowerCase().trim() === studentName.toLowerCase().trim();
-              const isLeader = myGroup.leader && member.toLowerCase().trim() === myGroup.leader.toLowerCase().trim();
+              const isLeader =
+                myGroup.leader && member.toLowerCase().trim() === myGroup.leader.toLowerCase().trim();
 
               const memberInitials = member
                 .split(' ')
@@ -119,9 +133,7 @@ export const GroupView: React.FC<GroupViewProps> = ({
                       {memberInitials}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-bold truncate leading-tight">
-                        {member}
-                      </div>
+                      <div className="text-xs font-bold truncate leading-tight">{member}</div>
                       {isLeader && (
                         <div
                           className={`text-[10px] font-medium mt-0.5 ${
@@ -148,7 +160,16 @@ export const GroupView: React.FC<GroupViewProps> = ({
         </div>
       </div>
 
-      {/* 2. ALL GROUPS IN DIVISION PREVIEW */}
+      {/* 2. CROSS-DIVISION FREE-SLOT MATCHER & EMPTY CLASSROOM FINDER */}
+      <CampusSpaceFinder
+        timetable={timetable}
+        userDivision={division}
+        currentDay={currentDay}
+        currentTimeString={currentTimeString}
+        initialMode="matcher"
+      />
+
+      {/* 3. ALL GROUPS IN DIVISION PREVIEW */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200/90 dark:border-neutral-800 rounded-3xl p-6 sm:p-8 shadow-xs">
         <h3 className="text-lg font-bold text-neutral-950 dark:text-white mb-1">
           All Division {division} Teams

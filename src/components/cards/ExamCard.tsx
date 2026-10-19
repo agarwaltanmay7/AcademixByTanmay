@@ -1,6 +1,8 @@
 import React from 'react';
 import { Clock, MapPin, FileText } from 'lucide-react';
 import { Examination } from '../../types';
+import { buildExamCalendarEvent } from '../../utils/calendarExport';
+import { AddToCalendarButton } from '../common/AddToCalendarButton';
 
 interface ExamCardProps {
   exam: Examination & { daysAway?: number };
@@ -8,6 +10,8 @@ interface ExamCardProps {
 }
 
 export const ExamCard: React.FC<ExamCardProps> = ({ exam, highlightNearest = false }) => {
+  const calendarEvent = buildExamCalendarEvent(exam);
+
   return (
     <div
       className={`rounded-xl p-4 transition-all duration-150 border ${
@@ -46,22 +50,31 @@ export const ExamCard: React.FC<ExamCardProps> = ({ exam, highlightNearest = fal
       </div>
 
       <div
-        className={`flex flex-wrap items-center gap-y-1.5 gap-x-4 text-xs mt-3 pt-3 border-t ${
+        className={`flex flex-wrap items-center justify-between gap-y-2 gap-x-4 text-xs mt-3 pt-3 border-t ${
           highlightNearest
             ? 'border-neutral-800 dark:border-neutral-200/50 text-neutral-300 dark:text-neutral-700'
             : 'border-neutral-100 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400'
         }`}
       >
-        <span className="flex items-center gap-1 font-mono tabular-nums">
-          <Clock className="w-3.5 h-3.5 opacity-70" />
-          {exam.startTime} – {exam.endTime}
-        </span>
-        {exam.location && (
-          <span className="flex items-center gap-1">
-            <MapPin className="w-3.5 h-3.5 opacity-70" />
-            {exam.location}
+        <div className="flex flex-wrap items-center gap-y-1.5 gap-x-4">
+          <span className="flex items-center gap-1 font-mono tabular-nums">
+            <Clock className="w-3.5 h-3.5 opacity-70" />
+            {exam.startTime} – {exam.endTime}
           </span>
-        )}
+          {exam.location && (
+            <span className="flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 opacity-70" />
+              {exam.location}
+            </span>
+          )}
+        </div>
+
+        <AddToCalendarButton
+          event={calendarEvent}
+          label="Calendar (30m Alarm)"
+          compact
+          variant={highlightNearest ? 'inverted' : 'default'}
+        />
       </div>
 
       {exam.instructions && (
