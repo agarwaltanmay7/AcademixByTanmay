@@ -51,6 +51,129 @@
       },
       "required": ["sectionId", "updatedAt"]
     },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Cross-device synchronized student account storing personal tasks, attendance records, and division/group profile.",
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "description": "Deterministic normalized account identifier.",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified NMIMS institutional or Google email address.",
+          "maxLength": 160
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Student full name from official division roster.",
+          "maxLength": 120
+        },
+        "year": {
+          "type": "string",
+          "description": "Academic batch year (first_year or second_year).",
+          "maxLength": 32
+        },
+        "division": {
+          "type": "string",
+          "description": "Enrolled MBA division (A, B, C, D, or E).",
+          "maxLength": 16
+        },
+        "group": {
+          "type": "string",
+          "description": "Assigned study group name.",
+          "maxLength": 32
+        },
+        "theme": {
+          "type": "string",
+          "description": "Preferred UI color theme.",
+          "maxLength": 16
+        },
+        "tasks": {
+          "type": "array",
+          "description": "List of personal student academic tasks synchronized across devices."
+        },
+        "attendance": {
+          "type": "array",
+          "description": "List of subject attendance records synchronized across devices."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last cross-device sync.",
+          "maxLength": 64
+        },
+        "lastDeviceId": {
+          "type": "string",
+          "description": "Identifier of the device that performed the last update.",
+          "maxLength": 128
+        }
+      },
+      "required": ["accountId", "updatedAt"]
+    },
+    "GroupWorkspace": {
+      "title": "GroupWorkspace",
+      "description": "Shared group work workspace with deliverable tracking, task owners, and shared deadlines.",
+      "type": "object",
+      "properties": {
+        "groupId": {
+          "type": "string",
+          "description": "Unique identifier for the student group (e.g. grp-e-3).",
+          "maxLength": 64
+        },
+        "division": {
+          "type": "string",
+          "description": "Division letter (A, B, C, D, or E).",
+          "maxLength": 16
+        },
+        "groupName": {
+          "type": "string",
+          "description": "Display name of the group (e.g. Group 3).",
+          "maxLength": 64
+        },
+        "projectTitle": {
+          "type": "string",
+          "description": "Assigned case study or trimester project title.",
+          "maxLength": 300
+        },
+        "projectSubject": {
+          "type": "string",
+          "description": "Academic course or subject for the project.",
+          "maxLength": 160
+        },
+        "masterDeadlineDate": {
+          "type": "string",
+          "description": "Final group project submission date (YYYY-MM-DD).",
+          "maxLength": 32
+        },
+        "masterDeadlineTime": {
+          "type": "string",
+          "description": "Final group project submission time (HH:mm).",
+          "maxLength": 16
+        },
+        "sharedDriveLink": {
+          "type": "string",
+          "description": "URL to shared Google Drive, Slides, or Canva workspace.",
+          "maxLength": 1000
+        },
+        "deliverables": {
+          "type": "array",
+          "description": "Shared group deliverables with task owners, deadlines, and status tracking."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp when group workspace was last updated.",
+          "maxLength": 64
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Name or email of the group member who last updated the workspace.",
+          "maxLength": 160
+        }
+      },
+      "required": ["groupId", "division", "groupName", "updatedAt"]
+    },
     "TestConnection": {
       "title": "TestConnection",
       "description": "Verification probe for Firestore connectivity health check.",
@@ -67,6 +190,14 @@
     "/college_sections/{sectionId}": {
       "schema": "CollegeSection",
       "description": "Synchronized real-time college dataset slices accessible to all students and maintained by admin."
+    },
+    "/user_accounts/{accountId}": {
+      "schema": "UserAccount",
+      "description": "Cross-device student accounts syncing personal tasks, attendance, and profile preferences between laptop and phone."
+    },
+    "/group_workspaces/{groupId}": {
+      "schema": "GroupWorkspace",
+      "description": "Shared group work workspaces with task owners, shared deadlines, and deliverable tracking."
     },
     "/test/{testId}": {
       "schema": "TestConnection",

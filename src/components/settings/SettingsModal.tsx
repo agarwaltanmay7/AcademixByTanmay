@@ -28,6 +28,7 @@ import {
   resetAcadeMIXUserData
 } from '../../services/storage';
 import { notificationService } from '../../services/notificationService';
+import { CloudSyncBanner } from '../common/CloudSyncBanner';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -225,7 +226,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             <div className="space-y-6 text-sm">
-              {/* NMIMS VERIFIED ACCOUNT STATUS */}
+              {/* NMIMS VERIFIED ACCOUNT & CROSS-DEVICE CLOUD SYNC */}
+              <CloudSyncBanner
+                studentName={studentName}
+                nmimsEmail={nmimsUser?.email}
+                division={currentDivision}
+                group={currentGroup}
+                contextLabel="Tasks, Attendance & Preferences"
+              />
+
               {nmimsUser && (
                 <div className="p-3.5 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/30 border border-blue-200 dark:border-blue-900/60 flex items-center justify-between gap-3 shadow-2xs">
                   <div className="flex items-center gap-2.5 min-w-0">

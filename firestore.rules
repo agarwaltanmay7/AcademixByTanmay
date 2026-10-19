@@ -15,10 +15,6 @@ service cloud.firestore {
       return request.resource.data;
     }
 
-    function existing() {
-      return resource.data;
-    }
-
     function isSignedIn() {
       return request.auth != null;
     }
@@ -51,6 +47,40 @@ service cloud.firestore {
              (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
     }
 
+    function isValidUserAccount(data) {
+      return data.accountId is string &&
+             data.accountId.size() <= 128 &&
+             data.updatedAt is string &&
+             data.updatedAt.size() <= 64 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('studentName' in data) || (data.studentName is string && data.studentName.size() <= 120)) &&
+             (!('year' in data) || (data.year is string && data.year.size() <= 32)) &&
+             (!('division' in data) || (data.division is string && data.division.size() <= 16)) &&
+             (!('group' in data) || (data.group is string && data.group.size() <= 32)) &&
+             (!('theme' in data) || (data.theme is string && data.theme.size() <= 16)) &&
+             (!('tasks' in data) || (data.tasks is list && data.tasks.size() <= 1000)) &&
+             (!('attendance' in data) || (data.attendance is list && data.attendance.size() <= 200)) &&
+             (!('lastDeviceId' in data) || (data.lastDeviceId is string && data.lastDeviceId.size() <= 128));
+    }
+
+    function isValidGroupWorkspace(data) {
+      return data.groupId is string &&
+             data.groupId.size() <= 64 &&
+             data.division is string &&
+             data.division.size() <= 16 &&
+             data.groupName is string &&
+             data.groupName.size() <= 64 &&
+             data.updatedAt is string &&
+             data.updatedAt.size() <= 64 &&
+             (!('projectTitle' in data) || (data.projectTitle is string && data.projectTitle.size() <= 300)) &&
+             (!('projectSubject' in data) || (data.projectSubject is string && data.projectSubject.size() <= 160)) &&
+             (!('masterDeadlineDate' in data) || (data.masterDeadlineDate is string && data.masterDeadlineDate.size() <= 32)) &&
+             (!('masterDeadlineTime' in data) || (data.masterDeadlineTime is string && data.masterDeadlineTime.size() <= 16)) &&
+             (!('sharedDriveLink' in data) || (data.sharedDriveLink is string && data.sharedDriveLink.size() <= 1000)) &&
+             (!('deliverables' in data) || (data.deliverables is list && data.deliverables.size() <= 500)) &&
+             (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 160));
+    }
+
     // Diagnostic health-check probe
     match /test/{testId} {
       allow get: if true;
@@ -71,6 +101,34 @@ service cloud.firestore {
 
       allow delete: if isAdmin() &&
                        isValidId(sectionId);
+    }
+
+    // Cross-device Student Accounts (Personal Tasks, Attendance, Profile Preferences)
+    match /user_accounts/{accountId} {
+      allow get, list: if true;
+
+      allow create: if isValidId(accountId) &&
+                       isValidUserAccount(incoming());
+
+      allow update: if isValidId(accountId) &&
+                       isValidUserAccount(incoming());
+
+      allow delete: if isAdmin() &&
+                       isValidId(accountId);
+    }
+
+    // Shared Group Workspaces (Task Owners, Shared Deadlines, Deliverable Tracking)
+    match /group_workspaces/{groupId} {
+      allow get, list: if true;
+
+      allow create: if isValidId(groupId) &&
+                       isValidGroupWorkspace(incoming());
+
+      allow update: if isValidId(groupId) &&
+                       isValidGroupWorkspace(incoming());
+
+      allow delete: if isAdmin() &&
+                       isValidId(groupId);
     }
   }
 }

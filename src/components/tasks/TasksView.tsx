@@ -1,22 +1,39 @@
 import { motion } from "motion/react";
-import React, { useState } from 'react';
-import { Plus, CheckCircle2, Filter, Trash2, Calendar, BookOpen } from 'lucide-react';
-import { StudentTask, TaskType, TaskPriority, TaskStatus } from '../../types';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Plus, CheckCircle2, Filter, Trash2, Calendar, BookOpen, Users, ArrowUpRight, Clock } from 'lucide-react';
+import { StudentTask, TaskType, TaskPriority, TaskStatus, StudentGroup, GroupDeliverableStatus } from '../../types';
 import { TaskCard } from '../cards/TaskCard';
 import { calculateTaskProgress } from '../../utils/timeUtils';
+import { CloudSyncBanner } from '../common/CloudSyncBanner';
+import { groupWorkService } from '../../services/groupWorkService';
+import { Division } from '../../config/appConfig';
 
 interface TasksViewProps {
   tasks: StudentTask[];
   onToggleTaskStatus: (taskId: string) => void;
   onAddTask: (task: Omit<StudentTask, 'id' | 'createdAt'>) => void;
   onDeleteTask: (taskId: string) => void;
+  studentName?: string;
+  nmimsEmail?: string;
+  division?: Division | null;
+  group?: string | null;
+  groups?: StudentGroup[];
+  onNavigateToGroup?: () => void;
+  onOpenAccountSettings?: () => void;
 }
 
 export const TasksView: React.FC<TasksViewProps> = ({
   tasks,
   onToggleTaskStatus,
   onAddTask,
-  onDeleteTask
+  onDeleteTask,
+  studentName,
+  nmimsEmail,
+  division,
+  group,
+  groups = [],
+  onNavigateToGroup,
+  onOpenAccountSettings
 }) => {
   const [filterType, setFilterType] = useState<string>('All');
   const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Completed'>('All');
@@ -60,8 +77,41 @@ export const TasksView: React.FC<TasksViewProps> = ({
     setIsAddingTask(false);
   };
 
+  const [wsTick, setWsTick] = useState(0);
+  useEffect(() => {
+    const unsub = groupWorkService.subscribe(() => setWsTick((t) => t + 1));
+    return () => unsub();
+  }, []);
+
+  const myGroupObj = useMemo(() => {
+    if (!division || !group) return null;
+    return groups.find((g) => g.division === division && g.groupName === group) || null;
+  }, [division, group, groups]);
+
+  const myGroupDeliverables = useMemo(() => {
+    if (!myGroupObj) return [];
+    const ws = groupWorkService.getWorkspaceForGroup(myGroupObj);
+    return (ws.deliverables || []).filter((d) => {
+      if (!studentName) return true;
+      return (
+        d.ownerName.toLowerCase().trim() === studentName.toLowerCase().trim() ||
+        d.ownerName === 'All Members'
+      );
+    });
+  }, [myGroupObj, studentName, wsTick]);
+
   return (
     <div className="space-y-6 sm:space-y-8 pb-16">
+      {/* 0. CROSS-DEVICE CLOUD ACCOUNT SYNC BANNER */}
+      <CloudSyncBanner
+        studentName={studentName}
+        nmimsEmail={nmimsEmail}
+        division={division}
+        group={group}
+        contextLabel="Personal Tasks"
+        onOpenAccountSettings={onOpenAccountSettings}
+      />
+
       {/* 1. PROGRESS TRACKING CARDS */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-4 sm:p-8 shadow-2xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -168,6 +218,107 @@ export const TasksView: React.FC<TasksViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* 1B. SHARED GROUP DELIVERABLES ASSIGNED TO YOU */}
+      {myGroupObj && myGroupDeliverables.length > 0 && (
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-4 sm:p-6 shadow-2xs space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                <Users className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-neutral-950 dark:text-white">
+                  Shared Group Deliverables Assigned to You ({myGroupObj.groupName})
+                </h3>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                  Synced live with all {myGroupObj.groupName} members · Status changes update the group directory
+                </p>
+              </div>
+            </div>
+
+            {onNavigateToGroup && (
+              <button
+                type="button"
+                onClick={onNavigateToGroup}
+                className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer self-start sm:self-auto"
+              >
+                <span>Open Group Workspace</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {myGroupDeliverables.map((del) => {
+              const isDone = del.status === 'Completed';
+              return (
+                <div
+                  key={del.id}
+                  className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${
+                    isDone
+                      ? 'bg-neutral-50/70 dark:bg-neutral-800/40 border-neutral-200/70 dark:border-neutral-800 opacity-75'
+                      : 'bg-neutral-50 dark:bg-neutral-800/60 border-neutral-200/90 dark:border-neutral-700'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                      <span>{del.deliverableType}</span>
+                      <span>·</span>
+                      <span>Due {del.dueDate}</span>
+                    </div>
+                    <div
+                      className={`text-xs font-bold truncate mt-0.5 ${
+                        isDone ? 'line-through text-neutral-500' : 'text-neutral-900 dark:text-white'
+                      }`}
+                    >
+                      {del.title}
+                    </div>
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      Owner: <strong className="text-neutral-700 dark:text-neutral-200">{del.ownerName}</strong>
+                    </div>
+                  </div>
+
+                  <select
+                    aria-label="Update Group Deliverable Status"
+                    value={del.status}
+                    onChange={(e) => {
+                      groupWorkService.updateDeliverableStatus(
+                        myGroupObj,
+                        del.id,
+                        e.target.value as GroupDeliverableStatus,
+                        studentName
+                      );
+                    }}
+                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border focus:outline-none cursor-pointer shrink-0 ${
+                      isDone
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : del.status === 'Under Review'
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : del.status === 'In Progress'
+                        ? 'bg-amber-500 text-neutral-950 border-amber-500'
+                        : 'bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 border-neutral-200 dark:border-neutral-700'
+                    }`}
+                  >
+                    <option value="Not Started" className="bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white">
+                      Not Started
+                    </option>
+                    <option value="In Progress" className="bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white">
+                      In Progress
+                    </option>
+                    <option value="Under Review" className="bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white">
+                      Under Review
+                    </option>
+                    <option value="Completed" className="bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white">
+                      Completed
+                    </option>
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 2. FILTER & ACTION BAR */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">

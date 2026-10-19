@@ -1,4 +1,4 @@
-import { ClassSession, ClubActivity, Examination, PlacementCompany } from '../types';
+import { ClassSession, ClubActivity, Examination, GroupDeliverable, PlacementCompany } from '../types';
 
 export interface CalendarEventInput {
   title: string;
@@ -283,3 +283,27 @@ export function buildClassCalendarEvent(
     reminderMinutesBefore: 30
   };
 }
+
+export function buildGroupDeliverableCalendarEvent(
+  deliverable: GroupDeliverable,
+  projectTitle?: string
+): CalendarEventInput {
+  const deadlineTime = deliverable.dueTime || '23:59';
+  const [h, m] = deadlineTime.split(':').map((n) => parseInt(n, 10) || 0);
+  const startTotal = Math.max(0, h * 60 + m - 60);
+  const startH = String(Math.floor(startTotal / 60)).padStart(2, '0');
+  const startM = String(startTotal % 60).padStart(2, '0');
+
+  return {
+    title: `[Group Deliverable · Div ${deliverable.division} ${deliverable.groupName}] ${deliverable.title}`,
+    description: `${projectTitle ? `Project: ${projectTitle}\n` : ''}Subject: ${deliverable.subject}\nTask Owner: ${deliverable.ownerName}${
+      deliverable.reviewerName ? `\nReviewer: ${deliverable.reviewerName}` : ''
+    }\nDeliverable Type: ${deliverable.deliverableType}\nDetails: ${deliverable.description || 'Complete deliverable before shared group deadline.'}`,
+    location: `Division ${deliverable.division} · ${deliverable.groupName} Shared Workspace`,
+    date: deliverable.dueDate,
+    startTime: `${startH}:${startM}`,
+    endTime: deadlineTime,
+    reminderMinutesBefore: 30
+  };
+}
+

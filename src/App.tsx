@@ -59,6 +59,8 @@ import {
 } from './services/storage';
 import { sharedDataService, SharedCollegeData } from './services/dataService';
 import { testFirestoreConnection } from './services/firebase';
+import { accountSyncService } from './services/accountSyncService';
+import { groupWorkService } from './services/groupWorkService';
 import { getCollegeDateTime, getCurrentTimePeriod, getTodayClasses } from './utils/timeUtils';
 import { triggerHaptic } from './utils/haptics';
 import { validateNmimsEmailWithRoster } from './utils/nmimsAuth';
@@ -184,6 +186,8 @@ export default function App() {
     try {
       // 1. Refresh shared college data (Google Sheet timetable for all divisions, cloud Firestore, clubs, placements)
       const res = await sharedDataService.autoRefreshAll(isManual);
+      await accountSyncService.forcePullFromCloud().catch(() => {});
+      await groupWorkService.forceSyncGroupWorkspaces().catch(() => {});
       const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       setLastRefreshedAt(timeStr);
 
@@ -197,13 +201,13 @@ export default function App() {
       if (isManual) {
         triggerHaptic('success');
         const countMsg = res.timetableCount > 0 ? ` (${res.timetableCount} classes synced)` : '';
-        setRefreshToast(`App refreshed · Latest timetable & campus data updated${countMsg} · Tasks & attendance intact`);
+        setRefreshToast(`App refreshed · Cloud account, tasks, attendance & group work synced${countMsg}`);
         setTimeout(() => setRefreshToast(null), 3500);
       }
     } catch (err: any) {
       console.warn('Auto-refresh notice:', err);
       if (isManual) {
-        setRefreshToast('App refreshed · Campus data up to date · Tasks & attendance intact');
+        setRefreshToast('App refreshed · Campus & cloud account data up to date');
         setTimeout(() => setRefreshToast(null), 3000);
       }
     } finally {
@@ -251,9 +255,43 @@ export default function App() {
     }
   }, []);
 
-  // 4. User Personal Tasks & Attendance
+  // 4. User Personal Tasks & Attendance (Cross-Device Cloud Synced)
   const [tasks, setTasks] = useState<StudentTask[]>(() => getStoredTasks());
   const [attendance, setAttendance] = useState<AttendanceRecord[]>(() => getStoredAttendance());
+
+  // Connect & Subscribe to Cross-Device Account Sync (Firestore /user_accounts)
+  useEffect(() => {
+    const unsub = accountSyncService.onAccountDataUpdate((payload) => {
+      setTasks(payload.tasks);
+      setAttendance(payload.attendance);
+      if (payload.division && !getStoredDivision()) {
+        setDivision(payload.division);
+      }
+      if (payload.group && !getStoredGroup()) {
+        setGroup(payload.group);
+      }
+      if (payload.studentName) {
+        setStudentName(payload.studentName);
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (nmimsUser?.email || (division && group && studentName)) {
+      accountSyncService
+        .connectAccount({
+          email: nmimsUser?.email,
+          division,
+          group,
+          studentName,
+          year: year || 'first_year'
+        })
+        .catch(() => {});
+    } else {
+      accountSyncService.disconnect();
+    }
+  }, [nmimsUser?.email, division, group, studentName, year]);
 
   // 4b. Class Push Notification Reminders (20 mins before class)
   const [classNotificationsEnabled, setClassNotificationsEnabled] = useState<boolean>(() =>
@@ -341,6 +379,13 @@ export default function App() {
         });
       }
       saveStoredAttendance(updated);
+      accountSyncService.pushAccountState({
+        attendance: updated,
+        email: nmimsUser?.email,
+        division,
+        group,
+        studentName
+      }).catch(() => {});
       return updated;
     });
   };
@@ -373,12 +418,20 @@ export default function App() {
         totalClasses: newTotal
       };
       saveStoredAttendance(updated);
+      accountSyncService.pushAccountState({
+        attendance: updated,
+        email: nmimsUser?.email,
+        division,
+        group,
+        studentName
+      }).catch(() => {});
       return updated;
     });
   };
 
   const handleToggleTaskStatus = (taskId: string) => {
     setTasks((prev) => {
+      const nowIso = new Date().toISOString();
       const updated = prev.map((t) => {
         if (t.id === taskId) {
           const nextStatus = t.status === 'Completed' ? 'In Progress' : 'Completed';
@@ -387,25 +440,42 @@ export default function App() {
           return {
             ...t,
             status: nextStatus as any,
-            completedAt: nextStatus === 'Completed' ? new Date().toISOString() : undefined
+            updatedAt: nowIso,
+            completedAt: nextStatus === 'Completed' ? nowIso : undefined
           };
         }
         return t;
       });
       saveStoredTasks(updated);
+      accountSyncService.pushAccountState({
+        tasks: updated,
+        email: nmimsUser?.email,
+        division,
+        group,
+        studentName
+      }).catch(() => {});
       return updated;
     });
   };
 
   const handleAddTask = (newTaskData: Omit<StudentTask, 'id' | 'createdAt'>) => {
+    const nowIso = new Date().toISOString();
     const task: StudentTask = {
       ...newTaskData,
       id: 'task-' + Date.now(),
-      createdAt: new Date().toISOString()
+      createdAt: nowIso,
+      updatedAt: nowIso
     };
     setTasks((prev) => {
       const updated = [task, ...prev];
       saveStoredTasks(updated);
+      accountSyncService.pushAccountState({
+        tasks: updated,
+        email: nmimsUser?.email,
+        division,
+        group,
+        studentName
+      }).catch(() => {});
       return updated;
     });
   };
@@ -414,6 +484,13 @@ export default function App() {
     setTasks((prev) => {
       const updated = prev.filter((t) => t.id !== taskId);
       saveStoredTasks(updated);
+      accountSyncService.pushAccountState({
+        tasks: updated,
+        email: nmimsUser?.email,
+        division,
+        group,
+        studentName
+      }).catch(() => {});
       return updated;
     });
   };
@@ -562,6 +639,15 @@ export default function App() {
     setDivision(div);
     setGroup(grp);
     setStudentName(name);
+    accountSyncService
+      .connectAccount({
+        email: nmimsUser?.email,
+        division: div,
+        group: grp,
+        studentName: name,
+        year: year || 'first_year'
+      })
+      .catch(() => {});
   };
 
   const handleResetComplete = () => {
@@ -784,6 +870,13 @@ export default function App() {
                 onToggleTaskStatus={handleToggleTaskStatus}
                 onAddTask={handleAddTask}
                 onDeleteTask={handleDeleteTask}
+                studentName={studentName}
+                nmimsEmail={nmimsUser?.email}
+                division={division}
+                group={group}
+                groups={sharedData.groups}
+                onNavigateToGroup={() => handleNavigateTab('group')}
+                onOpenAccountSettings={() => setIsSettingsOpen(true)}
               />
             )}
 
@@ -843,7 +936,19 @@ export default function App() {
                 onUpdateAttendance={(records) => {
                   setAttendance(records);
                   saveStoredAttendance(records);
+                  accountSyncService.pushAccountState({
+                    attendance: records,
+                    email: nmimsUser?.email,
+                    division,
+                    group,
+                    studentName
+                  }).catch(() => {});
                 }}
+                studentName={studentName}
+                nmimsEmail={nmimsUser?.email}
+                division={division}
+                group={group}
+                onOpenAccountSettings={() => setIsSettingsOpen(true)}
               />
             )}
           </motion.div>

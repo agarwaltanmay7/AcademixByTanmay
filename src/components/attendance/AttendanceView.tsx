@@ -10,16 +10,28 @@ import {
   resolveCanonicalSubjectName
 } from '../../services/storage';
 import { triggerHaptic } from '../../utils/haptics';
+import { CloudSyncBanner } from '../common/CloudSyncBanner';
+import { Division } from '../../config/appConfig';
 
 interface AttendanceViewProps {
   attendanceRecords?: AttendanceRecord[];
   onLogAttendance?: (subjectName: string, status: 'attended' | 'missed') => void;
   onUpdateAttendance?: (records: AttendanceRecord[]) => void;
+  studentName?: string;
+  nmimsEmail?: string;
+  division?: Division | null;
+  group?: string | null;
+  onOpenAccountSettings?: () => void;
 }
 
 export const AttendanceView: React.FC<AttendanceViewProps> = ({
   attendanceRecords,
-  onUpdateAttendance
+  onUpdateAttendance,
+  studentName,
+  nmimsEmail,
+  division,
+  group,
+  onOpenAccountSettings
 }) => {
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [sortMode, setSortMode] = useState<'priority' | 'alphabetical'>('priority');
@@ -254,6 +266,16 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
   return (
     <div className="space-y-6 pb-20">
+      {/* Cross-Device Cloud Account Sync Banner */}
+      <CloudSyncBanner
+        studentName={studentName}
+        nmimsEmail={nmimsEmail}
+        division={division}
+        group={group}
+        contextLabel="Attendance Records"
+        onOpenAccountSettings={onOpenAccountSettings}
+      />
+
       {/* Top Header & Term Eligibility Summary Bar */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl p-5 sm:p-7">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-neutral-100 dark:border-neutral-800">

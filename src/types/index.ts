@@ -52,6 +52,7 @@ export interface StudentTask {
   link?: string;
   notes?: string;
   createdAt: string;
+  updatedAt?: string;
   completedAt?: string;
 }
 
@@ -75,6 +76,66 @@ export interface StudentGroup {
   members: string[];
   leader?: string;
   assignedProject?: string;
+}
+
+export type GroupDeliverableStatus = 'Not Started' | 'In Progress' | 'Under Review' | 'Completed';
+
+export type GroupDeliverableType =
+  | 'Presentation Deck'
+  | 'Report / Doc'
+  | 'Spreadsheet / Model'
+  | 'Research / Survey'
+  | 'Case Analysis'
+  | 'Final Submission';
+
+export interface GroupDeliverable {
+  id: string;
+  groupId: string;
+  division: Division;
+  groupName: string;
+  title: string;
+  subject: string;
+  deliverableType: GroupDeliverableType;
+  description: string;
+  ownerName: string;
+  reviewerName?: string;
+  dueDate: string; // YYYY-MM-DD
+  dueTime?: string; // HH:mm
+  priority: TaskPriority;
+  status: GroupDeliverableStatus;
+  progressPercent: number;
+  deliverableLink?: string;
+  createdAt: string;
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+export interface SharedGroupWorkspace {
+  groupId: string;
+  division: Division;
+  groupName: string;
+  projectTitle: string;
+  projectSubject: string;
+  masterDeadlineDate: string;
+  masterDeadlineTime: string;
+  sharedDriveLink?: string;
+  deliverables: GroupDeliverable[];
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+export interface CloudUserAccount {
+  accountId: string;
+  email?: string;
+  studentName: string;
+  year: AcademicYear;
+  division: Division;
+  group: string;
+  theme?: 'light' | 'dark' | 'system';
+  tasks: StudentTask[];
+  attendance: AttendanceRecord[];
+  updatedAt: string;
+  lastDeviceId?: string;
 }
 
 export interface ClubActivity {
@@ -206,4 +267,3 @@ export interface AuthorizedUserRecord {
   batch?: string;
   addedAt?: string;
 }
-
