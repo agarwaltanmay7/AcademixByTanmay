@@ -12,7 +12,9 @@ import {
   MapPin,
   FolderGit2,
   Compass,
-  Bell
+  Bell,
+  Siren,
+  Phone
 } from 'lucide-react';
 import { Division } from '../../config/appConfig';
 import {
@@ -81,6 +83,7 @@ interface TimeDashboardProps {
   onNavigateTab: (tab: TabId) => void;
   onToggleTaskStatus: (taskId: string) => void;
   onOpenPlaceCom?: () => void;
+  onOpenSos?: () => void;
 }
 
 export const TimeDashboard: React.FC<TimeDashboardProps> = ({
@@ -108,7 +111,8 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
   onUndoAttendance,
   onNavigateTab,
   onToggleTaskStatus,
-  onOpenPlaceCom
+  onOpenPlaceCom,
+  onOpenSos
 }) => {
   const getRecordForSubject = (subjectName: string) => {
     if (!attendanceRecords) return undefined;
@@ -326,15 +330,29 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
               </div>
             </div>
 
-            <a
-              href={studyMaterialDriveUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200/80 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-xs font-semibold text-neutral-900 dark:text-neutral-100 transition-colors cursor-pointer"
-            >
-              <FolderGit2 className="w-3.5 h-3.5 text-neutral-500" />
-              <span>Study Material Drive ↗</span>
-            </a>
+            <div className="flex flex-wrap items-center gap-2">
+              {onOpenSos && (
+                <button
+                  type="button"
+                  onClick={onOpenSos}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-95"
+                  title="24x7 Campus SOS & Emergency Direct Dial"
+                >
+                  <Siren className="w-3.5 h-3.5 animate-pulse" />
+                  <span>SOS Emergency</span>
+                </button>
+              )}
+
+              <a
+                href={studyMaterialDriveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200/80 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-xs font-semibold text-neutral-900 dark:text-neutral-100 transition-colors cursor-pointer"
+              >
+                <FolderGit2 className="w-3.5 h-3.5 text-neutral-500" />
+                <span>Study Material Drive ↗</span>
+              </a>
+            </div>
           </div>
         </div>
 
@@ -919,7 +937,65 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
         </div>
       )}
 
-      {/* 3. DEDICATED SIP & PLACEMENTS SECTION */}
+      {/* 3. UPCOMING EXAMINATIONS SCHEDULE SECTION */}
+      <section className="space-y-3.5 pt-2">
+        <div className="flex items-baseline justify-between border-b border-neutral-200/70 dark:border-neutral-800 pb-2.5">
+          <div className="flex items-center gap-2">
+            <Award className="w-4 h-4 text-amber-500" />
+            <div>
+              <h3 className="text-base font-bold text-neutral-950 dark:text-neutral-50 font-display">
+                Upcoming Examinations
+              </h3>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                {exams.length} scheduled · Official Term Examination Timetable
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('exams')}
+            className="text-xs font-semibold text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white transition-colors cursor-pointer shrink-0 hover:underline"
+          >
+            Full Exam Schedule →
+          </button>
+        </div>
+
+        {exams.length === 0 ? (
+          <div className="p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 text-xs text-neutral-500 text-center">
+            No upcoming examinations currently posted.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {[...exams]
+              .sort((a, b) => a.date.localeCompare(b.date))
+              .slice(0, 4)
+              .map((exam) => (
+                <div
+                  key={exam.id}
+                  className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 flex flex-col justify-between gap-2"
+                >
+                  <div>
+                    <div className="text-[11px] font-mono tabular-nums text-amber-600 dark:text-amber-400 font-semibold">
+                      {exam.date} · {exam.startTime}
+                    </div>
+                    <h4 className="text-sm font-bold text-neutral-950 dark:text-white font-display mt-0.5 line-clamp-1">
+                      {exam.subject}
+                    </h4>
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
+                      {exam.examName}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 pt-2 border-t border-neutral-100 dark:border-neutral-800/80">
+                    <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span className="truncate">{exam.location}</span>
+                  </div>
+                </div>
+              ))}
+          </div>
+        )}
+      </section>
+
+      {/* 4. DEDICATED SIP & PLACEMENTS SECTION */}
       <div id="sip-placements-section" className="pt-4 scroll-mt-24">
         <SipPlacementsSection
           placements={placements}
@@ -929,7 +1005,99 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
         />
       </div>
 
-      {/* 4. STUDY MATERIAL & CASE DRIVE */}
+      {/* 5. 24x7 CAMPUS SOS & EMERGENCY DIRECT DIAL BAR */}
+      <section className="bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-900/50 rounded-2xl p-4 sm:p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 mb-3.5 border-b border-rose-200/60 dark:border-rose-900/40">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+              <Siren className="w-4 h-4 animate-pulse" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-rose-950 dark:text-rose-100 font-display">
+                24x7 Campus SOS &amp; Emergency Direct Dial
+              </h3>
+              <p className="text-xs text-rose-700/80 dark:text-rose-300/80">
+                Tap any number below to place an immediate direct phone call
+              </p>
+            </div>
+          </div>
+
+          {onOpenSos && (
+            <button
+              type="button"
+              onClick={onOpenSos}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer transition-colors self-start sm:self-auto shrink-0"
+            >
+              <Phone className="w-3.5 h-3.5" />
+              <span>All Emergency &amp; Warden Numbers</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+          <a
+            href="tel:8790656478"
+            className="p-3 rounded-xl bg-white dark:bg-neutral-900 border border-rose-200/60 dark:border-rose-900/40 hover:border-rose-400 flex items-center justify-between gap-2 transition-colors"
+          >
+            <div className="min-w-0">
+              <div className="font-bold text-neutral-900 dark:text-white truncate">
+                Campus Ambulance
+              </div>
+              <div className="font-mono tabular-nums text-rose-600 dark:text-rose-400 font-semibold mt-0.5">
+                87906 56478
+              </div>
+            </div>
+            <Phone className="w-4 h-4 text-rose-600 shrink-0" />
+          </a>
+
+          <a
+            href="tel:9963756049"
+            className="p-3 rounded-xl bg-white dark:bg-neutral-900 border border-rose-200/60 dark:border-rose-900/40 hover:border-rose-400 flex items-center justify-between gap-2 transition-colors"
+          >
+            <div className="min-w-0">
+              <div className="font-bold text-neutral-900 dark:text-white truncate">
+                Health Center (Nurse)
+              </div>
+              <div className="font-mono tabular-nums text-rose-600 dark:text-rose-400 font-semibold mt-0.5">
+                99637 56049
+              </div>
+            </div>
+            <Phone className="w-4 h-4 text-rose-600 shrink-0" />
+          </a>
+
+          <a
+            href="tel:7347546314"
+            className="p-3 rounded-xl bg-white dark:bg-neutral-900 border border-rose-200/60 dark:border-rose-900/40 hover:border-rose-400 flex items-center justify-between gap-2 transition-colors"
+          >
+            <div className="min-w-0">
+              <div className="font-bold text-neutral-900 dark:text-white truncate">
+                Security Gate 1 Control
+              </div>
+              <div className="font-mono tabular-nums text-rose-600 dark:text-rose-400 font-semibold mt-0.5">
+                73475 46314
+              </div>
+            </div>
+            <Phone className="w-4 h-4 text-rose-600 shrink-0" />
+          </a>
+
+          <a
+            href="tel:7980692214"
+            className="p-3 rounded-xl bg-white dark:bg-neutral-900 border border-rose-200/60 dark:border-rose-900/40 hover:border-rose-400 flex items-center justify-between gap-2 transition-colors"
+          >
+            <div className="min-w-0">
+              <div className="font-bold text-neutral-900 dark:text-white truncate">
+                Admin Officer (Mr. Mitra)
+              </div>
+              <div className="font-mono tabular-nums text-rose-600 dark:text-rose-400 font-semibold mt-0.5">
+                79806 92214
+              </div>
+            </div>
+            <Phone className="w-4 h-4 text-rose-600 shrink-0" />
+          </a>
+        </div>
+      </section>
+
+      {/* 6. STUDY MATERIAL & CASE DRIVE */}
       <StudyMaterialCard driveUrl={studyMaterialDriveUrl} />
     </motion.div>
   );

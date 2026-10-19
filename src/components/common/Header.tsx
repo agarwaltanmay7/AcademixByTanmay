@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Sun, Moon, Clock, RefreshCw, Bell } from 'lucide-react';
+import { Settings, Sun, Moon, Clock, RefreshCw, Bell, Siren } from 'lucide-react';
 import { Division } from '../../config/appConfig';
 import { TimePeriod } from '../../types';
 
@@ -20,6 +20,7 @@ interface HeaderProps {
   classNotificationsEnabled?: boolean;
   onManualRefresh?: () => void;
   onOpenSettings: () => void;
+  onOpenSos?: () => void;
   onToggleTimeSimulator: () => void;
   onToggleTheme: () => void;
   onToggleClassReminderClick?: () => void;
@@ -42,6 +43,7 @@ export const Header: React.FC<HeaderProps> = ({
   classNotificationsEnabled = true,
   onManualRefresh,
   onOpenSettings,
+  onOpenSos,
   onToggleTimeSimulator,
   onToggleTheme,
   onToggleClassReminderClick
@@ -122,8 +124,22 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
         </div>
 
-        {/* Zone 3: Actions (Auto-Refresh, Reminders, Theme, Settings) */}
+        {/* Zone 3: Actions (SOS, Auto-Refresh, Reminders, Theme, Settings) */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {/* 1-Tap SOS Emergency Button */}
+          {onOpenSos && (
+            <button
+              type="button"
+              onClick={onOpenSos}
+              title="24x7 Campus SOS & Emergency Direct Dial"
+              aria-label="SOS Emergency"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-95"
+            >
+              <Siren className="w-3.5 h-3.5 animate-pulse" />
+              <span>SOS</span>
+            </button>
+          )}
+
           {/* Show Reset Live only when Day Phase Preview simulation is active */}
           {simulatedTimePeriod && simulatedTimePeriod !== 'live' && (
             <button

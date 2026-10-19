@@ -83,6 +83,7 @@ import { AttendanceView } from './components/attendance/AttendanceView';
 import { PlacementsView } from './components/placements/PlacementsView';
 import { PlaceComPortalModal } from './components/placements/PlaceComPortalModal';
 import { FuelCreativityModal } from './components/modals/FuelCreativityModal';
+import { EmergencySosModal } from './components/modals/EmergencySosModal';
 import { NmimsAuthModal } from './components/auth/NmimsAuthModal';
 
 export default function App() {
@@ -126,6 +127,7 @@ export default function App() {
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isPlaceComOpen, setIsPlaceComOpen] = useState(false);
   const [isFuelModalOpen, setIsFuelModalOpen] = useState(false);
+  const [isSosOpen, setIsSosOpen] = useState(false);
 
   // 3. Shared College Data
   const [sharedData, setSharedData] = useState<SharedCollegeData>(() => sharedDataService.getAllData());
@@ -606,8 +608,12 @@ export default function App() {
           onOpenAdmin={() => setIsAdminOpen(true)}
           onOpenFuel={() => setIsFuelModalOpen(true)}
           onOpenPlaceCom={() => setIsPlaceComOpen(true)}
+          onOpenSos={() => setIsSosOpen(true)}
           nmimsUser={nmimsUser}
           onSignOutNmimsUser={handleSignOutNmimsUser}
+          examinations={sharedData.examinations}
+          activities={sharedData.activities}
+          currentDateString={dateTime.dateString}
         />
         <NmimsAuthModal
           isOpen={isAuthModalOpen}
@@ -626,6 +632,11 @@ export default function App() {
           }}
         />
         <FuelCreativityModal isOpen={isFuelModalOpen} onClose={() => setIsFuelModalOpen(false)} />
+        <EmergencySosModal
+          isOpen={isSosOpen}
+          onClose={() => setIsSosOpen(false)}
+          contacts={sharedData.contacts}
+        />
       </>
     );
   }
@@ -681,6 +692,7 @@ export default function App() {
         classNotificationsEnabled={classNotificationsEnabled}
         onManualRefresh={() => handleTriggerRefresh(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenSos={() => setIsSosOpen(true)}
         onToggleClassReminderClick={() => setIsSettingsOpen(true)}
         onToggleTimeSimulator={handleToggleTimeSimulator}
         onToggleTheme={handleToggleThemeQuick}
@@ -739,6 +751,7 @@ export default function App() {
                 onNavigateTab={handleNavigateTab}
                 onToggleTaskStatus={handleToggleTaskStatus}
                 onOpenPlaceCom={() => setIsPlaceComOpen(true)}
+                onOpenSos={() => setIsSosOpen(true)}
               />
             )}
 
@@ -1001,6 +1014,13 @@ export default function App() {
       <FuelCreativityModal
         isOpen={isFuelModalOpen}
         onClose={() => setIsFuelModalOpen(false)}
+      />
+
+      {/* 24x7 Campus SOS & Emergency Direct Dial Modal */}
+      <EmergencySosModal
+        isOpen={isSosOpen}
+        onClose={() => setIsSosOpen(false)}
+        contacts={sharedData.contacts}
       />
 
       {/* Auto-Refresh Toast Notification Banner */}
