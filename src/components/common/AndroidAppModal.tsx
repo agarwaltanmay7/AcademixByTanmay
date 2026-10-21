@@ -13,7 +13,6 @@ import {
   WifiOff,
   Bell,
   Layers,
-  ExternalLink,
   X,
   Calendar,
   Users,
@@ -58,23 +57,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   onOpenModal,
   compact = false,
 }) => {
-  const { isInstalled, isInstallable, install } = usePWAInstall();
+  const { isInstalled } = usePWAInstall();
 
   // Hide the install button when already running in standalone installed mode
   if (isInstalled) {
     return null;
   }
 
-  const handleClick = async () => {
+  const handleClick = () => {
     triggerHaptic('light');
-    if (isInstallable) {
-      const installed = await install();
-      if (!installed) {
-        onOpenModal();
-      }
-    } else {
-      onOpenModal();
-    }
+    onOpenModal();
   };
 
   if (compact) {
@@ -82,10 +74,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       <button
         onClick={handleClick}
         className="flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 transition-all text-xs font-bold active:scale-95"
-        title="Get Android App / Install APK"
+        title="Download Android APK / Install App"
       >
-        <Smartphone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-        <span className="hidden xs:inline">Android App</span>
+        <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+        <span className="hidden xs:inline">Android .APK</span>
       </button>
     );
   }
@@ -95,8 +87,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       onClick={handleClick}
       className="flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-all active:scale-95"
     >
-      <Smartphone className="w-4 h-4" />
-      <span>{isInstallable ? 'Install Android App' : 'Get Android App'}</span>
+      <Download className="w-4 h-4" />
+      <span>Download Android .APK</span>
     </button>
   );
 };
@@ -263,42 +255,60 @@ bubblewrap build`;
           <div className="p-5 space-y-5">
             {activeTab === 'install' && (
               <div className="space-y-5">
-                {/* Direct Install Hero Card */}
-                <div className="rounded-2xl bg-gradient-to-br from-zinc-900 via-zinc-900 to-emerald-950 text-white p-5 border border-zinc-800 shadow-lg">
+                {/* Direct APK Download + PWA Install Hero Card */}
+                <div className="rounded-2xl bg-gradient-to-br from-zinc-900 via-zinc-900 to-emerald-950 text-white p-5 border border-zinc-800 shadow-lg space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-1.5">
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[11px] font-bold">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        {isInstalled
-                          ? 'Installed on This Device'
-                          : isAndroid
-                          ? 'Android Device Detected'
-                          : 'Zero-Play-Store Friction'}
+                        Signed Android Package Ready (`in.nmims.academix.hyderabad`)
                       </div>
                       <h3 className="text-lg font-extrabold tracking-tight">
-                        {isInstalled
-                          ? 'AcadeMIX is running as a standalone app'
-                          : 'Install directly to your Android Home Screen'}
+                        Download Signed `.APK` or Install Instantly
                       </h3>
                       <p className="text-xs text-zinc-300 leading-relaxed max-w-md">
-                        Runs full-screen with no browser bar, caches your Division A–E timetable &
-                        mess menu offline, supports haptic feedback, and syncs tasks in real time.
+                        Download the compiled Android <code className="text-emerald-300 font-mono">.apk</code> file directly to your phone or laptop (to share on WhatsApp/Drive), or use 1-tap Chrome installation.
                       </p>
                     </div>
 
-                    {!isInstalled && (
-                      <button
-                        onClick={handleDirectInstall}
-                        className="shrink-0 flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs sm:text-sm shadow-lg shadow-emerald-500/20 transition-all active:scale-95"
+                    <div className="flex flex-col sm:items-end gap-2 shrink-0">
+                      <a
+                        href="/AcadeMIX-NMIMS-Hyderabad.apk"
+                        download="AcadeMIX-NMIMS-Hyderabad.apk"
+                        onClick={() => triggerHaptic('medium')}
+                        className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition-all active:scale-95"
                       >
                         <Download className="w-4 h-4" />
-                        <span>{isInstallable ? 'Install Now (1-Tap)' : 'Install on Android'}</span>
-                      </button>
-                    )}
+                        <span>Download .APK (Signed)</span>
+                      </a>
+                      {!isInstalled && (
+                        <button
+                          onClick={handleDirectInstall}
+                          className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs border border-white/15 transition-all active:scale-95"
+                        >
+                          <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>{isInstallable ? 'Or 1-Tap Chrome Install' : 'Instant Home Screen Install'}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Quick APK Sideload Note */}
+                  <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-300">
+                    <span>
+                      📦 <strong>File:</strong> <code className="text-emerald-300 font-mono">AcadeMIX-NMIMS-Hyderabad.apk</code> • v2.4.0 • SHA-256 Verified TWA
+                    </span>
+                    <a
+                      href="/AcadeMIX-Android-Bundle.zip"
+                      download="AcadeMIX-Android-Bundle.zip"
+                      className="text-emerald-400 hover:text-emerald-300 font-bold underline underline-offset-2"
+                    >
+                      Download Full Play Store Bundle (.AAB + Keystore .ZIP)
+                    </a>
                   </div>
 
                   {installNotice && (
-                    <div className="mt-4 p-3 rounded-xl bg-white/10 border border-white/15 text-xs text-emerald-200 flex items-start gap-2.5">
+                    <div className="p-3 rounded-xl bg-white/10 border border-white/15 text-xs text-emerald-200 flex items-start gap-2.5">
                       <Smartphone className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                       <span>{installNotice}</span>
                     </div>
@@ -561,30 +571,65 @@ bubblewrap build`;
 
             {activeTab === 'apk' && (
               <div className="space-y-4">
-                {/* Option 1: 1-Click Cloud APK via PWABuilder */}
-                <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/25 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                      <Zap className="w-3.5 h-3.5" /> Fastest Way (No Android Studio Needed)
+                {/* Pre-Compiled Signed APK & Play Store Bundle Downloads */}
+                <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/25 p-4 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                        <Zap className="w-3.5 h-3.5" /> Compiled & Signed Android Packages Ready
+                      </div>
+                      <h4 className="text-sm font-extrabold text-neutral-900 dark:text-white">
+                        Direct Download: `.APK` (Sideload) & `.AAB` (Google Play Console)
+                      </h4>
+                      <p className="text-xs text-neutral-600 dark:text-zinc-300">
+                        Pre-built and signed with a dedicated keystore (<code className="font-mono">in.nmims.academix.hyderabad</code>) and verified via <code className="font-mono">/.well-known/assetlinks.json</code>.
+                      </p>
                     </div>
-                    <h4 className="text-sm font-extrabold text-neutral-900 dark:text-white">
-                      Generate Signed `.APK` & Google Play `.AAB` in Cloud
-                    </h4>
-                    <p className="text-xs text-neutral-600 dark:text-zinc-300">
-                      AcadeMIX is pre-configured with a compliant Web App Manifest and TWA metadata.
-                      Open Microsoft PWABuilder with your live URL to download the compiled Android
-                      `.apk` in 30 seconds.
-                    </p>
+                    <a
+                      href="/AcadeMIX-NMIMS-Hyderabad.apk"
+                      download="AcadeMIX-NMIMS-Hyderabad.apk"
+                      className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download Signed .APK (1.0 MB)</span>
+                    </a>
                   </div>
-                  <a
-                    href={`https://www.pwabuilder.com/reportcard?site=${encodeURIComponent(appUrl)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition"
-                  >
-                    <span>Open APK Cloud Builder</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-emerald-500/20">
+                    <a
+                      href="/AcadeMIX-NMIMS-Hyderabad.apk"
+                      download="AcadeMIX-NMIMS-Hyderabad.apk"
+                      className="p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-neutral-200 dark:border-zinc-800 hover:border-emerald-500/50 transition flex items-center justify-between text-xs"
+                    >
+                      <div>
+                        <div className="font-bold text-neutral-900 dark:text-white">AcadeMIX.apk</div>
+                        <div className="text-[10px] text-neutral-500">Direct Android Install</div>
+                      </div>
+                      <Download className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    </a>
+                    <a
+                      href="/AcadeMIX-NMIMS-Hyderabad.aab"
+                      download="AcadeMIX-NMIMS-Hyderabad.aab"
+                      className="p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-neutral-200 dark:border-zinc-800 hover:border-emerald-500/50 transition flex items-center justify-between text-xs"
+                    >
+                      <div>
+                        <div className="font-bold text-neutral-900 dark:text-white">AcadeMIX.aab</div>
+                        <div className="text-[10px] text-neutral-500">Google Play Store Upload</div>
+                      </div>
+                      <Download className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                    </a>
+                    <a
+                      href="/AcadeMIX-Android-Bundle.zip"
+                      download="AcadeMIX-Android-Bundle.zip"
+                      className="p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-neutral-200 dark:border-zinc-800 hover:border-emerald-500/50 transition flex items-center justify-between text-xs"
+                    >
+                      <div>
+                        <div className="font-bold text-neutral-900 dark:text-white">Full Bundle .ZIP</div>
+                        <div className="text-[10px] text-neutral-500">APK + AAB + Keystore</div>
+                      </div>
+                      <Download className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+                    </a>
+                  </div>
                 </div>
 
                 {/* Pre-configured Android Project Files */}

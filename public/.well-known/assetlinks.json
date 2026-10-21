@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "in.nmims.academix.hyderabad",
+        "sha256_cert_fingerprints": ["14:A8:DF:58:AD:51:F0:E9:5F:0E:BF:8D:39:C8:A9:FE:F5:CC:BC:27:53:B7:8E:14:D4:ED:A3:86:69:7E:E4:05"]
+      }
+    }]
