@@ -11,32 +11,84 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        includeAssets: [
+          'nmims-logo.svg',
+          'icon-192.svg',
+          'icon-512.svg',
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+        ],
         devOptions: {
-          enabled: false // Enable PWA in dev only if explicitly needed
+          enabled: true,
+          type: 'module',
         },
         manifest: {
-          name: 'AcadeMIX',
+          id: '/',
+          name: 'AcadeMIX — NMIMS Hyderabad',
           short_name: 'AcadeMIX',
-          description: 'Everything you need for your academic day.',
+          description: 'Centralized Android & Web student dashboard for NMIMS Hyderabad. Live timetable, attendance, group work, and campus directory.',
+          start_url: '/',
+          scope: '/',
           theme_color: '#09090b',
           background_color: '#09090b',
           display: 'standalone',
           orientation: 'portrait-primary',
+          categories: ['education', 'productivity', 'utilities'],
           icons: [
             {
-              src: '/icon-192.svg',
+              src: '/pwa-192x192.png',
               sizes: '192x192',
-              type: 'image/svg+xml'
+              type: 'image/png',
+              purpose: 'any',
             },
             {
-              src: '/icon-512.svg',
+              src: '/pwa-512x512.png',
               sizes: '512x512',
-              type: 'image/svg+xml'
-            }
-          ]
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/pwa-maskable-512x512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+          ],
+          shortcuts: [
+            {
+              name: "Today's Schedule",
+              short_name: 'Schedule',
+              description: 'Jump to live classes, free rooms & mess menu',
+              url: '/?tab=today',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Attendance Tracker',
+              short_name: 'Attendance',
+              description: 'Check 80% attendance buffer & mark classes',
+              url: '/?tab=attendance',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'My Group & Deliverables',
+              short_name: 'My Group',
+              description: 'View shared group tasks, owners & free slots',
+              url: '/?tab=group',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Personal Tasks',
+              short_name: 'Tasks',
+              description: 'Manage cloud-synced assignments & deadlines',
+              url: '/?tab=tasks',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -45,12 +97,12 @@ export default defineConfig(() => {
                 cacheName: 'google-fonts-cache',
                 expiration: {
                   maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365 // <== 365 days
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
                 },
                 cacheableResponse: {
-                  statuses: [0, 200]
-                }
-              }
+                  statuses: [0, 200],
+                },
+              },
             },
             {
               urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
@@ -59,16 +111,16 @@ export default defineConfig(() => {
                 cacheName: 'gstatic-fonts-cache',
                 expiration: {
                   maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365 // <== 365 days
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
                 },
                 cacheableResponse: {
-                  statuses: [0, 200]
-                }
-              }
-            }
-          ]
-        }
-      })
+                  statuses: [0, 200],
+                },
+              },
+            },
+          ],
+        },
+      }),
     ],
     resolve: {
       alias: {

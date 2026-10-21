@@ -1,0 +1,58 @@
+{
+  "packageId": "in.nmims.academix.hyderabad",
+  "host": "ais-pre-lpf3znnt4v35die2b2xcer-473734558719.asia-southeast1.run.app",
+  "name": "AcadeMIX — NMIMS Hyderabad",
+  "launcherName": "AcadeMIX",
+  "display": "standalone",
+  "themeColor": "#09090b",
+  "navigationColor": "#09090b",
+  "navigationColorDark": "#09090b",
+  "navigationDividerColor": "#18181b",
+  "navigationDividerColorDark": "#18181b",
+  "backgroundColor": "#09090b",
+  "enableNotifications": true,
+  "startUrl": "/",
+  "iconUrl": "https://ais-pre-lpf3znnt4v35die2b2xcer-473734558719.asia-southeast1.run.app/pwa-512x512.png",
+  "maskableIconUrl": "https://ais-pre-lpf3znnt4v35die2b2xcer-473734558719.asia-southeast1.run.app/pwa-maskable-512x512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "academix-key"
+  },
+  "appVersionName": "2.4.0",
+  "appVersionCode": 24,
+  "shortcuts": [
+    {
+      "name": "Today's Schedule",
+      "shortName": "Schedule",
+      "url": "/?tab=today",
+      "chosenIconUrl": "https://ais-pre-lpf3znnt4v35die2b2xcer-473734558719.asia-southeast1.run.app/pwa-192x192.png"
+    },
+    {
+      "name": "Attendance Tracker",
+      "shortName": "Attendance",
+      "url": "/?tab=attendance",
+      "chosenIconUrl": "https://ais-pre-lpf3znnt4v35die2b2xcer-473734558719.asia-southeast1.run.app/pwa-192x192.png"
+    },
+    {
+      "name": "My Group & Deliverables",
+      "shortName": "My Group",
+      "url": "/?tab=group",
+      "chosenIconUrl": "https://ais-pre-lpf3znnt4v35die2b2xcer-473734558719.asia-southeast1.run.app/pwa-192x192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://ais-pre-lpf3znnt4v35die2b2xcer-473734558719.asia-southeast1.run.app/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://ais-pre-lpf3znnt4v35die2b2xcer-473734558719.asia-southeast1.run.app/",
+  "minSdkVersion": 24,
+  "orientation": "portrait-primary",
+  "fingerprints": []
+}

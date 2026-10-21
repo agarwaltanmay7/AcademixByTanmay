@@ -8,10 +8,12 @@ import {
   Coffee,
   Briefcase,
   CheckCircle2,
-  LogOut
+  LogOut,
+  Smartphone
 } from 'lucide-react';
 import { NmimsVerifiedUser } from '../../types';
 import { NmimsLogo } from '../common/NmimsLogo';
+import { PWAInstallButton } from '../common/AndroidAppModal';
 
 interface LandingPageProps {
   onSelectFirstYear: () => void;
@@ -19,6 +21,7 @@ interface LandingPageProps {
   onOpenAdmin: () => void;
   onOpenFuel?: () => void;
   onOpenPlaceCom?: () => void;
+  onOpenAndroidApp?: () => void;
   nmimsUser?: NmimsVerifiedUser | null;
   onSignOutNmimsUser?: () => void;
 }
@@ -29,6 +32,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenAdmin,
   onOpenFuel,
   onOpenPlaceCom,
+  onOpenAndroidApp,
   nmimsUser,
   onSignOutNmimsUser
 }) => {
@@ -50,6 +54,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {onOpenAndroidApp && (
+              <PWAInstallButton onOpenModal={onOpenAndroidApp} compact />
+            )}
             {nmimsUser ? (
               <div className="flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl px-2.5 py-1 text-xs">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
@@ -239,6 +246,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-3">
+            {onOpenAndroidApp && (
+              <button
+                onClick={onOpenAndroidApp}
+                className="text-emerald-600 hover:text-emerald-500 dark:text-emerald-400 dark:hover:text-emerald-300 transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-bold py-1"
+              >
+                <Smartphone className="w-3.5 h-3.5" />
+                <span>Android App / APK</span>
+              </button>
+            )}
+
             {onOpenPlaceCom && (
               <button
                 onClick={onOpenPlaceCom}

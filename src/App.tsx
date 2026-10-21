@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ShieldCheck, Coffee, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, Coffee, CheckCircle2, Smartphone } from 'lucide-react';
 import { APP_CONFIG, Division } from './config/appConfig';
 import {
   AcademicYear,
@@ -88,6 +88,7 @@ import { PlaceComPortalModal } from './components/placements/PlaceComPortalModal
 import { FuelCreativityModal } from './components/modals/FuelCreativityModal';
 import { EmergencySosModal } from './components/modals/EmergencySosModal';
 import { NmimsAuthModal } from './components/auth/NmimsAuthModal';
+import { AndroidAppModal, OfflineIndicator } from './components/common/AndroidAppModal';
 
 export default function App() {
   // 1. Initial State from Storage (instant load, no artificial delay)
@@ -114,7 +115,16 @@ export default function App() {
 
   // 2. Navigation & Modals
   const tabOrder: TabId[] = ['today', 'timetable', 'attendance', 'placements', 'tasks', 'menu', 'group', 'exams', 'directory'];
-  const [activeTab, setActiveTab] = useState<TabId>('today');
+  const [activeTab, setActiveTab] = useState<TabId>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const requestedTab = params.get('tab') as TabId | null;
+      if (requestedTab && tabOrder.includes(requestedTab)) {
+        return requestedTab;
+      }
+    }
+    return 'today';
+  });
   const [navDirection, setNavDirection] = useState(0);
 
   const handleNavigateTab = (tabId: TabId) => {
@@ -131,6 +141,7 @@ export default function App() {
   const [isPlaceComOpen, setIsPlaceComOpen] = useState(false);
   const [isFuelModalOpen, setIsFuelModalOpen] = useState(false);
   const [isSosOpen, setIsSosOpen] = useState(false);
+  const [isAndroidModalOpen, setIsAndroidModalOpen] = useState(false);
 
   // 3. Shared College Data
   const [sharedData, setSharedData] = useState<SharedCollegeData>(() => sharedDataService.getAllData());
@@ -695,6 +706,7 @@ export default function App() {
           onOpenAdmin={() => setIsAdminOpen(true)}
           onOpenFuel={() => setIsFuelModalOpen(true)}
           onOpenPlaceCom={() => setIsPlaceComOpen(true)}
+          onOpenAndroidApp={() => setIsAndroidModalOpen(true)}
           nmimsUser={nmimsUser}
           onSignOutNmimsUser={handleSignOutNmimsUser}
         />
@@ -715,6 +727,12 @@ export default function App() {
           }}
         />
         <FuelCreativityModal isOpen={isFuelModalOpen} onClose={() => setIsFuelModalOpen(false)} />
+        <AndroidAppModal
+          isOpen={isAndroidModalOpen}
+          onClose={() => setIsAndroidModalOpen(false)}
+          onNavigateTab={(tab) => handleNavigateTab(tab)}
+        />
+        <OfflineIndicator />
       </>
     );
   }
@@ -771,6 +789,7 @@ export default function App() {
         onManualRefresh={() => handleTriggerRefresh(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenSos={() => setIsSosOpen(true)}
+        onOpenAndroidApp={() => setIsAndroidModalOpen(true)}
         onToggleClassReminderClick={() => setIsSettingsOpen(true)}
         onToggleTimeSimulator={handleToggleTimeSimulator}
         onToggleTheme={handleToggleThemeQuick}
@@ -977,6 +996,13 @@ export default function App() {
 
           <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
             <button
+              onClick={() => setIsAndroidModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 font-semibold transition-all cursor-pointer shadow-2xs hover:scale-102 active:scale-95"
+            >
+              <Smartphone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Android App / APK</span>
+            </button>
+            <button
               onClick={() => setIsFuelModalOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30 font-semibold transition-all cursor-pointer shadow-2xs hover:scale-102 active:scale-95"
             >
@@ -1125,6 +1151,16 @@ export default function App() {
         onClose={() => setIsSosOpen(false)}
         contacts={sharedData.contacts}
       />
+
+      {/* Android App Install & APK Builder Hub Modal */}
+      <AndroidAppModal
+        isOpen={isAndroidModalOpen}
+        onClose={() => setIsAndroidModalOpen(false)}
+        onNavigateTab={(tab) => handleNavigateTab(tab)}
+      />
+
+      {/* Offline State Connectivity Indicator */}
+      <OfflineIndicator />
 
       {/* Auto-Refresh Toast Notification Banner */}
       <AnimatePresence>

@@ -3,6 +3,7 @@ import { Settings, Sun, Moon, Clock, RefreshCw, Bell, Siren } from 'lucide-react
 import { Division } from '../../config/appConfig';
 import { TimePeriod } from '../../types';
 import { NmimsLogo } from './NmimsLogo';
+import { PWAInstallButton } from './AndroidAppModal';
 
 interface HeaderProps {
   currentDateFormatted: string;
@@ -22,6 +23,7 @@ interface HeaderProps {
   onManualRefresh?: () => void;
   onOpenSettings: () => void;
   onOpenSos?: () => void;
+  onOpenAndroidApp?: () => void;
   onToggleTimeSimulator: () => void;
   onToggleTheme: () => void;
   onToggleClassReminderClick?: () => void;
@@ -44,6 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
   onManualRefresh,
   onOpenSettings,
   onOpenSos,
+  onOpenAndroidApp,
   onToggleTimeSimulator,
   onToggleTheme,
   onToggleClassReminderClick
@@ -173,8 +176,13 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
         </div>
 
-        {/* Zone 3: Actions (SOS, Auto-Refresh, Reminders, Theme, Settings) */}
+        {/* Zone 3: Actions (Android App, SOS, Auto-Refresh, Reminders, Theme, Settings) */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {/* Android App Install / APK Hub Button */}
+          {onOpenAndroidApp && (
+            <PWAInstallButton onOpenModal={onOpenAndroidApp} compact />
+          )}
+
           {/* 1-Tap SOS Emergency Button */}
           {onOpenSos && (
             <button
