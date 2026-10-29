@@ -11,8 +11,9 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     scroll-behavior: smooth;
-    overflow-x: clip;
+    height: -webkit-fill-available;
   }
 
   body {
@@ -23,10 +24,15 @@
     overscroll-behavior-y: none;
     -webkit-overflow-scrolling: touch;
     overflow-x: clip;
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    min-height: 100dvh;
   }
 
-  button, a {
+  button, a, [role="button"] {
     touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -39,12 +45,38 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Normalize native date, time, and select inputs in iOS & macOS Safari */
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
+  select {
+    -webkit-appearance: none;
+    appearance: none;
+    min-height: 2.375rem;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value,
+  input[type="time"]::-webkit-date-and-time-value {
+    text-align: left;
+  }
+
   /* Prevent auto-zooming on focus in iOS Safari */
   @media screen and (max-width: 768px) {
     input, select, textarea {
       font-size: 16px !important;
     }
   }
+}
+
+/* Explicit WebKit backdrop-filter support for Safari iOS & macOS */
+.backdrop-blur-xs,
+.backdrop-blur-sm,
+.backdrop-blur-md,
+.backdrop-blur-lg,
+.backdrop-blur-xl,
+.backdrop-blur-2xl,
+.backdrop-blur-3xl {
+  -webkit-backdrop-filter: var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,);
 }
 
 /* Custom scrollbar styling for subtle Apple feel */
@@ -76,7 +108,7 @@
   scrollbar-width: none;
 }
 
-/* iOS Safe Area Padding Helpers */
+/* iOS Safe Area Padding & Sticky Helpers */
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
 }
@@ -92,4 +124,8 @@
 .pb-safe-nav {
   padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
 }
+.top-safe-header {
+  top: calc(3.5rem + env(safe-area-inset-top, 0px));
+}
+
 

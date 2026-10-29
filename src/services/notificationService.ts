@@ -31,6 +31,22 @@ class NotificationService {
     return typeof window !== 'undefined' && 'Notification' in window;
   }
 
+  /**
+   * Returns true if running in an iOS/iPadOS browser tab where Apple requires
+   * "Add to Home Screen" (Standalone mode, iOS 16.4+) before exposing Web Push Notifications.
+   */
+  public isIOSRequiringHomeScreenForPush(): boolean {
+    if (typeof window === 'undefined') return false;
+    const ua = window.navigator.userAgent.toLowerCase();
+    const isIOS =
+      /iphone|ipad|ipod/.test(ua) ||
+      (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as any).standalone === true;
+    return isIOS && !isStandalone && !('Notification' in window);
+  }
+
   public getPermission(): NotificationPermission {
     if (!this.isSupported()) return 'denied';
     return Notification.permission;
@@ -150,8 +166,8 @@ class NotificationService {
       const title = `🔔 Class in ${minutesRemaining} mins: ${displaySubject}`;
       const options: any = {
         body: `Starts at ${session.startTime} in ${session.classroom} · Faculty: ${session.faculty}`,
-        icon: '/icon-192.svg',
-        badge: '/icon-192.svg',
+        icon: '/pwa-192x192.png',
+        badge: '/pwa-192x192.png',
         tag: `class-${session.id}`,
         renotify: true,
         data: {

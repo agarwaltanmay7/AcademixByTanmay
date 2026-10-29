@@ -160,7 +160,7 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
       {/* 1. DESKTOP STICKY 5-PILLAR NAVIGATION BAR (md:block)      */}
       {/* Clean typographic nav links with bottom indicator line    */}
       {/* ======================================================== */}
-      <div className="hidden md:block w-full border-b border-neutral-200/60 dark:border-neutral-800/60 bg-white/75 dark:bg-neutral-950/75 backdrop-blur-xl sticky top-14 z-30 transition-colors">
+      <div className="hidden md:block w-full border-b border-neutral-200/60 dark:border-neutral-800/60 bg-white/75 dark:bg-neutral-950/75 backdrop-blur-xl sticky top-safe-header z-30 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
           <nav
             className="flex items-center gap-6 overflow-x-auto no-scrollbar"
@@ -244,10 +244,10 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
 
       {/* ======================================================== */}
       {/* 2. MOBILE SUB-PILLAR SEGMENTED BAR (md:hidden)            */}
-      {/* Flush sticky top-14 under mobile header; fits 360px width */}
+      {/* Flush sticky top-safe-header under mobile header          */}
       {/* ======================================================== */}
       {activePillar.subTabs && (
-        <div className="md:hidden sticky top-14 z-30 bg-white/90 dark:bg-neutral-950/90 backdrop-blur-xl px-3 py-1.5 border-b border-neutral-200/60 dark:border-neutral-800/60">
+        <div className="md:hidden sticky top-safe-header z-30 bg-white/90 dark:bg-neutral-950/90 backdrop-blur-xl px-3 py-1.5 border-b border-neutral-200/60 dark:border-neutral-800/60">
           <div className="grid grid-flow-col auto-cols-fr gap-1 p-1 bg-neutral-100 dark:bg-neutral-900 rounded-xl border border-neutral-200/60 dark:border-neutral-800">
             {activePillar.subTabs.map((sub) => {
               const SubIcon = sub.icon;

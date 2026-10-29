@@ -94,11 +94,25 @@ export function getNextDateForDayName(dayName: string): string {
 /**
  * Formats YYYY-MM-DD and HH:mm (Asia/Kolkata IST +05:30) into UTC YYYYMMDDTHHMMSSZ
  */
+/**
+ * Formats YYYY-MM-DD and HH:mm (Asia/Kolkata IST +05:30) into UTC YYYYMMDDTHHMMSSZ
+ * Strictly normalizes single-digit months/days/hours for Safari WebKit ISO-8601 compliance.
+ */
 function toUtcCalendarTimestamp(dateStr: string, timeStr: string): string {
   try {
-    const cleanDate = dateStr.trim();
-    const cleanTime = (timeStr || '10:00').trim().slice(0, 5);
-    const isoWithIst = `${cleanDate}T${cleanTime}:00+05:30`;
+    const cleanDate = (dateStr || '').trim();
+    const ymd = cleanDate.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    const isoDate = ymd
+      ? `${ymd[1]}-${String(ymd[2]).padStart(2, '0')}-${String(ymd[3]).padStart(2, '0')}`
+      : cleanDate;
+
+    const rawTime = (timeStr || '10:00').trim();
+    const hm = rawTime.match(/(\d{1,2}):(\d{2})/);
+    const isoTime = hm
+      ? `${String(hm[1]).padStart(2, '0')}:${hm[2]}`
+      : '10:00';
+
+    const isoWithIst = `${isoDate}T${isoTime}:00+05:30`;
     const parsed = new Date(isoWithIst);
     if (isNaN(parsed.getTime())) {
       throw new Error('Invalid date');
@@ -131,8 +145,10 @@ export function getGoogleCalendarUrl(event: CalendarEventInput): string {
 }
 
 /**
- * Generates and downloads an Apple / Outlook / Android native .ics calendar file
+ * Generates and opens/downloads an Apple / Outlook / Android native .ics calendar file
  * with a built-in 30-minute prior VALARM lock-screen notification.
+ * On iOS / iPadOS Safari, opens data:text/calendar so the native Apple Calendar "Add Event"
+ * modal pops up immediately with the 30-min lock-screen alarm pre-configured.
  */
 export function downloadIcsCalendarFile(event: CalendarEventInput): void {
   const startUtc = toUtcCalendarTimestamp(event.date, event.startTime);
@@ -176,6 +192,26 @@ export function downloadIcsCalendarFile(event: CalendarEventInput): void {
   ];
 
   const icsContent = icsLines.join('\r\n');
+
+  // Detect iOS / iPadOS Safari where data:text/calendar triggers the native iOS "Add to Calendar" sheet directly
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase() : '';
+  const isIOS =
+    /iphone|ipad|ipod/.test(ua) ||
+    (typeof navigator !== 'undefined' &&
+      navigator.platform === 'MacIntel' &&
+      navigator.maxTouchPoints > 1);
+
+  if (isIOS) {
+    const dataUri = `data:text/calendar;charset=utf-8,${encodeURIComponent(icsContent)}`;
+    const link = document.createElement('a');
+    link.href = dataUri;
+    link.setAttribute('download', 'academix-event.ics');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    return;
+  }
+
   const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
 

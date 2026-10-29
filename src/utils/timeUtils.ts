@@ -384,17 +384,44 @@ export function calculateTaskProgress(tasks: StudentTask[]): {
 }
 
 /**
+ * Safari WebKit-safe date parser that normalizes YYYY-MM-DD and other date strings
+ * without returning Invalid Date (NaN) on iOS/macOS Safari.
+ */
+export function parseSafeDate(dateStr?: string): Date {
+  if (!dateStr || typeof dateStr !== 'string') return new Date();
+  const clean = dateStr.trim();
+
+  // Match YYYY-MM-DD or YYYY/MM/DD (with optional single-digit month/day)
+  const ymdMatch = clean.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (ymdMatch) {
+    const year = parseInt(ymdMatch[1], 10);
+    const month = parseInt(ymdMatch[2], 10) - 1;
+    const day = parseInt(ymdMatch[3], 10);
+    return new Date(year, month, day, 0, 0, 0, 0);
+  }
+
+  // Fallback: replace space before time with 'T' for Safari ISO compliance
+  const isoNormalized = clean.replace(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/, '$1T$2');
+  const parsed = new Date(isoNormalized);
+  if (!isNaN(parsed.getTime())) {
+    return parsed;
+  }
+
+  return new Date();
+}
+
+/**
  * Computes upcoming holidays sorted by date with days remaining countdown.
  */
 export function getUpcomingHolidays(
   holidays: CollegeHoliday[],
   currentDateStr: string
 ): Array<CollegeHoliday & { daysAway: number }> {
-  const current = new Date(currentDateStr);
+  const current = parseSafeDate(currentDateStr);
 
   return holidays
     .map((h) => {
-      const hDate = new Date(h.date);
+      const hDate = parseSafeDate(h.date);
       const diffTime = hDate.getTime() - current.getTime();
       const daysAway = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
       return { ...h, daysAway };
@@ -410,11 +437,11 @@ export function getNextExam(
   exams: Examination[],
   currentDateStr: string
 ): (Examination & { daysAway: number }) | null {
-  const current = new Date(currentDateStr);
+  const current = parseSafeDate(currentDateStr);
 
   const upcoming = exams
     .map((e) => {
-      const eDate = new Date(e.date);
+      const eDate = parseSafeDate(e.date);
       const diffTime = eDate.getTime() - current.getTime();
       const daysAway = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
       return { ...e, daysAway };
@@ -424,3 +451,4 @@ export function getNextExam(
 
   return upcoming.length > 0 ? upcoming[0] : null;
 }
+

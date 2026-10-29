@@ -57,7 +57,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   onOpenModal,
   compact = false,
 }) => {
-  const { isInstalled } = usePWAInstall();
+  const { isInstalled, isAppleDevice, isSafari } = usePWAInstall();
 
   // Hide the install button when already running in standalone installed mode
   if (isInstalled) {
@@ -69,15 +69,18 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     onOpenModal();
   };
 
+  const buttonLabel = isAppleDevice || isSafari ? 'iOS / Android App' : 'Android .APK';
+  const fullLabel = isAppleDevice || isSafari ? 'Install iOS / Android App' : 'Download Android .APK';
+
   if (compact) {
     return (
       <button
         onClick={handleClick}
-        className="flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 transition-all text-xs font-bold active:scale-95"
-        title="Download Android APK / Install App"
+        className="flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 transition-all text-xs font-bold active:scale-95 cursor-pointer"
+        title="Install on iPhone/iPad/Mac Safari or Download Android APK"
       >
         <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-        <span className="hidden xs:inline">Android .APK</span>
+        <span className="hidden xs:inline">{buttonLabel}</span>
       </button>
     );
   }
@@ -85,10 +88,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   return (
     <button
       onClick={handleClick}
-      className="flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-all active:scale-95"
+      className="flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-all active:scale-95 cursor-pointer"
     >
       <Download className="w-4 h-4" />
-      <span>Download Android .APK</span>
+      <span>{fullLabel}</span>
     </button>
   );
 };
@@ -98,8 +101,19 @@ export const AndroidAppModal: React.FC<AndroidAppModalProps> = ({
   onClose,
   onNavigateTab,
 }) => {
-  const { isInstallable, isInstalled, isAndroid, isIOS, isInIframe, install } = usePWAInstall();
-  const [activeTab, setActiveTab] = useState<'install' | 'apk' | 'preview'>('install');
+  const {
+    isInstallable,
+    isInstalled,
+    isIOS,
+    isSafari,
+    isMacSafari,
+    isAppleDevice,
+    isInIframe,
+    install,
+  } = usePWAInstall();
+  const [activeTab, setActiveTab] = useState<'install' | 'safari' | 'apk' | 'preview'>(() =>
+    isAppleDevice || isSafari ? 'safari' : 'install'
+  );
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
   const [installNotice, setInstallNotice] = useState<string | null>(null);
@@ -116,18 +130,22 @@ export const AndroidAppModal: React.FC<AndroidAppModalProps> = ({
     if (isInstallable) {
       const accepted = await install();
       if (accepted) {
-        setInstallNotice('AcadeMIX is installing to your Android home screen!');
+        setInstallNotice('AcadeMIX is installing to your home screen!');
       }
       return;
     }
 
-    if (isInIframe) {
+    if (isIOS) {
       setInstallNotice(
-        'Open the app directly in Chrome on your Android phone (scan the QR code or copy link below) and tap "Install App" to add it to your launcher.'
+        'In iPhone/iPad Safari, tap the Share icon (square with upward arrow) in the Safari bar and select "Add to Home Screen".'
       );
-    } else if (isIOS) {
+    } else if (isMacSafari) {
       setInstallNotice(
-        'In Safari, tap the Share icon at the bottom of the screen and select "Add to Home Screen".'
+        'In macOS Safari, click File → "Add to Dock..." in the top menu bar (or click Share → Add to Dock).'
+      );
+    } else if (isInIframe) {
+      setInstallNotice(
+        'Open the app directly in Safari (iOS) or Chrome (Android) using the QR code or URL below to add AcadeMIX to your Home Screen.'
       );
     } else {
       setInstallNotice(
@@ -136,23 +154,44 @@ export const AndroidAppModal: React.FC<AndroidAppModalProps> = ({
     }
   };
 
+  const handleNativeSafariShare = async () => {
+    triggerHaptic('light');
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: 'AcadeMIX — NMIMS Hyderabad',
+          text: 'Live NMIMS Hyderabad timetable, 80% attendance tracker, empty classroom finder & group workspace:',
+          url: appUrl,
+        });
+        return;
+      } catch {
+        // User cancelled or share failed; fall back to copy
+      }
+    }
+    handleCopyLink();
+  };
+
   const handleCopyLink = () => {
     triggerHaptic('light');
-    navigator.clipboard.writeText(appUrl);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(appUrl).catch(() => {});
+    }
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
   const handleCopyCommand = (id: string, cmd: string) => {
     triggerHaptic('light');
-    navigator.clipboard.writeText(cmd);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(cmd).catch(() => {});
+    }
     setCopiedCmd(id);
     setTimeout(() => setCopiedCmd(null), 2000);
   };
 
   const handleShareWhatsApp = () => {
     triggerHaptic('light');
-    const text = `📲 *Install AcadeMIX Android App (NMIMS Hyderabad)*\n\nLive timetable, 80% attendance buffer, empty classroom finder & shared group deliverables:\n${appUrl}`;
+    const text = `📲 *Install AcadeMIX App (NMIMS Hyderabad — iOS Safari & Android .APK)*\n\nLive timetable, 80% attendance buffer, empty classroom finder & shared group deliverables:\n${appUrl}`;
     window.location.href = `https://wa.me/?text=${encodeURIComponent(text)}`;
   };
 
@@ -183,7 +222,7 @@ bubblewrap build`;
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 24, scale: 0.98 }}
           transition={{ duration: 0.2 }}
-          className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white dark:bg-zinc-950 border border-neutral-200 dark:border-zinc-800 shadow-2xl flex flex-col"
+          className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-3xl bg-white dark:bg-zinc-950 border border-neutral-200 dark:border-zinc-800 shadow-2xl flex flex-col pb-safe"
         >
           {/* Header */}
           <div className="sticky top-0 z-20 flex items-center justify-between px-5 py-4 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md border-b border-neutral-200 dark:border-zinc-800">
@@ -192,22 +231,22 @@ bubblewrap build`;
                 <Smartphone className="w-5 h-5" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-base sm:text-lg font-extrabold text-neutral-900 dark:text-white tracking-tight">
-                    AcadeMIX for Android
+                    AcadeMIX Mobile &amp; Safari App Hub
                   </h2>
                   <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold uppercase tracking-wider">
-                    v2.4 Native PWA + APK
+                    iOS Safari + Android .APK
                   </span>
                 </div>
                 <p className="text-xs text-neutral-500 dark:text-zinc-400">
-                  Install directly on Android or package as a standalone Google Play `.apk` / `.aab`
+                  Optimized for iPhone/iPad/Mac Safari WebKit &amp; signed Android `.apk` / `.aab`
                 </p>
               </div>
             </div>
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-neutral-100 dark:bg-zinc-900 flex items-center justify-center text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors"
+              className="w-8 h-8 rounded-full bg-neutral-100 dark:bg-zinc-900 flex items-center justify-center text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
               aria-label="Close modal"
             >
               <X className="w-4 h-4" />
@@ -217,42 +256,155 @@ bubblewrap build`;
           {/* Navigation Tabs */}
           <div className="px-5 pt-3 border-b border-neutral-200 dark:border-zinc-800 bg-neutral-50/60 dark:bg-zinc-900/40 flex gap-2 overflow-x-auto no-scrollbar">
             <button
+              onClick={() => setActiveTab('safari')}
+              className={`pb-3 px-3 text-xs font-bold border-b-2 transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+                activeTab === 'safari'
+                  ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                  : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+              }`}
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              1. iOS &amp; Safari (iPhone / iPad / Mac)
+            </button>
+            <button
               onClick={() => setActiveTab('install')}
-              className={`pb-3 px-3 text-xs font-bold border-b-2 transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              className={`pb-3 px-3 text-xs font-bold border-b-2 transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'install'
                   ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400'
                   : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
             >
               <Download className="w-3.5 h-3.5" />
-              1. Instant Android Install
+              2. Android .APK &amp; Chrome
             </button>
             <button
               onClick={() => setActiveTab('preview')}
-              className={`pb-3 px-3 text-xs font-bold border-b-2 transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              className={`pb-3 px-3 text-xs font-bold border-b-2 transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'preview'
                   ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400'
                   : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              2. Android Launcher & Features
+              3. App Shortcuts &amp; Features
             </button>
             <button
               onClick={() => setActiveTab('apk')}
-              className={`pb-3 px-3 text-xs font-bold border-b-2 transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              className={`pb-3 px-3 text-xs font-bold border-b-2 transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'apk'
                   ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400'
                   : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
             >
               <Package className="w-3.5 h-3.5" />
-              3. Build `.APK` / Play Store
+              4. Play Store Bundle (.AAB)
             </button>
           </div>
 
           {/* Body Content */}
           <div className="p-5 space-y-5">
+            {activeTab === 'safari' && (
+              <div className="space-y-5">
+                {/* Apple Safari Hero Card */}
+                <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-zinc-900 text-white p-5 border border-indigo-500/30 shadow-lg space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 text-[11px] font-bold">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Safari WebKit &amp; iOS Standalone PWA Optimized
+                      </div>
+                      <h3 className="text-lg font-extrabold tracking-tight">
+                        Install AcadeMIX on iPhone, iPad &amp; Mac Safari
+                      </h3>
+                      <p className="text-xs text-zinc-300 leading-relaxed max-w-md">
+                        Engineered for Apple WebKit with Dynamic Island safe-area insets, 180×180 Home Screen icon, iOS 16.4+ Web Push notifications, and 1-tap native Apple Calendar (<code className="text-blue-300 font-mono">.ics</code>) lock-screen alarms.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col sm:items-end gap-2 shrink-0">
+                      <button
+                        onClick={handleNativeSafariShare}
+                        className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-500 hover:bg-blue-400 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-blue-500/25 transition-all active:scale-95 cursor-pointer"
+                      >
+                        <Share2 className="w-4 h-4" />
+                        <span>Open Safari Share Sheet</span>
+                      </button>
+                      <button
+                        onClick={() => setActiveTab('install')}
+                        className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs border border-white/15 transition-all active:scale-95 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Need Android .APK instead?</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Step-by-Step iOS / iPadOS / macOS Safari Install Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-white/10">
+                    <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+                      <div className="text-[11px] font-extrabold text-blue-300 mb-1">
+                        iPhone &amp; iPad Step 1
+                      </div>
+                      <p className="text-xs font-bold text-white">
+                        Tap Share in Safari
+                      </p>
+                      <p className="text-[11px] text-zinc-300 mt-0.5 leading-relaxed">
+                        Tap the <strong>Share</strong> button (square with upward arrow) at the bottom of iPhone Safari or top-right of iPad Safari.
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+                      <div className="text-[11px] font-extrabold text-blue-300 mb-1">
+                        iPhone &amp; iPad Step 2
+                      </div>
+                      <p className="text-xs font-bold text-white">
+                        "Add to Home Screen"
+                      </p>
+                      <p className="text-[11px] text-zinc-300 mt-0.5 leading-relaxed">
+                        Scroll down the Safari share sheet, tap <strong>Add to Home Screen</strong>, and tap <strong>Add</strong> in the top-right corner.
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+                      <div className="text-[11px] font-extrabold text-emerald-300 mb-1">
+                        MacBook Safari 17+
+                      </div>
+                      <p className="text-xs font-bold text-white">
+                        File → "Add to Dock..."
+                      </p>
+                      <p className="text-[11px] text-zinc-300 mt-0.5 leading-relaxed">
+                        On macOS Sonoma / Sequoia, click <strong>File → Add to Dock...</strong> in Safari to pin AcadeMIX as a standalone Mac app.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Safari-Specific Optimizations Checklist */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-neutral-50 dark:bg-zinc-900 border border-neutral-200 dark:border-zinc-800 flex items-start gap-3">
+                    <Calendar className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="text-xs font-bold text-neutral-900 dark:text-white">
+                        Native Apple Calendar (.ics) Sheet
+                      </div>
+                      <p className="text-[11px] text-neutral-500 dark:text-zinc-400 mt-0.5">
+                        Tapping "Apple Calendar (.ics)" on any exam, placement drive, or deliverable opens iOS Calendar's native "Add Event" sheet with a 30-min lock-screen alarm.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-neutral-50 dark:bg-zinc-900 border border-neutral-200 dark:border-zinc-800 flex items-start gap-3">
+                    <Bell className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="text-xs font-bold text-neutral-900 dark:text-white">
+                        iOS 16.4+ Web Push &amp; Web Audio Chime
+                      </div>
+                      <p className="text-[11px] text-neutral-500 dark:text-zinc-400 mt-0.5">
+                        Supports Home Screen Web Push notifications plus synthesized WebKit AudioContext chimes and iOS 17.4+ Taptic Engine switch feedback.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {activeTab === 'install' && (
               <div className="space-y-5">
                 {/* Direct APK Download + PWA Install Hero Card */}
@@ -320,22 +472,21 @@ bubblewrap build`;
                   <div className="sm:col-span-4 flex flex-col items-center justify-center bg-white p-3 rounded-xl border border-neutral-200 shadow-xs">
                     <img
                       src={qrCodeUrl}
-                      alt="Scan to install AcadeMIX on Android"
+                      alt="Scan to install AcadeMIX on iOS Safari or Android"
                       className="w-36 h-36 object-contain rounded-lg"
                     />
                     <span className="mt-1.5 text-[10px] font-bold text-neutral-500 uppercase tracking-wider flex items-center gap-1">
-                      <QrCode className="w-3 h-3" /> Scan with Android Camera
+                      <QrCode className="w-3 h-3" /> Scan with iPhone / Android
                     </span>
                   </div>
 
                   <div className="sm:col-span-8 space-y-3">
                     <div>
                       <h4 className="text-sm font-bold text-neutral-900 dark:text-white">
-                        Pitching on a Laptop? Scan to Install on Phone
+                        Pitching on a Laptop? Scan on iPhone (Safari) or Android
                       </h4>
                       <p className="text-xs text-neutral-500 dark:text-zinc-400 mt-0.5">
-                        Point any Android camera at this QR code to launch AcadeMIX in Chrome, then
-                        tap <strong>"Add to Home Screen / Install App"</strong>.
+                        Point any iPhone or Android camera at this QR code to launch AcadeMIX in Safari or Chrome, then tap <strong>"Add to Home Screen"</strong>.
                       </p>
                     </div>
 
@@ -348,7 +499,7 @@ bubblewrap build`;
                       />
                       <button
                         onClick={handleCopyLink}
-                        className="px-3 py-2 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-bold flex items-center gap-1.5 shrink-0 hover:opacity-90 transition"
+                        className="px-3 py-2 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-bold flex items-center gap-1.5 shrink-0 hover:opacity-90 transition cursor-pointer"
                       >
                         {copiedLink ? (
                           <>
@@ -367,10 +518,17 @@ bubblewrap build`;
                     <div className="flex flex-wrap gap-2 pt-1">
                       <button
                         onClick={handleShareWhatsApp}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-xs font-bold flex items-center gap-1.5 transition"
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                       >
                         <Share2 className="w-3.5 h-3.5" />
-                        <span>Send Install Link to WhatsApp</span>
+                        <span>Send Link to WhatsApp</span>
+                      </button>
+                      <button
+                        onClick={handleNativeSafariShare}
+                        className="px-3.5 py-2 rounded-xl bg-blue-600/10 hover:bg-blue-600/20 text-blue-700 dark:text-blue-300 border border-blue-500/20 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                        <span>AirDrop / Native Share</span>
                       </button>
                     </div>
                   </div>

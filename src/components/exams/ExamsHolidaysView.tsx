@@ -4,7 +4,7 @@ import { Examination, CollegeHoliday, ClubActivity } from '../../types';
 import { ExamCard } from '../cards/ExamCard';
 import { HolidayCard } from '../cards/HolidayCard';
 import { ActivityCard } from '../cards/ActivityCard';
-import { getUpcomingHolidays } from '../../utils/timeUtils';
+import { getUpcomingHolidays, parseSafeDate } from '../../utils/timeUtils';
 
 interface ExamsHolidaysViewProps {
   examinations: Examination[];
@@ -33,12 +33,13 @@ export const ExamsHolidaysView: React.FC<ExamsHolidaysViewProps> = ({
   const [selectedClub, setSelectedClub] = useState<string>('ALL');
 
   const upcomingHolidays = getUpcomingHolidays(holidays, currentDateString);
+  const currentDate = parseSafeDate(currentDateString);
 
   // Compute daysAway for all holidays
   const allHolidaysWithDays = holidays
     .map((h) => {
-      const hDate = new Date(h.date);
-      const diffTime = hDate.getTime() - new Date(currentDateString).getTime();
+      const hDate = parseSafeDate(h.date);
+      const diffTime = hDate.getTime() - currentDate.getTime();
       const daysAway = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
       return { ...h, daysAway };
     })
@@ -47,10 +48,9 @@ export const ExamsHolidaysView: React.FC<ExamsHolidaysViewProps> = ({
   const displayedHolidays = holidayFilter === 'upcoming' ? upcomingHolidays : allHolidaysWithDays;
 
   // Compute daysAway for exams
-  const currentDate = new Date(currentDateString);
   const examsWithDays = examinations
     .map((e) => {
-      const eDate = new Date(e.date);
+      const eDate = parseSafeDate(e.date);
       const diffTime = eDate.getTime() - currentDate.getTime();
       const daysAway = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
       return { ...e, daysAway };

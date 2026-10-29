@@ -542,17 +542,27 @@ export default function App() {
     return getCurrentTimePeriod(dateTime.timeString, simulatedTime);
   }, [dateTime.timeString, simulatedTime]);
 
-  // 6. Theme Engine
+  // 6. Theme Engine (with live Safari Status Bar & Tab Bar theme-color sync)
   useEffect(() => {
     const root = document.documentElement;
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
     const applyTheme = () => {
-      if (theme === 'dark' || (theme === 'system' && mediaQuery.matches)) {
+      const isDark = theme === 'dark' || (theme === 'system' && mediaQuery.matches);
+      if (isDark) {
         root.classList.add('dark');
+        root.style.colorScheme = 'dark';
       } else {
         root.classList.remove('dark');
+        root.style.colorScheme = 'light';
       }
+
+      // Sync Safari iOS/iPadOS/macOS top & bottom bar color immediately
+      const themeColorHex = isDark ? '#09090b' : '#fafafa';
+      const metaThemeTags = document.querySelectorAll('meta[name="theme-color"]');
+      metaThemeTags.forEach((tag) => {
+        tag.setAttribute('content', themeColorHex);
+      });
     };
 
     applyTheme();

@@ -564,34 +564,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     {/* Browser System Permission Status */}
                     <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-2.5">
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-900 dark:text-white">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-900 dark:text-white flex-wrap">
                           <span>System Push Notifications:</span>
                           {browserPermission === 'granted' ? (
                             <span className="text-emerald-600 dark:text-emerald-400 font-bold">Enabled ✓</span>
+                          ) : notificationService.isIOSRequiringHomeScreenForPush() ? (
+                            <span className="text-blue-600 dark:text-blue-400 font-bold">
+                              iOS Safari · Add to Home Screen
+                            </span>
                           ) : browserPermission === 'denied' ? (
                             <span className="text-rose-600 dark:text-rose-400 font-bold">Blocked in Browser</span>
                           ) : (
                             <span className="text-amber-600 dark:text-amber-400 font-bold">Action Needed</span>
                           )}
                         </div>
-                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
+                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 leading-relaxed">
                           {browserPermission === 'granted'
                             ? 'Your device will receive lockscreen and background push banners.'
+                            : notificationService.isIOSRequiringHomeScreenForPush()
+                            ? 'In iOS Safari, tap Share → "Add to Home Screen" to unlock native iPhone lock-screen push alerts. In-app banners & audio chimes work right now!'
                             : browserPermission === 'denied'
                             ? 'Please allow notifications for AcadeMIX in browser site settings.'
                             : 'Click "Enable Push" so alerts can be sent even when your screen is locked.'}
                         </p>
                       </div>
 
-                      {browserPermission !== 'granted' && browserPermission !== 'denied' && (
-                        <button
-                          type="button"
-                          onClick={handleRequestPushPermission}
-                          className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs shrink-0 cursor-pointer shadow-2xs transition-colors"
-                        >
-                          Enable Push
-                        </button>
-                      )}
+                      {browserPermission !== 'granted' &&
+                        browserPermission !== 'denied' &&
+                        !notificationService.isIOSRequiringHomeScreenForPush() && (
+                          <button
+                            type="button"
+                            onClick={handleRequestPushPermission}
+                            className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs shrink-0 cursor-pointer shadow-2xs transition-colors"
+                          >
+                            Enable Push
+                          </button>
+                        )}
                     </div>
 
                     {/* Reminder Timing Selector */}

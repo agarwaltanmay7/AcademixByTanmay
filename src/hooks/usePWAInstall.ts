@@ -29,6 +29,8 @@ export function usePWAInstall() {
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [isAndroid, setIsAndroid] = useState(false);
+  const [isSafari, setIsSafari] = useState(false);
+  const [isMacSafari, setIsMacSafari] = useState(false);
   const [isInIframe, setIsInIframe] = useState(false);
 
   useEffect(() => {
@@ -37,9 +39,27 @@ export function usePWAInstall() {
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsInstalled(isStandalone);
 
-    const userAgent = window.navigator.userAgent.toLowerCase();
-    setIsIOS(/iphone|ipad|ipod/.test(userAgent));
-    setIsAndroid(/android/.test(userAgent));
+    const ua = window.navigator.userAgent;
+    const userAgent = ua.toLowerCase();
+
+    // iPadOS 13+ Safari sends "Macintosh" in UA; detect via maxTouchPoints > 1
+    const isIPadOS =
+      (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1) ||
+      (/macintosh/.test(userAgent) && window.navigator.maxTouchPoints > 1);
+    const iosDetected = /iphone|ipad|ipod/.test(userAgent) || isIPadOS;
+    const androidDetected = /android/.test(userAgent);
+
+    // Safari WebKit detection (excludes Chrome/CriOS, Firefox/FxiOS, Edge/EdgiOS, Opera/OPiOS)
+    const safariDetected =
+      /safari/.test(userAgent) &&
+      !/chrome|chromium|crios|fxios|edgios|edg|opr|opios|samsungbrowser/.test(userAgent);
+    const macSafariDetected =
+      safariDetected && /macintosh/.test(userAgent) && !isIPadOS;
+
+    setIsIOS(iosDetected);
+    setIsAndroid(androidDetected);
+    setIsSafari(safariDetected);
+    setIsMacSafari(macSafariDetected);
 
     try {
       setIsInIframe(window.self !== window.top);
@@ -81,6 +101,9 @@ export function usePWAInstall() {
     isInstalled,
     isIOS,
     isAndroid,
+    isSafari,
+    isMacSafari,
+    isAppleDevice: isIOS || isMacSafari,
     isInIframe,
     install,
   };
