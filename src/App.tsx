@@ -126,14 +126,31 @@ export default function App() {
     return 'today';
   });
   const [navDirection, setNavDirection] = useState(0);
+  const [timetableSubView, setTimetableSubView] = useState<'day' | 'week' | 'rooms'>('day');
+  const [groupSubView, setGroupSubView] = useState<'workspace' | 'matcher'>('workspace');
 
-  const handleNavigateTab = (tabId: TabId) => {
+  const handleNavigateTab = (tabId: TabId, subView?: string) => {
+    if (tabId === 'timetable') {
+      if (subView === 'rooms' || subView === 'week' || subView === 'day') {
+        setTimetableSubView(subView);
+      } else if (activeTab !== 'timetable') {
+        setTimetableSubView('day');
+      }
+    }
+    if (tabId === 'group') {
+      if (subView === 'matcher' || subView === 'workspace') {
+        setGroupSubView(subView);
+      } else if (activeTab !== 'group') {
+        setGroupSubView('workspace');
+      }
+    }
     if (activeTab !== tabId) {
       const currIdx = tabOrder.indexOf(activeTab);
       const nextIdx = tabOrder.indexOf(tabId);
       setNavDirection(nextIdx > currIdx ? 1 : -1);
       triggerHaptic('light');
       setActiveTab(tabId);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -558,7 +575,7 @@ export default function App() {
       }
 
       // Sync Safari iOS/iPadOS/macOS top & bottom bar color immediately
-      const themeColorHex = isDark ? '#09090b' : '#fafafa';
+      const themeColorHex = isDark ? '#09090B' : '#F8F8F7';
       const metaThemeTags = document.querySelectorAll('meta[name="theme-color"]');
       metaThemeTags.forEach((tag) => {
         tag.setAttribute('content', themeColorHex);
@@ -779,7 +796,7 @@ export default function App() {
   const pendingTasksCount = tasks.filter((t) => t.status !== 'Completed').length;
 
   return (
-    <div className="min-h-screen bg-linear-to-br from-neutral-100 via-neutral-50 to-neutral-100 dark:from-neutral-950 dark:via-neutral-900 dark:to-neutral-950 text-neutral-900 dark:text-neutral-100 flex flex-col font-sans transition-colors duration-200">
+    <div className="min-h-screen bg-[#F8F8F7] dark:bg-[#09090B] text-neutral-900 dark:text-neutral-100 flex flex-col font-sans transition-colors duration-200">
       {/* Apple-style sticky top header */}
       <Header
         currentDateFormatted={dateTime.formattedDisplayDate}
@@ -879,6 +896,7 @@ export default function App() {
                 userDivision={division}
                 currentDay={dateTime.dayOfWeek}
                 currentTimeString={dateTime.timeString}
+                initialViewMode={timetableSubView}
                 attendanceRecords={attendance}
                 onLogAttendance={handleLogAttendance}
                 onUndoAttendance={handleUndoAttendance}
@@ -928,6 +946,7 @@ export default function App() {
                 timetable={sharedData.timetable}
                 currentDay={dateTime.dayOfWeek}
                 currentTimeString={dateTime.timeString}
+                initialSection={groupSubView}
                 onChangeGroupClick={() => setIsSettingsOpen(true)}
               />
             )}

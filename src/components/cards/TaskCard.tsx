@@ -102,16 +102,21 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onToggleStatus, onDele
             </p>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 mt-2.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-            <span className="font-medium text-neutral-700 dark:text-neutral-300">{task.subject}</span>
-            <span aria-hidden="true">·</span>
-            <span>{task.type}</span>
-            <span aria-hidden="true">·</span>
-            <span className={`font-medium ${priorityColor[task.priority] || ''}`}>
-              {task.priority}
+          <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium text-neutral-700 dark:text-neutral-300">{task.subject}</span>
+              <span aria-hidden="true">·</span>
+              <span>{task.type}</span>
+              <span aria-hidden="true">·</span>
+              <span className={`font-medium ${priorityColor[task.priority] || ''}`}>
+                {task.priority}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono tabular-nums">Due {task.dueDate}</span>
+            </div>
+            <span className="sm:hidden text-[10px] font-mono text-neutral-400 dark:text-neutral-500">
+              Swipe to {isCompleted ? 'reopen' : 'complete'}
             </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">Due {task.dueDate}</span>
           </div>
         </div>
       </div>

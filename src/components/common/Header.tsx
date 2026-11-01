@@ -1,5 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { Settings, Sun, Moon, Clock, RefreshCw, Bell, Siren } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Settings,
+  Sun,
+  Moon,
+  Clock,
+  RefreshCw,
+  Bell,
+  Siren,
+  SlidersHorizontal,
+  CheckCircle2,
+  ChevronRight
+} from 'lucide-react';
 import { Division } from '../../config/appConfig';
 import { TimePeriod } from '../../types';
 import { NmimsLogo } from './NmimsLogo';
@@ -42,6 +53,7 @@ export const Header: React.FC<HeaderProps> = ({
   autoRefreshEnabled = true,
   autoRefreshInterval = 60,
   isRefreshing = false,
+  lastRefreshedAt = 'Just now',
   classNotificationsEnabled = true,
   onManualRefresh,
   onOpenSettings,
@@ -52,6 +64,8 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleClassReminderClick
 }) => {
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -60,6 +74,18 @@ export const Header: React.FC<HeaderProps> = ({
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsQuickMenuOpen(false);
+      }
+    };
+    if (isQuickMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isQuickMenuOpen]);
 
   const periodLabels: Record<TimePeriod, string> = {
     morning: 'Morning',
@@ -81,9 +107,9 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full transition-all duration-300 pt-safe backdrop-blur-2xl bg-white/85 dark:bg-neutral-950/85 border-b border-neutral-200/60 dark:border-neutral-800/60 ${
+      className={`sticky top-0 z-40 w-full transition-all duration-300 pt-safe backdrop-blur-2xl bg-[#F8F8F7]/90 dark:bg-[#09090B]/90 border-b border-neutral-200/70 dark:border-neutral-800/70 ${
         isScrolled
-          ? 'shadow-xs'
+          ? 'shadow-2xs'
           : 'sm:backdrop-blur-none sm:bg-transparent sm:border-transparent sm:shadow-none'
       }`}
     >
@@ -103,8 +129,8 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={onOpenSettings}
             title="Open Student Profile & Settings"
-            className={`hidden sm:flex rounded-xl bg-neutral-950 dark:bg-white text-white dark:text-neutral-950 items-center justify-center font-bold text-xs shrink-0 cursor-pointer shadow-2xs hover:scale-105 active:scale-95 transition-all duration-300 ${
-              isScrolled ? 'w-9 h-9 opacity-90' : 'w-11 h-11 opacity-100'
+            className={`hidden sm:flex rounded-xl bg-rose-700 dark:bg-rose-500 text-white items-center justify-center font-bold text-xs shrink-0 cursor-pointer shadow-2xs hover:bg-rose-800 dark:hover:bg-rose-400 active:scale-95 transition-all duration-300 ${
+              isScrolled ? 'w-9 h-9 opacity-95' : 'w-10 h-10 opacity-100'
             }`}
           >
             {studentInitials}
@@ -126,7 +152,12 @@ export const Header: React.FC<HeaderProps> = ({
                     : 'text-xs opacity-100 translate-y-0 relative'
                 }`}
               >
-                NMIMS Hyderabad{nmimsEmail ? ' · Verified' : ''}
+                NMIMS Hyderabad
+                {nmimsEmail ? (
+                  <span className="text-rose-700 dark:text-rose-400 font-semibold"> · Verified</span>
+                ) : (
+                  ''
+                )}
               </span>
             </div>
 
@@ -144,7 +175,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
                   ·
                 </span>
-                <span className="text-[10px] sm:text-[11px] text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 underline underline-offset-2 shrink-0">
+                <span className="text-[10px] sm:text-[11px] text-rose-700 dark:text-rose-400 hover:underline underline-offset-2 shrink-0 font-semibold">
                   Switch
                 </span>
               </button>
@@ -155,7 +186,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Zone 2: Middle contextual time & live status (Desktop only - Unboxed Typography) */}
         <div
           className={`hidden md:flex items-center gap-2.5 text-xs text-neutral-500 dark:text-neutral-400 transition-opacity duration-300 ${
-            isScrolled ? 'opacity-75' : 'opacity-100'
+            isScrolled ? 'opacity-80' : 'opacity-100'
           }`}
         >
           <span className="font-medium text-neutral-800 dark:text-neutral-200">
@@ -176,119 +207,186 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
         </div>
 
-        {/* Zone 3: Actions (Android App, SOS, Auto-Refresh, Reminders, Theme, Settings) */}
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        {/* Zone 3: Streamlined Top Bar Actions (Max 3 clean controls + Consolidated Quick Menu) */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0" ref={menuRef}>
           {/* Android App Install / APK Hub Button */}
           {onOpenAndroidApp && (
             <PWAInstallButton onOpenModal={onOpenAndroidApp} compact />
           )}
 
-          {/* 1-Tap SOS Emergency Button */}
+          {/* 1-Tap SOS Emergency Trigger (Subtle rose-tinted pill so solid red is reserved for emergency modals) */}
           {onOpenSos && (
             <button
               type="button"
               onClick={onOpenSos}
               title="24x7 Campus SOS & Emergency Direct Dial"
               aria-label="SOS Emergency"
-              className="inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 h-9 sm:h-9 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-95"
+              className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-500/25 text-xs font-bold transition-all cursor-pointer active:scale-95"
             >
-              <Siren className="w-3.5 h-3.5 animate-pulse shrink-0" />
+              <Siren className="w-3.5 h-3.5 shrink-0" />
               <span>SOS</span>
             </button>
           )}
 
-          {/* Show Reset Live only when Day Phase Preview simulation is active */}
+          {/* Show Reset Live badge only when Day Phase Preview simulation is active */}
           {simulatedTimePeriod && simulatedTimePeriod !== 'live' && (
             <button
               onClick={onToggleTimeSimulator}
               title="Day Phase Preview active. Click to cycle or return to Live Campus Time"
-              className="inline-flex items-center gap-1 px-2 sm:px-2.5 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-semibold cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-semibold cursor-pointer transition-colors"
             >
               <Clock className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">Preview: {periodLabels[activePeriod]}</span>
             </button>
           )}
 
-          {/* Quick Auto-Refresh / Manual Refresh Trigger */}
-          {onManualRefresh && (
+          {/* Consolidated Quick Controls & Profile Popover Button */}
+          <div className="relative">
             <button
-              onClick={onManualRefresh}
-              disabled={isRefreshing}
-              className={`inline-flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer active:scale-95 disabled:opacity-60 ${
-                isRefreshing
-                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                  : autoRefreshEnabled
-                  ? 'bg-neutral-100 hover:bg-neutral-200/80 dark:bg-neutral-800/80 dark:hover:bg-neutral-700/80 border-neutral-200/70 dark:border-neutral-700/70 text-neutral-800 dark:text-neutral-200'
-                  : 'bg-neutral-100/50 hover:bg-neutral-100 dark:bg-neutral-800/40 dark:hover:bg-neutral-800 border-neutral-200/40 dark:border-neutral-700/40 text-neutral-500'
+              type="button"
+              onClick={() => setIsQuickMenuOpen((prev) => !prev)}
+              aria-expanded={isQuickMenuOpen}
+              aria-label="Quick Controls & Settings"
+              title="Sync, Reminders, Theme & Account Settings"
+              className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer active:scale-95 ${
+                isQuickMenuOpen
+                  ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 border-transparent shadow-xs'
+                  : 'bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 border-neutral-200/80 dark:border-neutral-800 text-neutral-800 dark:text-neutral-200'
               }`}
-              title={
-                autoRefreshEnabled
-                  ? `Auto-Refresh active (every ${autoRefreshInterval}s) · Click to refresh now`
-                  : 'Auto-Refresh paused · Click to refresh now'
-              }
-              aria-label="Refresh App Data"
             >
-              <RefreshCw
-                className={`w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 ${
-                  isRefreshing ? 'animate-spin' : ''
-                }`}
-              />
-              <span className="hidden sm:inline font-medium text-[11px]">
-                {isRefreshing ? 'Refreshing...' : 'Refresh'}
-              </span>
-              {autoRefreshEnabled && (
+              {isRefreshing ? (
+                <RefreshCw className="w-3.5 h-3.5 text-emerald-500 animate-spin shrink-0" />
+              ) : (
+                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span className="hidden sm:inline">Controls</span>
+              {autoRefreshEnabled && !isRefreshing && (
                 <span
-                  className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"
-                  title="Auto-refresh heartbeat active"
+                  className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"
+                  title="Cloud & Sheet auto-sync active"
                 />
               )}
             </button>
-          )}
 
-          {/* Class 20-min Reminder Bell (Desktop/Tablet - accessible in Settings on mobile) */}
-          <button
-            onClick={onToggleClassReminderClick || onOpenSettings}
-            className={`hidden sm:flex w-9 h-9 sm:w-10 sm:h-10 relative items-center justify-center rounded-xl transition-all cursor-pointer active:scale-95 ${
-              classNotificationsEnabled
-                ? 'text-amber-600 dark:text-amber-400 hover:bg-amber-500/10'
-                : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-            }`}
-            title={
-              classNotificationsEnabled
-                ? 'Class Reminders ON: Push notifications & audio chime 20 minutes before each class'
-                : 'Class Reminders OFF: Click to configure push notifications'
-            }
-            aria-label="Class Reminders"
-          >
-            <Bell className="w-4 h-4" />
-            {classNotificationsEnabled && (
-              <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-amber-500" />
+            {/* Quick Controls Popover Card */}
+            {isQuickMenuOpen && (
+              <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200/90 dark:border-neutral-800 shadow-xl p-3 z-50 space-y-2.5">
+                {/* Student Identity Summary */}
+                <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl bg-neutral-50 dark:bg-neutral-800/60">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-neutral-950 dark:text-white truncate">
+                      {studentName || 'NMIMS Student'}
+                    </div>
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                      {division ? `Division ${division} · ${group}` : 'First Year SBM'}
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
+                    <CheckCircle2 className="w-3 h-3" />
+                    Synced
+                  </span>
+                </div>
+
+                {/* Quick Action 1: Manual Cloud & Sheet Refresh */}
+                {onManualRefresh && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onManualRefresh();
+                      setIsQuickMenuOpen(false);
+                    }}
+                    disabled={isRefreshing}
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 ${
+                          isRefreshing ? 'animate-spin' : ''
+                        }`}
+                      />
+                      <span>Sync Campus & Cloud Data</span>
+                    </span>
+                    <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                      {isRefreshing ? 'Syncing...' : lastRefreshedAt}
+                    </span>
+                  </button>
+                )}
+
+                {/* Quick Action 2: Theme Toggle */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleTheme();
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    {theme === 'dark' ? (
+                      <Sun className="w-3.5 h-3.5 text-amber-500" />
+                    ) : (
+                      <Moon className="w-3.5 h-3.5 text-neutral-600 dark:text-neutral-400" />
+                    )}
+                    <span>Appearance Theme</span>
+                  </span>
+                  <span className="text-[11px] font-semibold capitalize text-neutral-500 dark:text-neutral-400">
+                    {theme === 'dark' ? 'Dark' : 'Light'}
+                  </span>
+                </button>
+
+                {/* Quick Action 3: 20-Min Class Reminders */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsQuickMenuOpen(false);
+                    if (onToggleClassReminderClick) {
+                      onToggleClassReminderClick();
+                    } else {
+                      onOpenSettings();
+                    }
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <Bell
+                      className={`w-3.5 h-3.5 ${
+                        classNotificationsEnabled
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-neutral-400'
+                      }`}
+                    />
+                    <span>20m Class Reminders</span>
+                  </span>
+                  <span
+                    className={`text-[10px] font-mono font-bold uppercase ${
+                      classNotificationsEnabled
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-neutral-400'
+                    }`}
+                  >
+                    {classNotificationsEnabled ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+
+                {/* Divider + Open Full Settings Modal */}
+                <div className="pt-1.5 border-t border-neutral-100 dark:border-neutral-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsQuickMenuOpen(false);
+                      onOpenSettings();
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-950 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Settings className="w-3.5 h-3.5" />
+                      <span>All Settings & Division</span>
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
             )}
-          </button>
-
-          {/* Quick theme toggle */}
-          <button
-            onClick={onToggleTheme}
-            className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl text-neutral-700 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-neutral-50 hover:bg-neutral-100 dark:hover:bg-neutral-800 active:scale-95 transition-all cursor-pointer"
-            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            aria-label="Toggle Theme"
-          >
-            {theme === 'dark' ? (
-              <Sun className="w-4 h-4 text-amber-500" />
-            ) : (
-              <Moon className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />
-            )}
-          </button>
-
-          {/* Settings modal trigger */}
-          <button
-            onClick={onOpenSettings}
-            className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl text-neutral-700 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-neutral-50 hover:bg-neutral-100 dark:hover:bg-neutral-800 active:scale-95 transition-all cursor-pointer"
-            title="Settings & Preferences"
-            aria-label="Settings"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
+          </div>
         </div>
       </div>
     </header>

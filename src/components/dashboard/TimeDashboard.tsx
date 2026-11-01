@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
   Clock,
@@ -16,7 +16,11 @@ import {
   Siren,
   Phone,
   DoorOpen,
-  Users
+  Users,
+  Target,
+  Plus,
+  XCircle,
+  RotateCcw
 } from 'lucide-react';
 import { Division } from '../../config/appConfig';
 import {
@@ -48,7 +52,7 @@ import {
   calculateTaskProgress
 } from '../../utils/timeUtils';
 import { MealCard } from '../cards/MealCard';
-import { ClassCard } from '../cards/ClassCard';
+import { ClassCard, getSessionLogForToday, saveSessionLogForToday } from '../cards/ClassCard';
 import { TaskCard } from '../cards/TaskCard';
 import { DeadlineCard } from '../cards/DeadlineCard';
 import { ActivityCard } from '../cards/ActivityCard';
@@ -85,7 +89,7 @@ interface TimeDashboardProps {
   attendanceRecords?: AttendanceRecord[];
   onLogAttendance?: (subjectName: string, status: 'attended' | 'missed') => void;
   onUndoAttendance?: (subjectName: string, previousStatus: 'attended' | 'missed') => void;
-  onNavigateTab: (tab: TabId) => void;
+  onNavigateTab: (tab: TabId, subView?: string) => void;
   onToggleTaskStatus: (taskId: string) => void;
   onOpenPlaceCom?: () => void;
   onOpenSos?: () => void;
@@ -379,6 +383,80 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
     return computeClassroomAvailability(timetable, dayOfWeek, timeString).filter((r) => r.isFree);
   }, [timetable, dayOfWeek, timeString]);
 
+  // Overall Attendance Health Summary across subjects
+  const overallAttendanceStats = useMemo(() => {
+    const records = attendanceRecords || [];
+    const totalAttended = records.reduce((acc, r) => acc + r.attendedClasses, 0);
+    const totalConducted = records.reduce((acc, r) => acc + r.totalClasses, 0);
+    const percentage =
+      totalConducted > 0 ? Math.round((totalAttended / totalConducted) * 100) : 100;
+    const subjectsBelow80 = records.filter(
+      (r) => r.totalClasses > 0 && (r.attendedClasses / r.totalClasses) * 100 < 80
+    ).length;
+    return {
+      percentage,
+      totalAttended,
+      totalConducted,
+      subjectsBelow80,
+      isSafe: percentage >= 80 && subjectsBelow80 === 0
+    };
+  }, [attendanceRecords]);
+
+  // Hero Spotlight 1-Tap Attendance state synced with ClassCard daily storage
+  const [heroLoggedStatus, setHeroLoggedStatus] = useState<'attended' | 'missed' | null>(() =>
+    nextLecture ? getSessionLogForToday(nextLecture.id) : null
+  );
+
+  useEffect(() => {
+    if (nextLecture) {
+      setHeroLoggedStatus(getSessionLogForToday(nextLecture.id));
+    } else {
+      setHeroLoggedStatus(null);
+    }
+  }, [nextLecture?.id, attendanceRecords]);
+
+  const handleHeroMarkAttendance = (choice: 'attended' | 'missed') => {
+    if (!nextLecture || !onLogAttendance) return;
+    onLogAttendance(nextLecture.subject, choice);
+    saveSessionLogForToday(nextLecture.id, choice);
+    setHeroLoggedStatus(choice);
+  };
+
+  const handleHeroUndoAttendance = () => {
+    if (!nextLecture || !heroLoggedStatus) return;
+    if (onUndoAttendance) {
+      onUndoAttendance(nextLecture.subject, heroLoggedStatus);
+    }
+    saveSessionLogForToday(nextLecture.id, null);
+    setHeroLoggedStatus(null);
+  };
+
+  // Compute progress percentage of ongoing lecture or countdown proximity for upcoming lecture
+  const nextLectureProgressPct = useMemo(() => {
+    if (!nextLecture) return 0;
+    const toMins = (t: string) => {
+      const [h, m] = t.split(':').map(Number);
+      return (h || 0) * 60 + (m || 0);
+    };
+    const startMins = toMins(nextLecture.startTime);
+    const endMins = toMins(nextLecture.endTime);
+    const currMins = toMins(timeString);
+    if (nextLectureStatus === 'ongoing' && endMins > startMins) {
+      return Math.min(100, Math.max(8, Math.round(((currMins - startMins) / (endMins - startMins)) * 100)));
+    }
+    if (nextLectureStatus === 'completed') return 100;
+    if (nextLectureMinutesAway > 0 && nextLectureMinutesAway <= 60) {
+      return Math.min(95, Math.max(12, Math.round(((60 - nextLectureMinutesAway) / 60) * 100)));
+    }
+    return 0;
+  }, [nextLecture, nextLectureStatus, timeString, nextLectureMinutesAway]);
+
+  const nextLectureRecord = nextLecture ? getRecordForSubject(nextLecture.subject) : undefined;
+  const nextLectureSubjPct =
+    nextLectureRecord && nextLectureRecord.totalClasses > 0
+      ? Math.round((nextLectureRecord.attendedClasses / nextLectureRecord.totalClasses) * 100)
+      : null;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -386,222 +464,471 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
       transition={{ duration: 0.25 }}
       className="space-y-8 sm:space-y-10 pb-16"
     >
-      {/* 1. FOCUSED HERO COMMAND HUB (Single Dominant Anchor) */}
-      <section className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-3xl p-5 sm:p-8 shadow-xs">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-neutral-100 dark:border-neutral-800">
-          <div>
-            {/* Clean Unboxed Metadata Kicker */}
-            <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-neutral-500 dark:text-neutral-400 mb-1.5">
-              <span>{formattedDisplayDate}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-semibold text-neutral-800 dark:text-neutral-200">
-                Division {division}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>{groupName}</span>
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-950 dark:text-white font-display">
-              {greeting}
-            </h1>
-
-            <p className="mt-1 text-xs sm:text-sm text-neutral-600 dark:text-neutral-400">
-              {getHeroSubtext()}
-            </p>
-          </div>
-
-          {/* Unboxed Academic Telemetry & External Study Drive Action */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-6 pt-2 lg:pt-0 w-full lg:w-auto">
-            <div className="flex items-center justify-between sm:block">
-              <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                Task Completion
-              </div>
-              <div className="flex items-baseline gap-1.5 sm:mt-0.5">
-                <span className="text-base sm:text-xl font-bold font-mono tabular-nums text-neutral-950 dark:text-white">
-                  {taskProgress.percentage}%
+      {/* 1. ASYMMETRIC BENTO HERO COMMAND HUB (7-Col Primary Lecture Anchor + 5-Col 2x2 Status Grid) */}
+      <section aria-label="Academic Command Hub" className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        {/* LEFT 7 COLUMNS: Contextual Greeting + Dominant "Happening Now / Next Lecture" Spotlight */}
+        <div className="lg:col-span-7 bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-3xl p-5 sm:p-7 shadow-2xs flex flex-col justify-between gap-5">
+          {/* Top Header Row: Institutional Kicker, Greeting & Study Drive */}
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-neutral-500 dark:text-neutral-400 mb-1.5">
+                <span>{formattedDisplayDate}</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-bold text-rose-700 dark:text-rose-400">
+                  Division {division}
                 </span>
-                <span className="text-xs font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
-                  ({taskProgress.completed}/{taskProgress.total} · {pendingTasksCount} due)
+                <span aria-hidden="true">·</span>
+                <span className="font-semibold text-neutral-700 dark:text-neutral-300">
+                  {groupName}
                 </span>
               </div>
+
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-950 dark:text-white font-display">
+                {greeting}
+              </h1>
+
+              <p className="mt-1 text-xs sm:text-sm text-neutral-600 dark:text-neutral-400">
+                {getHeroSubtext()}
+              </p>
             </div>
 
-            <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
-              {onOpenSos && (
-                <button
-                  type="button"
-                  onClick={onOpenSos}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-95"
-                  title="24x7 Campus SOS & Emergency Direct Dial"
-                >
-                  <Siren className="w-3.5 h-3.5 animate-pulse shrink-0" />
-                  <span className="truncate">SOS Emergency</span>
-                </button>
-              )}
-
-              <a
-                href={studyMaterialDriveUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 rounded-xl bg-neutral-100 hover:bg-neutral-200/80 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-xs font-semibold text-neutral-900 dark:text-neutral-100 transition-colors cursor-pointer"
-              >
-                <FolderGit2 className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
-                <span className="truncate">Study Drive ↗</span>
-              </a>
-            </div>
+            <a
+              href={studyMaterialDriveUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="self-start inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200/80 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-xs font-semibold text-neutral-900 dark:text-neutral-100 border border-neutral-200/60 dark:border-neutral-700/60 transition-colors cursor-pointer shrink-0"
+            >
+              <FolderGit2 className="w-3.5 h-3.5 text-rose-700 dark:text-rose-400 shrink-0" />
+              <span>Study Drive ↗</span>
+            </a>
           </div>
-        </div>
 
-        {/* DOMINANT FOCAL ANCHOR: Current / Up Next Lecture */}
-        {nextLecture ? (
-          <div className="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-              <div
-                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                  nextLectureStatus === 'ongoing'
-                    ? 'bg-emerald-500 text-neutral-950'
-                    : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200'
-                }`}
-              >
-                <Compass className="w-5 h-5" />
-              </div>
-
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
-                  <span className="font-sans font-semibold text-neutral-800 dark:text-neutral-200">
-                    {nextLectureStatus === 'ongoing'
-                      ? 'Happening Now'
-                      : nextLectureStatus === 'completed'
-                      ? 'Last Lecture Today'
-                      : 'Next Lecture'}
+          {/* Primary Spotlight: Happening Now / Up Next Lecture with 1-Tap Attendance */}
+          {nextLecture ? (
+            <div
+              className={`rounded-2xl p-4 sm:p-5 border transition-colors ${
+                nextLectureStatus === 'ongoing'
+                  ? 'bg-neutral-950 text-white dark:bg-neutral-100 dark:text-neutral-950 border-neutral-900 dark:border-neutral-200 shadow-sm'
+                  : 'bg-[#F8F8F7] dark:bg-neutral-800/60 text-neutral-900 dark:text-neutral-100 border-neutral-200/90 dark:border-neutral-700/80'
+              }`}
+            >
+              {/* Status & Time Kicker */}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
+                <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
+                  <span
+                    className={`inline-flex items-center gap-1.5 font-sans font-bold uppercase tracking-wider text-[11px] ${
+                      nextLectureStatus === 'ongoing'
+                        ? 'text-emerald-400 dark:text-emerald-600'
+                        : nextLectureStatus === 'completed'
+                        ? 'text-neutral-500'
+                        : 'text-rose-700 dark:text-rose-400'
+                    }`}
+                  >
+                    {nextLectureStatus === 'ongoing' && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 dark:bg-emerald-600 animate-ping" />
+                    )}
+                    <span>
+                      {nextLectureStatus === 'ongoing'
+                        ? 'Live Lecture Now'
+                        : nextLectureStatus === 'completed'
+                        ? 'Last Lecture Today'
+                        : 'Up Next Lecture'}
+                    </span>
                   </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
+                  <span aria-hidden="true" className="opacity-40">
+                    ·
+                  </span>
+                  <span className="font-semibold">
                     {nextLecture.startTime} – {nextLecture.endTime}
                   </span>
-                  {nextLectureMinutesAway > 0 && nextLectureMinutesAway <= 120 && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
-                        <Bell className="w-3 h-3" />
-                        <span>Starts in {nextLectureMinutesAway}m</span>
-                      </span>
-                    </>
-                  )}
                 </div>
 
-                <h2 className="text-base sm:text-lg font-bold text-neutral-950 dark:text-white font-display truncate mt-0.5">
-                  {nextLecture.fullSubjectName || nextLecture.subject}
-                </h2>
+                {nextLectureMinutesAway > 0 && nextLectureMinutesAway <= 120 ? (
+                  <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                    <Bell className="w-3 h-3" />
+                    <span>Starts in {nextLectureMinutesAway}m</span>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('timetable', 'day')}
+                    className={`text-xs font-semibold hover:underline cursor-pointer ${
+                      nextLectureStatus === 'ongoing'
+                        ? 'text-neutral-300 dark:text-neutral-700'
+                        : 'text-neutral-600 dark:text-neutral-300'
+                    }`}
+                  >
+                    Full Schedule →
+                  </button>
+                )}
+              </div>
+
+              {/* Lecture Subject Title & Metadata */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-lg sm:text-xl font-extrabold tracking-tight font-display leading-snug truncate">
+                    {nextLecture.fullSubjectName || nextLecture.subject}
+                  </h2>
+                  <div
+                    className={`flex flex-wrap items-center gap-2 text-xs mt-1 ${
+                      nextLectureStatus === 'ongoing'
+                        ? 'text-neutral-300 dark:text-neutral-700'
+                        : 'text-neutral-600 dark:text-neutral-400'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1 font-semibold">
+                      <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <span
+                        className={
+                          nextLectureStatus === 'ongoing'
+                            ? 'text-white dark:text-neutral-950'
+                            : 'text-neutral-900 dark:text-neutral-100'
+                        }
+                      >
+                        {nextLecture.classroom}
+                      </span>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="truncate">{nextLecture.faculty}</span>
+                    {nextLectureSubjPct !== null && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums text-[11px]">
+                          Subj Att:{' '}
+                          <strong
+                            className={
+                              nextLectureSubjPct >= 80
+                                ? nextLectureStatus === 'ongoing'
+                                  ? 'text-emerald-400 dark:text-emerald-600'
+                                  : 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-rose-500'
+                            }
+                          >
+                            {nextLectureSubjPct}%
+                          </strong>
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* 1-Tap Hero Attendance Action */}
+                {onLogAttendance && !nextLecture.isPlacementActivity && (
+                  <div className="flex items-center gap-1.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-neutral-200/60 dark:border-neutral-700/60">
+                    {heroLoggedStatus ? (
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1 text-xs font-bold ${
+                            heroLoggedStatus === 'attended'
+                              ? nextLectureStatus === 'ongoing'
+                                ? 'text-emerald-400 dark:text-emerald-600'
+                                : 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-rose-500'
+                          }`}
+                        >
+                          {heroLoggedStatus === 'attended' ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Marked Attended</span>
+                            </>
+                          ) : (
+                            <>
+                              <XCircle className="w-3.5 h-3.5" />
+                              <span>Marked Missed</span>
+                            </>
+                          )}
+                        </span>
+                        {onUndoAttendance && (
+                          <button
+                            type="button"
+                            onClick={handleHeroUndoAttendance}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium underline underline-offset-2 opacity-80 hover:opacity-100 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Undo</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleHeroMarkAttendance('attended')}
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-95"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Mark Attended</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleHeroMarkAttendance('missed')}
+                          className={`inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer active:scale-95 ${
+                            nextLectureStatus === 'ongoing'
+                              ? 'border-neutral-700 dark:border-neutral-300 text-neutral-300 dark:text-neutral-700 hover:text-rose-400'
+                              : 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20'
+                          }`}
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          <span>Missed</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Visual Progress / Proximity Bar */}
+              {nextLectureProgressPct > 0 && (
+                <div className="mt-3.5 pt-2.5 border-t border-neutral-200/50 dark:border-neutral-700/50">
+                  <div className="w-full h-1 rounded-full bg-neutral-200 dark:bg-neutral-700 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        nextLectureStatus === 'ongoing' ? 'bg-emerald-500' : 'bg-amber-500'
+                      }`}
+                      style={{ width: `${nextLectureProgressPct}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-2xl p-4 sm:p-5 bg-[#F8F8F7] dark:bg-neutral-800/50 border border-neutral-200/80 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <Coffee className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-sm sm:text-base font-bold text-neutral-950 dark:text-white font-display">
+                    No lectures scheduled for Division {division} today
+                  </h2>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                    Use Empty Rooms or Cross-Div Matcher to plan group case work.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('timetable', 'week')}
+                className="text-xs font-bold text-rose-700 dark:text-rose-400 hover:underline cursor-pointer self-start sm:self-center shrink-0"
+              >
+                Weekly Matrix →
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT 5 COLUMNS: Compact 2x2 Quick-Status Bento Grid */}
+        <div className="lg:col-span-5 grid grid-cols-2 gap-3 sm:gap-4">
+          {/* BENTO TILE 1: Attendance Health (with 80% NMIMS Mandatory Threshold) */}
+          <button
+            type="button"
+            onClick={() => onNavigateTab('attendance')}
+            className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700 rounded-2xl p-4 text-left flex flex-col justify-between transition-all cursor-pointer group shadow-2xs"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+                Attendance Health
+              </span>
+              <Target
+                className={`w-4 h-4 shrink-0 ${
+                  overallAttendanceStats.isSafe
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              />
+            </div>
+
+            <div className="my-2">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-neutral-950 dark:text-white">
+                  {overallAttendanceStats.percentage}%
+                </span>
+                <span
+                  className={`text-[10px] font-mono font-bold uppercase ${
+                    overallAttendanceStats.isSafe
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {overallAttendanceStats.isSafe ? 'Safe ≥80%' : 'Alert <80%'}
+                </span>
+              </div>
+
+              {/* 4px Progress Bar with 80% Mandatory Threshold Marker */}
+              <div className="relative h-1.5 w-full bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden mt-2">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    overallAttendanceStats.isSafe ? 'bg-emerald-500' : 'bg-rose-500'
+                  }`}
+                  style={{ width: `${Math.min(100, Math.max(0, overallAttendanceStats.percentage))}%` }}
+                />
+                <div
+                  className="absolute top-0 bottom-0 left-[80%] w-0.5 bg-neutral-950/50 dark:bg-white/60"
+                  title="80% NMIMS Mandatory Minimum"
+                />
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 text-xs shrink-0">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-neutral-800 dark:text-neutral-200">
-                <MapPin className="w-3.5 h-3.5 text-amber-500" />
-                <span>{nextLecture.classroom}</span>
+            <div className="flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums">
+              <span>
+                {overallAttendanceStats.totalAttended}/{overallAttendanceStats.totalConducted} classes
               </span>
-              <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
-                ·
+              <span className="font-sans font-semibold text-neutral-700 dark:text-neutral-300 group-hover:underline">
+                Tracker →
               </span>
-              <span className="text-neutral-500 dark:text-neutral-400">
-                {nextLecture.faculty}
+            </div>
+          </button>
+
+          {/* BENTO TILE 2: Tasks & Pre-reads Due */}
+          <button
+            type="button"
+            onClick={() => onNavigateTab('tasks')}
+            className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700 rounded-2xl p-4 text-left flex flex-col justify-between transition-all cursor-pointer group shadow-2xs"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+                Tasks &amp; Pre-reads
               </span>
-              <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
-                ·
+              <CheckCircle2 className="w-4 h-4 text-rose-700 dark:text-rose-400 shrink-0" />
+            </div>
+
+            <div className="my-2">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-neutral-950 dark:text-white">
+                  {pendingTasksCount}
+                </span>
+                <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                  pending
+                </span>
+              </div>
+
+              <div className="h-1.5 w-full bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden mt-2">
+                <div
+                  className="h-full bg-rose-700 dark:bg-rose-400 rounded-full transition-all duration-300"
+                  style={{ width: `${taskProgress.percentage}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums">
+              <span>
+                {taskProgress.completed}/{taskProgress.total} done ({taskProgress.percentage}%)
               </span>
+              <span className="font-sans font-semibold text-neutral-700 dark:text-neutral-300 group-hover:underline">
+                Tasks →
+              </span>
+            </div>
+          </button>
+
+          {/* BENTO TILE 3: Empty Rooms Right Now (Deep-linked to TimetableView 'rooms') */}
+          <button
+            type="button"
+            onClick={() => onNavigateTab('timetable', 'rooms')}
+            className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 hover:border-emerald-500/50 rounded-2xl p-4 text-left flex flex-col justify-between transition-all cursor-pointer group shadow-2xs"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+                Empty Rooms Now
+              </span>
+              <DoorOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            </div>
+
+            <div className="my-1.5">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                  {liveFreeRooms.length}
+                </span>
+                <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                  vacant now
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                {liveFreeRooms.slice(0, 3).map((room) => (
+                  <span
+                    key={room.roomName}
+                    className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-mono text-[10px] font-bold"
+                  >
+                    {room.shortCode}
+                  </span>
+                ))}
+                {liveFreeRooms.length > 3 && (
+                  <span className="text-[10px] font-mono text-neutral-400">
+                    +{liveFreeRooms.length - 3}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold pt-1">
+              <span>Room Finder</span>
+              <span className="group-hover:translate-x-0.5 transition-transform">→</span>
+            </div>
+          </button>
+
+          {/* BENTO TILE 4: Cross-Div Free-Slot Matcher & Next Exam Countdown */}
+          <div className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl p-4 flex flex-col justify-between shadow-2xs">
+            {nextExam ? (
+              <>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400 truncate">
+                    Next Exam ({nextExam.daysAway === 0 ? 'Today' : nextExam.daysAway === 1 ? 'Tomorrow' : `${nextExam.daysAway}d`})
+                  </span>
+                  <Award className="w-4 h-4 text-amber-500 shrink-0" />
+                </div>
+
+                <div className="my-1.5 min-w-0">
+                  <div className="text-xs sm:text-sm font-bold text-neutral-950 dark:text-white font-display truncate">
+                    {nextExam.subject}
+                  </div>
+                  <div className="text-[10px] font-mono tabular-nums text-neutral-500 dark:text-neutral-400 truncate mt-0.5">
+                    {nextExam.date} · {nextExam.startTime}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-neutral-100 dark:border-neutral-800">
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('group', 'matcher')}
+                    className="text-[11px] font-semibold text-rose-700 dark:text-rose-400 hover:underline cursor-pointer truncate"
+                    title="Open Cross-Division Free-Slot Matcher"
+                  >
+                    Slot Matcher →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('exams')}
+                    className="text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white cursor-pointer shrink-0"
+                  >
+                    Exams →
+                  </button>
+                </div>
+              </>
+            ) : (
               <button
                 type="button"
-                onClick={() => onNavigateTab('timetable')}
-                className="font-semibold text-neutral-950 dark:text-white hover:underline cursor-pointer"
+                onClick={() => onNavigateTab('group', 'matcher')}
+                className="h-full text-left flex flex-col justify-between cursor-pointer group"
               >
-                Full Schedule →
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+                    Team Collaboration
+                  </span>
+                  <Users className="w-4 h-4 text-rose-700 dark:text-rose-400 shrink-0" />
+                </div>
+                <div className="my-1.5">
+                  <div className="text-sm font-bold text-neutral-950 dark:text-white font-display">
+                    Cross-Div Slot Matcher
+                  </div>
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 line-clamp-2">
+                    Find common free hours across Div A–E
+                  </p>
+                </div>
+                <div className="text-[11px] font-semibold text-rose-700 dark:text-rose-400 group-hover:underline">
+                  Match Free Slots →
+                </div>
               </button>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-5 flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
-            <span>No lectures scheduled for Division {division} today.</span>
-            <button
-              type="button"
-              onClick={() => onNavigateTab('timetable')}
-              className="font-semibold text-neutral-900 dark:text-neutral-100 hover:underline cursor-pointer"
-            >
-              View Weekly Timetable →
-            </button>
-          </div>
-        )}
-
-        {/* Upcoming Examination Notice (Unboxed inline row) */}
-        {nextExam && (
-          <div className="mt-4 pt-4 border-t border-neutral-100 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <Award className="w-4 h-4 text-amber-500 shrink-0" />
-              <span className="font-semibold text-amber-700 dark:text-amber-400">
-                Upcoming Exam (
-                {nextExam.daysAway === 0
-                  ? 'Today'
-                  : nextExam.daysAway === 1
-                  ? 'Tomorrow'
-                  : `in ${nextExam.daysAway} days`}
-                ):
-              </span>
-              <span className="font-bold text-neutral-950 dark:text-white truncate">
-                {nextExam.subject} ({nextExam.examName})
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <span className="font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
-                {nextExam.date} · {nextExam.startTime}–{nextExam.endTime} · {nextExam.location}
-              </span>
-              <AddToCalendarButton
-                event={buildExamCalendarEvent(nextExam)}
-                label="30m Alarm"
-                compact
-              />
-            </div>
-          </div>
-        )}
-
-        {/* LIVE EMPTY CLASSROOMS & CROSS-DIVISION COLLABORATION STRIP */}
-        <div className="mt-4 pt-4 border-t border-neutral-100 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            <DoorOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span className="font-semibold text-neutral-800 dark:text-neutral-200">
-              Empty Rooms Right Now ({liveFreeRooms.length}):
-            </span>
-            <div className="flex flex-wrap items-center gap-1">
-              {liveFreeRooms.slice(0, 5).map((room) => (
-                <span
-                  key={room.roomName}
-                  className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-mono text-[11px] font-bold"
-                  title={room.statusLabel}
-                >
-                  {room.shortCode}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => onNavigateTab('timetable')}
-              className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
-            >
-              <span>Room Finder →</span>
-            </button>
-            <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
-              ·
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigateTab('group')}
-              className="inline-flex items-center gap-1 font-semibold text-neutral-800 dark:text-neutral-200 hover:underline cursor-pointer"
-            >
-              <Users className="w-3.5 h-3.5 text-neutral-500" />
-              <span>Cross-Div Slot Matcher →</span>
-            </button>
+            )}
           </div>
         </div>
       </section>
@@ -700,9 +1027,34 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
               </div>
 
               {todayTasks.length === 0 ? (
-                <div className="py-8 text-center flex flex-col items-center justify-center bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 text-xs text-neutral-500">
-                  <Sparkles className="w-5 h-5 text-amber-500 mb-2 opacity-80" />
-                  <span>You're all caught up for today.</span>
+                <div className="p-6 text-center flex flex-col items-center justify-center bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 text-xs text-neutral-500 space-y-2.5">
+                  <Sparkles className="w-5 h-5 text-amber-500 opacity-80" />
+                  <div>
+                    <p className="font-semibold text-neutral-900 dark:text-neutral-100">
+                      You're all caught up for today
+                    </p>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
+                      Log a new case pre-read or find a quiet room for group prep.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab('tasks')}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-950 font-semibold text-xs transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Task or Pre-read</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab('timetable', 'rooms')}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-semibold text-xs transition-colors cursor-pointer"
+                    >
+                      <DoorOpen className="w-3.5 h-3.5" />
+                      <span>Empty Rooms</span>
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-2.5">
@@ -795,15 +1147,32 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                 </button>
               </div>
 
-              <div className="space-y-2.5">
-                {todayTasks.slice(0, 3).map((task) => (
-                  <TaskCard
-                    key={task.id}
-                    task={task}
-                    onToggleStatus={onToggleTaskStatus}
-                  />
-                ))}
-              </div>
+              {todayTasks.length === 0 ? (
+                <div className="p-6 text-center flex flex-col items-center justify-center bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 text-xs text-neutral-500 space-y-2.5">
+                  <Sparkles className="w-5 h-5 text-amber-500 opacity-80" />
+                  <p className="font-semibold text-neutral-900 dark:text-neutral-100">
+                    All tasks completed for today
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('tasks')}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-950 font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Task or Pre-read</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {todayTasks.slice(0, 3).map((task) => (
+                    <TaskCard
+                      key={task.id}
+                      task={task}
+                      onToggleStatus={onToggleTaskStatus}
+                    />
+                  ))}
+                </div>
+              )}
             </section>
 
             {todayDeadlines.length > 0 && (
@@ -897,8 +1266,18 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
               </div>
 
               {tomorrowTasks.length === 0 ? (
-                <div className="py-8 text-center text-xs text-neutral-500 dark:text-neutral-400 bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl">
-                  No pre-reads or tasks specifically due tomorrow.
+                <div className="p-6 text-center flex flex-col items-center justify-center text-xs text-neutral-500 dark:text-neutral-400 bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl space-y-2.5">
+                  <p className="font-semibold text-neutral-900 dark:text-neutral-100">
+                    No pre-reads or tasks specifically due tomorrow
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('tasks')}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-950 font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Pre-read for {nextDayOfWeek}</span>
+                  </button>
                 </div>
               ) : (
                 <div className="space-y-2.5">
@@ -1054,9 +1433,17 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
               </div>
 
               {tomorrowTasks.length === 0 ? (
-                <div className="py-8 text-center flex flex-col items-center justify-center bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 text-xs text-neutral-500">
-                  <Sparkles className="w-5 h-5 text-amber-500 mb-2 opacity-80" />
+                <div className="p-6 text-center flex flex-col items-center justify-center bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 text-xs text-neutral-500 space-y-2.5">
+                  <Sparkles className="w-5 h-5 text-amber-500 opacity-80" />
                   <span>No specific tasks due tomorrow. Rest well.</span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('tasks')}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-950 font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Task for Tomorrow</span>
+                  </button>
                 </div>
               ) : (
                 <div className="space-y-2.5">

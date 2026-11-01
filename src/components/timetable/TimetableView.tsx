@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
   Clock,
@@ -8,8 +8,7 @@ import {
   ExternalLink,
   LayoutList,
   Grid3X3,
-  DoorOpen,
-  Users
+  DoorOpen
 } from 'lucide-react';
 import { Division, APP_CONFIG } from '../../config/appConfig';
 import { ClassSession, AttendanceRecord } from '../../types';
@@ -23,6 +22,7 @@ interface TimetableViewProps {
   userDivision: Division;
   currentDay: string;
   currentTimeString: string;
+  initialViewMode?: 'day' | 'week' | 'rooms';
   attendanceRecords?: AttendanceRecord[];
   onLogAttendance?: (subjectName: string, status: 'attended' | 'missed') => void;
   onUndoAttendance?: (subjectName: string, previousStatus: 'attended' | 'missed') => void;
@@ -36,6 +36,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
   userDivision,
   currentDay,
   currentTimeString,
+  initialViewMode = 'day',
   attendanceRecords,
   onLogAttendance,
   onUndoAttendance,
@@ -50,8 +51,12 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
     days.includes(currentDay) ? currentDay : 'Monday'
   );
   const [selectedDivision, setSelectedDivision] = useState<Division>(userDivision);
-  const [viewMode, setViewMode] = useState<'day' | 'week' | 'rooms' | 'matcher'>('day');
+  const [viewMode, setViewMode] = useState<'day' | 'week' | 'rooms'>(initialViewMode);
   const [isSyncing, setIsSyncing] = useState(false);
+
+  useEffect(() => {
+    setViewMode(initialViewMode);
+  }, [initialViewMode]);
 
   const liveFreeRoomsCount = useMemo(() => {
     const rooms = computeClassroomAvailability(
@@ -156,20 +161,20 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               {selectedDivision === userDivision && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                  <span className="text-rose-700 dark:text-rose-400 font-semibold">
                     Your Division ({userDivision})
                   </span>
                 </>
               )}
             </div>
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-950 dark:text-white font-display">
-              Division {selectedDivision} Academic Schedule
+              Division {selectedDivision} Academic Schedule & Spaces
             </h2>
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
-            {/* Day List / Week Matrix / Empty Rooms / Free-Slot Matcher Toggle */}
-            <div className="grid grid-cols-2 sm:flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-800 rounded-xl border border-neutral-200/60 dark:border-neutral-700/60">
+            {/* Day List / Week Matrix / Empty Rooms Segmented Toggle */}
+            <div className="grid grid-cols-3 sm:flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-800 rounded-xl border border-neutral-200/60 dark:border-neutral-700/60">
               <button
                 type="button"
                 onClick={() => setViewMode('day')}
@@ -205,18 +210,6 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               >
                 <DoorOpen className="w-3.5 h-3.5" />
                 <span>Empty Rooms ({liveFreeRoomsCount})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('matcher')}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1.5 min-h-[36px] sm:min-h-0 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  viewMode === 'matcher'
-                    ? 'bg-white dark:bg-neutral-900 text-neutral-950 dark:text-white shadow-2xs'
-                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>Free-Slot Matcher</span>
               </button>
             </div>
 
@@ -327,15 +320,15 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
         </div>
       )}
 
-      {/* MODE 3 & 4: EMPTY CLASSROOM FINDER / CROSS-DIVISION FREE-SLOT MATCHER */}
-      {viewMode === 'rooms' || viewMode === 'matcher' ? (
+      {/* MODE 3: EMPTY CLASSROOM FINDER */}
+      {viewMode === 'rooms' ? (
         <CampusSpaceFinder
-          key={viewMode}
+          key="rooms"
           timetable={timetable}
           userDivision={userDivision}
           currentDay={currentDay}
           currentTimeString={currentTimeString}
-          initialMode={viewMode}
+          initialMode="rooms"
           hideModeSwitcher
         />
       ) : viewMode === 'day' ? (

@@ -45,6 +45,7 @@ interface GroupViewProps {
   timetable: ClassSession[];
   currentDay: string;
   currentTimeString: string;
+  initialSection?: 'workspace' | 'matcher';
   onChangeGroupClick: () => void;
 }
 
@@ -119,10 +120,16 @@ export const GroupView: React.FC<GroupViewProps> = ({
   timetable,
   currentDay,
   currentTimeString,
+  initialSection = 'workspace',
   onChangeGroupClick
 }) => {
+  const [activeSection, setActiveSection] = useState<'workspace' | 'matcher'>(initialSection);
   const [copiedRoster, setCopiedRoster] = useState(false);
   const [copiedWhatsApp, setCopiedWhatsApp] = useState(false);
+
+  useEffect(() => {
+    setActiveSection(initialSection);
+  }, [initialSection]);
 
   const divisionGroups = useMemo(
     () => groups.filter((g) => g.division === division),
@@ -358,8 +365,68 @@ export const GroupView: React.FC<GroupViewProps> = ({
 
   return (
     <div className="space-y-6 sm:space-y-8 pb-16">
-      {/* 1. YOUR GROUP HERO CARD & SHARED PROJECT WORKSPACE HEADER */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200/90 dark:border-neutral-800 rounded-3xl p-4 sm:p-8 shadow-xs">
+      {/* TOP-LEVEL TEAM COLLABORATION SWITCHER (My Group Workspace | Cross-Div Slot Matcher) */}
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl p-3 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <span className="text-[11px] font-mono uppercase tracking-wider text-rose-700 dark:text-rose-400 font-bold">
+            Team Collaboration Hub
+          </span>
+          <h2 className="text-base sm:text-lg font-bold tracking-tight text-neutral-950 dark:text-white font-display">
+            {activeSection === 'workspace'
+              ? `Division ${division} · ${activeGroup?.groupName || userGroupName} Shared Workspace`
+              : 'Cross-Division Free-Slot Matcher (Div A–E Committees & Case Teams)'}
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-2 sm:flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-800 rounded-xl border border-neutral-200/60 dark:border-neutral-700/60 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('light');
+              setActiveSection('workspace');
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              activeSection === 'workspace'
+                ? 'bg-white dark:bg-neutral-900 text-neutral-950 dark:text-white shadow-2xs'
+                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
+            }`}
+          >
+            <FolderKanban className="w-3.5 h-3.5 text-rose-700 dark:text-rose-400" />
+            <span>My Group Workspace</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('light');
+              setActiveSection('matcher');
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              activeSection === 'matcher'
+                ? 'bg-white dark:bg-neutral-900 text-neutral-950 dark:text-white shadow-2xs'
+                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Cross-Div Slot Matcher</span>
+          </button>
+        </div>
+      </div>
+
+      {activeSection === 'matcher' ? (
+        <CampusSpaceFinder
+          key="matcher"
+          timetable={timetable}
+          userDivision={division}
+          currentDay={currentDay}
+          currentTimeString={currentTimeString}
+          initialMode="matcher"
+          hideModeSwitcher
+        />
+      ) : (
+        <>
+          {/* 1. YOUR GROUP HERO CARD & SHARED PROJECT WORKSPACE HEADER */}
+          <div className="bg-white dark:bg-neutral-900 border border-neutral-200/90 dark:border-neutral-800 rounded-3xl p-4 sm:p-8 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-1 flex-wrap">
@@ -1288,122 +1355,115 @@ export const GroupView: React.FC<GroupViewProps> = ({
         </div>
       )}
 
-      {/* 3. CROSS-DIVISION FREE-SLOT MATCHER & EMPTY CLASSROOM FINDER */}
-      <CampusSpaceFinder
-        timetable={timetable}
-        userDivision={division}
-        currentDay={currentDay}
-        currentTimeString={currentTimeString}
-        initialMode="matcher"
-      />
-
-      {/* 4. ALL GROUPS IN DIVISION DIRECTORY (With Live Deliverable Progress, Task Owners & Deadlines) */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200/90 dark:border-neutral-800 rounded-3xl p-4 sm:p-8 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
-          <div>
-            <h3 className="text-lg sm:text-xl font-bold text-neutral-950 dark:text-white">
-              All Division {division} Teams Directory & Deliverable Tracker
-            </h3>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-              Click any team in Division {division} to view their assigned project, task owners, shared deadlines, and deliverable progress
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {divisionGroups.map((grp) => {
-            const isUserGrp = grp.groupName === userGroupName;
-            const isInspectingGrp = grp.groupName === activeGroup?.groupName;
-            const grpWs = groupWorkService.getWorkspaceForGroup(grp);
-            const grpDeliverables = grpWs.deliverables || [];
-            const grpDone = grpDeliverables.filter((d) => d.status === 'Completed').length;
-            const grpTotal = grpDeliverables.length;
-            const grpPct =
-              grpTotal > 0
-                ? Math.round(
-                    grpDeliverables.reduce((acc, d) => acc + (d.progressPercent || 0), 0) / grpTotal
-                  )
-                : 0;
-
-            return (
-              <div
-                key={grp.id}
-                onClick={() => {
-                  triggerHaptic('light');
-                  setSelectedDirectoryGroupName(grp.groupName);
-                  setOwnerFilter('ALL');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-3 ${
-                  isInspectingGrp
-                    ? 'border-neutral-900 dark:border-neutral-100 bg-neutral-50/90 dark:bg-neutral-800/60 ring-1 ring-neutral-900 dark:ring-neutral-100 shadow-xs'
-                    : 'border-neutral-200/80 dark:border-neutral-800 bg-white hover:bg-neutral-50/60 dark:bg-neutral-900 dark:hover:bg-neutral-800/40'
-                }`}
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-neutral-950 dark:text-white">
-                        {grp.groupName}
-                      </span>
-                      {isUserGrp && (
-                        <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/70 px-2 py-0.5 rounded-full">
-                          Your Group
-                        </span>
-                      )}
-                    </div>
-
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400">
-                      <span>{isInspectingGrp ? 'Viewing Workspace' : 'Open Workspace'}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </span>
-                  </div>
-
-                  <div className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 line-clamp-1">
-                    {grpWs.projectTitle}
-                  </div>
-
-                  {/* Mini Deliverable Progress & Shared Deadline */}
-                  <div className="space-y-1.5 pt-1">
-                    <div className="flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400">
-                      <span className="font-semibold text-neutral-700 dark:text-neutral-300">
-                        Deliverables: {grpDone}/{grpTotal} Done ({grpPct}%)
-                      </span>
-                      <span>Due {formatShortDate(grpWs.masterDeadlineDate)}</span>
-                    </div>
-                    <div className="w-full h-1.5 bg-neutral-200 dark:bg-neutral-700 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-emerald-500 rounded-full"
-                        style={{ width: `${grpPct}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Members & Active Task Owners */}
-                <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800/80 flex flex-wrap gap-1.5">
-                  {grp.members.map((m, idx) => {
-                    const ownedCount = grpDeliverables.filter((d) => d.ownerName === m).length;
-                    return (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-[11px] text-neutral-700 dark:text-neutral-300"
-                      >
-                        <span>{m}</span>
-                        {ownedCount > 0 && (
-                          <span className="text-[9px] font-bold px-1 rounded bg-neutral-200 dark:bg-neutral-700 text-neutral-800 dark:text-neutral-200">
-                            {ownedCount}
-                          </span>
-                        )}
-                      </span>
-                    );
-                  })}
-                </div>
+          {/* 3. ALL GROUPS IN DIVISION DIRECTORY (With Live Deliverable Progress, Task Owners & Deadlines) */}
+          <div className="bg-white dark:bg-neutral-900 border border-neutral-200/90 dark:border-neutral-800 rounded-3xl p-4 sm:p-8 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+              <div>
+                <h3 className="text-lg sm:text-xl font-bold text-neutral-950 dark:text-white">
+                  All Division {division} Teams Directory & Deliverable Tracker
+                </h3>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                  Click any team in Division {division} to view their assigned project, task owners, shared deadlines, and deliverable progress
+                </p>
               </div>
-            );
-          })}
-        </div>
-      </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {divisionGroups.map((grp) => {
+                const isUserGrp = grp.groupName === userGroupName;
+                const isInspectingGrp = grp.groupName === activeGroup?.groupName;
+                const grpWs = groupWorkService.getWorkspaceForGroup(grp);
+                const grpDeliverables = grpWs.deliverables || [];
+                const grpDone = grpDeliverables.filter((d) => d.status === 'Completed').length;
+                const grpTotal = grpDeliverables.length;
+                const grpPct =
+                  grpTotal > 0
+                    ? Math.round(
+                        grpDeliverables.reduce((acc, d) => acc + (d.progressPercent || 0), 0) / grpTotal
+                      )
+                    : 0;
+
+                return (
+                  <div
+                    key={grp.id}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setSelectedDirectoryGroupName(grp.groupName);
+                      setOwnerFilter('ALL');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                      isInspectingGrp
+                        ? 'border-neutral-900 dark:border-neutral-100 bg-neutral-50/90 dark:bg-neutral-800/60 ring-1 ring-neutral-900 dark:ring-neutral-100 shadow-xs'
+                        : 'border-neutral-200/80 dark:border-neutral-800 bg-white hover:bg-neutral-50/60 dark:bg-neutral-900 dark:hover:bg-neutral-800/40'
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold text-neutral-950 dark:text-white">
+                            {grp.groupName}
+                          </span>
+                          {isUserGrp && (
+                            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/70 px-2 py-0.5 rounded-full">
+                              Your Group
+                            </span>
+                          )}
+                        </div>
+
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                          <span>{isInspectingGrp ? 'Viewing Workspace' : 'Open Workspace'}</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+
+                      <div className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 line-clamp-1">
+                        {grpWs.projectTitle}
+                      </div>
+
+                      {/* Mini Deliverable Progress & Shared Deadline */}
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums">
+                          <span className="font-semibold text-neutral-700 dark:text-neutral-300">
+                            Deliverables: {grpDone}/{grpTotal} Done ({grpPct}%)
+                          </span>
+                          <span>Due {formatShortDate(grpWs.masterDeadlineDate)}</span>
+                        </div>
+                        <div className="w-full h-1.5 bg-neutral-200 dark:bg-neutral-700 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-500 rounded-full"
+                            style={{ width: `${grpPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Members & Active Task Owners */}
+                    <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800/80 flex flex-wrap gap-1.5">
+                      {grp.members.map((m, idx) => {
+                        const ownedCount = grpDeliverables.filter((d) => d.ownerName === m).length;
+                        return (
+                          <span
+                            key={idx}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-[11px] text-neutral-700 dark:text-neutral-300"
+                          >
+                            <span>{m}</span>
+                            {ownedCount > 0 && (
+                              <span className="text-[9px] font-bold px-1 rounded bg-neutral-200 dark:bg-neutral-700 text-neutral-800 dark:text-neutral-200">
+                                {ownedCount}
+                              </span>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 };

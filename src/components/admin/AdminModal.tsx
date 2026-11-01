@@ -401,19 +401,123 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     setTimeout(() => setSaveSuccess(null), 4000);
   };
 
+  // Dining Menu Comma-Separated Quick Add & Editor State
+  const [quickMenuDay, setQuickMenuDay] = useState<string>('Monday');
+  const [quickMenuSlot, setQuickMenuSlot] = useState<'breakfast' | 'lunch' | 'snacks' | 'dinner'>('breakfast');
+  const [quickMenuMode, setQuickMenuMode] = useState<'append' | 'replace'>('append');
+  const [quickMenuCommaInput, setQuickMenuCommaInput] = useState<string>('');
+  const [slotCommaInputs, setSlotCommaInputs] = useState<Record<string, string>>({});
+  const [menuDayFilter, setMenuDayFilter] = useState<string>('ALL');
+
+  const parseCommaOrNewlineItems = (raw: string): string[] => {
+    return raw
+      .split(/[\n,]+/)
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0);
+  };
+
   const handleMenuItemChange = async (
     menuIndex: number,
     slot: 'breakfast' | 'lunch' | 'snacks' | 'dinner',
     newItemsStr: string
   ) => {
     const updatedMenus = [...sharedData.menus];
-    updatedMenus[menuIndex][slot] = newItemsStr.split('\n').filter((i) => i.trim().length > 0);
+    updatedMenus[menuIndex] = {
+      ...updatedMenus[menuIndex],
+      [slot]: parseCommaOrNewlineItems(newItemsStr)
+    };
     try {
       await sharedDataService.updateMenus(updatedMenus);
       setSharedData(sharedDataService.getAllData());
       notifySave('Menu (Synced live to all students)');
     } catch (err: any) {
       setCloudSyncError(err?.message || 'Error updating menu');
+      setTimeout(() => setCloudSyncError(null), 5000);
+    }
+  };
+
+  const handleQuickCommaMenuSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedItems = parseCommaOrNewlineItems(quickMenuCommaInput);
+    if (parsedItems.length === 0) return;
+
+    const updatedMenus = sharedData.menus.map((menu) => {
+      if (quickMenuDay !== 'ALL' && menu.dayName.toLowerCase() !== quickMenuDay.toLowerCase()) {
+        return menu;
+      }
+      const existing = menu[quickMenuSlot] || [];
+      const merged =
+        quickMenuMode === 'replace'
+          ? parsedItems
+          : Array.from(new Set([...existing, ...parsedItems]));
+      return {
+        ...menu,
+        [quickMenuSlot]: merged
+      };
+    });
+
+    try {
+      await sharedDataService.updateMenus(updatedMenus);
+      setSharedData(sharedDataService.getAllData());
+      setQuickMenuCommaInput('');
+      const targetLabel = quickMenuDay === 'ALL' ? 'All 7 Days' : quickMenuDay;
+      notifySave(
+        `${parsedItems.length} menu ${parsedItems.length === 1 ? 'item' : 'items'} (${quickMenuSlot}) ${
+          quickMenuMode === 'replace' ? 'replaced' : 'added'
+        } for ${targetLabel}`
+      );
+    } catch (err: any) {
+      setCloudSyncError(err?.message || 'Error updating menu items');
+      setTimeout(() => setCloudSyncError(null), 5000);
+    }
+  };
+
+  const handleSlotCommaAppend = async (
+    menuIndex: number,
+    slot: 'breakfast' | 'lunch' | 'snacks' | 'dinner'
+  ) => {
+    const key = `${menuIndex}_${slot}`;
+    const raw = slotCommaInputs[key] || '';
+    const parsedItems = parseCommaOrNewlineItems(raw);
+    if (parsedItems.length === 0) return;
+
+    const updatedMenus = [...sharedData.menus];
+    const existing = updatedMenus[menuIndex][slot] || [];
+    updatedMenus[menuIndex] = {
+      ...updatedMenus[menuIndex],
+      [slot]: Array.from(new Set([...existing, ...parsedItems]))
+    };
+
+    try {
+      await sharedDataService.updateMenus(updatedMenus);
+      setSharedData(sharedDataService.getAllData());
+      setSlotCommaInputs((prev) => ({ ...prev, [key]: '' }));
+      notifySave(
+        `Added ${parsedItems.length} ${parsedItems.length === 1 ? 'dish' : 'dishes'} to ${updatedMenus[menuIndex].dayName} ${slot}`
+      );
+    } catch (err: any) {
+      setCloudSyncError(err?.message || 'Error adding menu items');
+      setTimeout(() => setCloudSyncError(null), 5000);
+    }
+  };
+
+  const handleRemoveSingleMenuItem = async (
+    menuIndex: number,
+    slot: 'breakfast' | 'lunch' | 'snacks' | 'dinner',
+    itemIndex: number
+  ) => {
+    const updatedMenus = [...sharedData.menus];
+    const existing = updatedMenus[menuIndex][slot] || [];
+    updatedMenus[menuIndex] = {
+      ...updatedMenus[menuIndex],
+      [slot]: existing.filter((_, idx) => idx !== itemIndex)
+    };
+    try {
+      await sharedDataService.updateMenus(updatedMenus);
+      setSharedData(sharedDataService.getAllData());
+      notifySave(`Removed dish from ${updatedMenus[menuIndex].dayName} ${slot}`);
+    } catch (err: any) {
+      setCloudSyncError(err?.message || 'Error removing menu item');
       setTimeout(() => setCloudSyncError(null), 5000);
     }
   };
@@ -1989,7 +2093,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                           Dining Hall Daily Menus
                         </h3>
                         <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                          Edit meal items for each day (one dish per line). Changes update automatically on edit, or tap Save below to broadcast immediately to all student devices.
+                          Add or edit meal items separated by commas (e.g., <code className="font-mono text-[11px] text-neutral-700 dark:text-neutral-300">Poha, Jalebi, Masala Chai</code>). Changes sync live to all students.
                         </p>
                       </div>
 
@@ -2010,59 +2114,287 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                       </motion.button>
                     </div>
 
-                    <div className="space-y-6">
-                      {sharedData.menus.map((menu, mIdx) => (
-                        <div
-                          key={menu.id}
-                          className="p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-800/20 space-y-4"
-                        >
-                          <h4 className="text-sm font-bold text-neutral-900 dark:text-white">
-                            {menu.dayName}
-                          </h4>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                            <div>
-                              <label className="block font-semibold mb-1">Breakfast</label>
-                              <textarea
-                                rows={4}
-                                defaultValue={menu.breakfast.join('\n')}
-                                onBlur={(e) => handleMenuItemChange(mIdx, 'breakfast', e.target.value)}
-                                className="w-full p-2 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 focus:outline-none"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="block font-semibold mb-1">Lunch</label>
-                              <textarea
-                                rows={4}
-                                defaultValue={menu.lunch.join('\n')}
-                                onBlur={(e) => handleMenuItemChange(mIdx, 'lunch', e.target.value)}
-                                className="w-full p-2 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 focus:outline-none"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="block font-semibold mb-1">Snacks</label>
-                              <textarea
-                                rows={4}
-                                defaultValue={menu.snacks.join('\n')}
-                                onBlur={(e) => handleMenuItemChange(mIdx, 'snacks', e.target.value)}
-                                className="w-full p-2 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 focus:outline-none"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="block font-semibold mb-1">Dinner</label>
-                              <textarea
-                                rows={4}
-                                defaultValue={menu.dinner.join('\n')}
-                                onBlur={(e) => handleMenuItemChange(mIdx, 'dinner', e.target.value)}
-                                className="w-full p-2 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 focus:outline-none"
-                              />
-                            </div>
+                    {/* QUICK COMMA-SEPARATED MENU BUILDER CARD */}
+                    <form
+                      onSubmit={handleQuickCommaMenuSubmit}
+                      className="p-4 sm:p-5 rounded-2xl bg-neutral-50 dark:bg-neutral-900/90 border border-neutral-200/90 dark:border-neutral-800 space-y-3.5 shadow-2xs"
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-lg bg-rose-700 dark:bg-rose-500 text-white flex items-center justify-center shrink-0">
+                            <Utensils className="w-3.5 h-3.5" />
+                          </div>
+                          <div>
+                            <h4 className="text-xs sm:text-sm font-bold text-neutral-950 dark:text-white">
+                              Quick Add Menu Items (Comma-Separated)
+                            </h4>
+                            <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                              Type or paste multiple dishes separated by commas to append or replace any meal slot
+                            </p>
                           </div>
                         </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1">
+                            Target Day
+                          </label>
+                          <select
+                            value={quickMenuDay}
+                            onChange={(e) => setQuickMenuDay(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 font-semibold focus:outline-none"
+                          >
+                            {sharedData.menus.map((m) => (
+                              <option key={m.id} value={m.dayName}>
+                                {m.dayName}
+                              </option>
+                            ))}
+                            <option value="ALL">All 7 Days (Mon – Sun)</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1">
+                            Meal Period
+                          </label>
+                          <select
+                            value={quickMenuSlot}
+                            onChange={(e) =>
+                              setQuickMenuSlot(
+                                e.target.value as 'breakfast' | 'lunch' | 'snacks' | 'dinner'
+                              )
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 font-semibold capitalize focus:outline-none"
+                          >
+                            <option value="breakfast">Breakfast</option>
+                            <option value="lunch">Lunch</option>
+                            <option value="snacks">Evening Snacks</option>
+                            <option value="dinner">Dinner</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1">
+                            Update Mode
+                          </label>
+                          <select
+                            value={quickMenuMode}
+                            onChange={(e) => setQuickMenuMode(e.target.value as 'append' | 'replace')}
+                            className="w-full px-3 py-2 rounded-xl bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 font-semibold focus:outline-none"
+                          >
+                            <option value="append">Append to existing items</option>
+                            <option value="replace">Replace entire meal slot</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400">
+                          Menu Items (Separated by commas)
+                        </label>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            value={quickMenuCommaInput}
+                            onChange={(e) => setQuickMenuCommaInput(e.target.value)}
+                            placeholder="e.g. Paneer Butter Masala, Garlic Naan, Dal Makhani, Jeera Rice, Boondi Raita"
+                            className="flex-1 px-3.5 py-2.5 rounded-xl text-xs bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 focus:outline-none"
+                          />
+                          <button
+                            type="submit"
+                            disabled={parseCommaOrNewlineItems(quickMenuCommaInput).length === 0}
+                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 dark:bg-rose-500 dark:hover:bg-rose-400 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 shrink-0"
+                          >
+                            <Plus className="w-4 h-4" />
+                            <span>
+                              {quickMenuMode === 'replace' ? 'Replace Items' : 'Add Items'}
+                              {parseCommaOrNewlineItems(quickMenuCommaInput).length > 0
+                                ? ` (${parseCommaOrNewlineItems(quickMenuCommaInput).length})`
+                                : ''}
+                            </span>
+                          </button>
+                        </div>
+
+                        {/* Live Preview of Parsed Comma Items */}
+                        {parseCommaOrNewlineItems(quickMenuCommaInput).length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                            <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">
+                              Preview ({parseCommaOrNewlineItems(quickMenuCommaInput).length} items):
+                            </span>
+                            {parseCommaOrNewlineItems(quickMenuCommaInput).map((item, idx) => (
+                              <span
+                                key={idx}
+                                className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-[11px] font-medium"
+                              >
+                                {item}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </form>
+
+                    {/* Day Filter Bar */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                      <button
+                        type="button"
+                        onClick={() => setMenuDayFilter('ALL')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                          menuDayFilter === 'ALL'
+                            ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950'
+                            : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
+                        }`}
+                      >
+                        All Days (7)
+                      </button>
+                      {sharedData.menus.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setMenuDayFilter(m.dayName)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                            menuDayFilter === m.dayName
+                              ? 'bg-rose-700 text-white dark:bg-rose-500'
+                              : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
+                          }`}
+                        >
+                          {m.dayName}
+                        </button>
                       ))}
+                    </div>
+
+                    {/* Daily Menu Cards with Inline Comma-Separated Input & Removable Dish Chips */}
+                    <div className="space-y-6">
+                      {sharedData.menus.map((menu, mIdx) => {
+                        if (menuDayFilter !== 'ALL' && menu.dayName !== menuDayFilter) {
+                          return null;
+                        }
+                        const slots: Array<{
+                          key: 'breakfast' | 'lunch' | 'snacks' | 'dinner';
+                          label: string;
+                        }> = [
+                          { key: 'breakfast', label: 'Breakfast' },
+                          { key: 'lunch', label: 'Lunch' },
+                          { key: 'snacks', label: 'Snacks' },
+                          { key: 'dinner', label: 'Dinner' }
+                        ];
+
+                        return (
+                          <div
+                            key={menu.id}
+                            className="p-4 sm:p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-800/20 space-y-4"
+                          >
+                            <div className="flex items-center justify-between">
+                              <h4 className="text-sm font-bold text-neutral-900 dark:text-white">
+                                {menu.dayName}
+                              </h4>
+                              <span className="text-[11px] text-neutral-400 font-mono">
+                                Comma-separated or 1 per line
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
+                              {slots.map(({ key: slotKey, label }) => {
+                                const items = menu[slotKey] || [];
+                                const inputKey = `${mIdx}_${slotKey}`;
+                                const inlineVal = slotCommaInputs[inputKey] || '';
+
+                                return (
+                                  <div
+                                    key={slotKey}
+                                    className="p-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 flex flex-col justify-between gap-2.5"
+                                  >
+                                    <div className="space-y-2">
+                                      <div className="flex items-center justify-between">
+                                        <label className="font-bold text-neutral-900 dark:text-white">
+                                          {label}
+                                        </label>
+                                        <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                                          {items.length} {items.length === 1 ? 'dish' : 'dishes'}
+                                        </span>
+                                      </div>
+
+                                      {/* Interactive Dish Chips */}
+                                      {items.length > 0 && (
+                                        <div className="flex flex-wrap gap-1 max-h-28 overflow-y-auto pr-0.5">
+                                          {items.map((dish, dIdx) => (
+                                            <span
+                                              key={`${dish}-${dIdx}`}
+                                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-[11px]"
+                                            >
+                                              <span className="truncate max-w-[125px]">{dish}</span>
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  handleRemoveSingleMenuItem(mIdx, slotKey, dIdx)
+                                                }
+                                                className="text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                                                title={`Remove ${dish}`}
+                                              >
+                                                ×
+                                              </button>
+                                            </span>
+                                          ))}
+                                        </div>
+                                      )}
+
+                                      {/* Quick Inline Comma-Separated Input */}
+                                      <div className="flex items-center gap-1 pt-1">
+                                        <input
+                                          type="text"
+                                          value={inlineVal}
+                                          onChange={(e) =>
+                                            setSlotCommaInputs((prev) => ({
+                                              ...prev,
+                                              [inputKey]: e.target.value
+                                            }))
+                                          }
+                                          onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                              e.preventDefault();
+                                              handleSlotCommaAppend(mIdx, slotKey);
+                                            }
+                                          }}
+                                          placeholder="Add dishes, comma-separated..."
+                                          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-[11px] focus:outline-none"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => handleSlotCommaAppend(mIdx, slotKey)}
+                                          disabled={!inlineVal.trim()}
+                                          className="px-2.5 py-1.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 font-bold text-[11px] cursor-pointer disabled:opacity-40 shrink-0"
+                                          title="Add comma-separated items"
+                                        >
+                                          + Add
+                                        </button>
+                                      </div>
+                                    </div>
+
+                                    {/* Raw Comma-Separated Bulk Textarea Editor */}
+                                    <details className="group pt-1 border-t border-neutral-100 dark:border-neutral-800/80">
+                                      <summary className="text-[10px] font-semibold text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer list-none flex items-center justify-between">
+                                        <span>Edit as comma-separated text</span>
+                                        <span className="group-open:rotate-180 transition-transform">▾</span>
+                                      </summary>
+                                      <textarea
+                                        key={`${menu.id}_${slotKey}_${items.join(',')}`}
+                                        rows={3}
+                                        defaultValue={items.join(', ')}
+                                        placeholder="Item 1, Item 2, Item 3..."
+                                        onBlur={(e) =>
+                                          handleMenuItemChange(mIdx, slotKey, e.target.value)
+                                        }
+                                        className="mt-1.5 w-full p-2 rounded-lg bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-[11px] focus:outline-none"
+                                      />
+                                    </details>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

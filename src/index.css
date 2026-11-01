@@ -7,6 +7,13 @@
     --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --brand-crimson: #be123c;
+    --brand-crimson-soft: rgba(190, 18, 60, 0.1);
+  }
+
+  .dark {
+    --brand-crimson: #fb7185;
+    --brand-crimson-soft: rgba(251, 113, 133, 0.14);
   }
 
   html {
@@ -14,10 +21,17 @@
     text-size-adjust: 100%;
     scroll-behavior: smooth;
     height: -webkit-fill-available;
+    background-color: #F8F8F7;
+  }
+
+  html.dark {
+    background-color: #09090B;
   }
 
   body {
     font-family: var(--font-sans);
+    background-color: #F8F8F7;
+    color: #09090B;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -27,6 +41,16 @@
     min-height: 100vh;
     min-height: -webkit-fill-available;
     min-height: 100dvh;
+  }
+
+  .dark body {
+    background-color: #09090B;
+    color: #FAFAFA;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand-crimson);
+    outline-offset: 2px;
   }
 
   button, a, [role="button"] {

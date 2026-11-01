@@ -17,7 +17,7 @@ interface ClassCardProps {
 
 const DAILY_CLASS_LOG_KEY = 'academix_daily_session_attendance_log';
 
-function getSessionLogForToday(sessionId: string): 'attended' | 'missed' | null {
+export function getSessionLogForToday(sessionId: string): 'attended' | 'missed' | null {
   try {
     const todayKey = new Date().toISOString().slice(0, 10);
     const raw = localStorage.getItem(DAILY_CLASS_LOG_KEY);
@@ -29,7 +29,10 @@ function getSessionLogForToday(sessionId: string): 'attended' | 'missed' | null 
   }
 }
 
-function saveSessionLogForToday(sessionId: string, status: 'attended' | 'missed' | null): void {
+export function saveSessionLogForToday(
+  sessionId: string,
+  status: 'attended' | 'missed' | null
+): void {
   try {
     const todayKey = new Date().toISOString().slice(0, 10);
     const raw = localStorage.getItem(DAILY_CLASS_LOG_KEY);
@@ -82,15 +85,35 @@ export const ClassCard: React.FC<ClassCardProps> = ({
     setLoggedToday(null);
   };
 
+  const attendancePct =
+    attendanceRecord && attendanceRecord.totalClasses > 0
+      ? Math.round((attendanceRecord.attendedClasses / attendanceRecord.totalClasses) * 100)
+      : null;
+  const isSafeAttendance = attendancePct === null || attendancePct >= 80;
+
+  const canSwipeAttendance = Boolean(onLogAttendance && !session.isPlacementActivity && !loggedToday);
+
   return (
     <motion.div
+      drag={canSwipeAttendance ? 'x' : false}
+      dragDirectionLock
+      dragConstraints={{ left: 0, right: 0 }}
+      dragElastic={0.14}
+      onDragEnd={(_, info) => {
+        if (!canSwipeAttendance) return;
+        if (info.offset.x > 65) {
+          handleMark('attended');
+        } else if (info.offset.x < -65) {
+          handleMark('missed');
+        }
+      }}
       whileHover={{ y: -1 }}
       transition={{ type: 'spring', stiffness: 360, damping: 30, mass: 0.9 }}
-      className={`relative rounded-2xl p-4 sm:p-5 transition-all duration-150 border select-none ${
+      className={`relative rounded-2xl p-4 sm:p-5 transition-all duration-150 border select-none touch-pan-y will-change-transform transform-gpu ${
         status === 'ongoing'
           ? 'bg-neutral-950 text-white dark:bg-neutral-100 dark:text-neutral-950 border-neutral-900 dark:border-neutral-200 shadow-md ring-1 ring-emerald-500/30'
           : status === 'completed'
-          ? 'bg-neutral-50/70 dark:bg-neutral-900/40 text-neutral-500 dark:text-neutral-400 border-neutral-200/60 dark:border-neutral-800/60 opacity-80'
+          ? 'bg-neutral-50/70 dark:bg-neutral-900/40 text-neutral-500 dark:text-neutral-400 border-neutral-200/60 dark:border-neutral-800/60 opacity-85'
           : session.isRescheduled
           ? 'bg-amber-50/30 dark:bg-amber-950/15 text-neutral-900 dark:text-neutral-100 border-amber-300/60 dark:border-amber-800/50'
           : 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 border-neutral-200/80 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700'
@@ -210,41 +233,88 @@ export const ClassCard: React.FC<ClassCardProps> = ({
         />
       </div>
 
-      {/* 1-Tap Attendance Logger with Session State & Undo */}
+      {/* 1-Tap Attendance Logger with 4px Visual Progress Bar (80% NMIMS Threshold) & Undo */}
       {onLogAttendance && !session.isPlacementActivity && (
         <div
-          className={`mt-3 pt-2.5 border-t flex flex-wrap items-center justify-between gap-2 ${
+          className={`mt-3 pt-2.5 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
             status === 'ongoing'
               ? 'border-neutral-800 dark:border-neutral-200/40'
               : 'border-neutral-100 dark:border-neutral-800/80'
           }`}
         >
-          <div className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
-            {attendanceRecord && attendanceRecord.totalClasses > 0 ? (
-              <span className="font-mono tabular-nums text-[11px]">
-                Attendance:{' '}
-                <strong
-                  className={
-                    attendanceRecord.attendedClasses / attendanceRecord.totalClasses >= 0.8
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-rose-600 dark:text-rose-400'
-                  }
+          <div className="flex-1 min-w-0">
+            {attendanceRecord && attendanceRecord.totalClasses > 0 && attendancePct !== null ? (
+              <div className="space-y-1.5 max-w-[240px]">
+                <div className="flex items-center justify-between gap-2 font-mono tabular-nums text-[11px]">
+                  <span
+                    className={
+                      status === 'ongoing'
+                        ? 'text-neutral-300 dark:text-neutral-600'
+                        : 'text-neutral-500 dark:text-neutral-400'
+                    }
+                  >
+                    Attendance:{' '}
+                    <strong
+                      className={
+                        isSafeAttendance
+                          ? status === 'ongoing'
+                            ? 'text-emerald-400 dark:text-emerald-600'
+                            : 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-rose-600 dark:text-rose-400'
+                      }
+                    >
+                      {attendancePct}%
+                    </strong>{' '}
+                    ({attendanceRecord.attendedClasses}/{attendanceRecord.totalClasses})
+                  </span>
+                  <span
+                    className={`text-[10px] ${
+                      status === 'ongoing'
+                        ? 'text-neutral-400 dark:text-neutral-500'
+                        : 'text-neutral-400 dark:text-neutral-500'
+                    }`}
+                    title="NMIMS 80% mandatory minimum attendance threshold"
+                  >
+                    Min 80%
+                  </span>
+                </div>
+
+                {/* 4px Visual Progress Bar with 80% Threshold Marker */}
+                <div
+                  className={`relative h-1 w-full rounded-full overflow-hidden ${
+                    status === 'ongoing'
+                      ? 'bg-neutral-800 dark:bg-neutral-300'
+                      : 'bg-neutral-100 dark:bg-neutral-800'
+                  }`}
                 >
-                  {Math.round((attendanceRecord.attendedClasses / attendanceRecord.totalClasses) * 100)}%
-                </strong>{' '}
-                ({attendanceRecord.attendedClasses}/{attendanceRecord.totalClasses})
-              </span>
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      isSafeAttendance ? 'bg-emerald-500' : 'bg-rose-500'
+                    }`}
+                    style={{ width: `${Math.min(100, Math.max(0, attendancePct))}%` }}
+                  />
+                  {/* 80% Mandatory Threshold Marker Line */}
+                  <div
+                    className="absolute top-0 bottom-0 left-[80%] w-0.5 bg-neutral-950/40 dark:bg-white/50"
+                    title="80% Mandatory Threshold"
+                  />
+                </div>
+              </div>
             ) : (
-              <span className="text-[11px]">Log session attendance:</span>
+              <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                Log session attendance (or swipe card):
+              </span>
             )}
           </div>
 
           {loggedToday ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 self-end sm:self-auto">
               <span
                 className={`inline-flex items-center gap-1 text-xs font-semibold ${
                   loggedToday === 'attended'
-                    ? 'text-emerald-600 dark:text-emerald-400'
+                    ? status === 'ongoing'
+                      ? 'text-emerald-400 dark:text-emerald-600'
+                      : 'text-emerald-600 dark:text-emerald-400'
                     : 'text-rose-600 dark:text-rose-400'
                 }`}
               >
@@ -277,14 +347,14 @@ export const ClassCard: React.FC<ClassCardProps> = ({
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   handleMark('attended');
                 }}
-                title="Mark session as Attended"
+                title="Mark session as Attended (or swipe right on mobile)"
                 className="inline-flex items-center justify-center gap-1 px-3.5 py-1.5 min-h-[34px] rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-xs font-semibold transition-colors cursor-pointer active:scale-95"
               >
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -297,7 +367,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                   e.stopPropagation();
                   handleMark('missed');
                 }}
-                title="Mark session as Missed"
+                title="Mark session as Missed (or swipe left on mobile)"
                 className="inline-flex items-center justify-center gap-1 px-3.5 py-1.5 min-h-[34px] rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/25 text-xs font-semibold transition-colors cursor-pointer active:scale-95"
               >
                 <XCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />

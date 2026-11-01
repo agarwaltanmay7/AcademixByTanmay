@@ -187,14 +187,14 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                   <Icon
                     className={`w-3.5 h-3.5 transition-colors ${
                       isActive
-                        ? 'text-neutral-950 dark:text-white'
+                        ? 'text-rose-700 dark:text-rose-400'
                         : 'text-neutral-400 dark:text-neutral-500'
                     }`}
                   />
                   <span>{pillar.label}</span>
 
                   {pillar.badge !== undefined && (
-                    <span className="font-mono tabular-nums text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                    <span className="font-mono tabular-nums text-[11px] font-bold text-rose-700 dark:text-rose-400">
                       ({pillar.badge})
                     </span>
                   )}
@@ -202,7 +202,7 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                   {isActive && (
                     <motion.div
                       layoutId="desktopPillarUnderline"
-                      className="absolute bottom-0 left-0 right-0 h-0.5 bg-neutral-950 dark:bg-white rounded-full"
+                      className="absolute bottom-0 left-0 right-0 h-0.5 bg-rose-700 dark:bg-rose-400 rounded-full"
                       transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                     />
                   )}
@@ -213,7 +213,7 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
 
           {/* Contextual Sub-View Segmented Control on Desktop when inside a multi-view pillar */}
           {activePillar.subTabs && (
-            <div className="flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-900 rounded-xl border border-neutral-200/60 dark:border-neutral-800">
+            <div className="flex items-center gap-1 p-1 bg-neutral-100/90 dark:bg-neutral-900 rounded-xl border border-neutral-200/70 dark:border-neutral-800">
               {activePillar.subTabs.map((sub) => {
                 const SubIcon = sub.icon;
                 const isSubActive = activeTab === sub.id;
@@ -223,14 +223,18 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                     onClick={() => onTabChange(sub.id)}
                     className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                       isSubActive
-                        ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-2xs'
+                        ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-2xs ring-1 ring-neutral-200/60 dark:ring-neutral-700/60'
                         : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
                     }`}
                   >
-                    <SubIcon className="w-3.5 h-3.5" />
+                    <SubIcon
+                      className={`w-3.5 h-3.5 ${
+                        isSubActive ? 'text-rose-700 dark:text-rose-400' : ''
+                      }`}
+                    />
                     <span>{sub.label}</span>
                     {sub.badge !== undefined && (
-                      <span className="font-mono tabular-nums text-[10px] text-amber-600 dark:text-amber-400">
+                      <span className="font-mono tabular-nums text-[10px] text-rose-700 dark:text-rose-400">
                         ({sub.badge})
                       </span>
                     )}
@@ -247,8 +251,8 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
       {/* Flush sticky top-safe-header under mobile header          */}
       {/* ======================================================== */}
       {activePillar.subTabs && (
-        <div className="md:hidden sticky top-safe-header z-30 bg-white/90 dark:bg-neutral-950/90 backdrop-blur-xl px-3 py-1.5 border-b border-neutral-200/60 dark:border-neutral-800/60">
-          <div className="grid grid-flow-col auto-cols-fr gap-1 p-1 bg-neutral-100 dark:bg-neutral-900 rounded-xl border border-neutral-200/60 dark:border-neutral-800">
+        <div className="md:hidden sticky top-safe-header z-30 bg-[#F8F8F7]/95 dark:bg-[#09090B]/95 backdrop-blur-xl px-3 py-1.5 border-b border-neutral-200/60 dark:border-neutral-800/60">
+          <div className="grid grid-flow-col auto-cols-fr gap-1 p-1 bg-neutral-200/60 dark:bg-neutral-900 rounded-xl border border-neutral-200/60 dark:border-neutral-800">
             {activePillar.subTabs.map((sub) => {
               const SubIcon = sub.icon;
               const isSubActive = activeTab === sub.id;
@@ -265,10 +269,14 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                       : 'text-neutral-500 dark:text-neutral-400'
                   }`}
                 >
-                  <SubIcon className="w-3.5 h-3.5 shrink-0" />
+                  <SubIcon
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      isSubActive ? 'text-rose-700 dark:text-rose-400' : ''
+                    }`}
+                  />
                   <span className="truncate">{sub.mobileLabel}</span>
                   {sub.badge !== undefined && (
-                    <span className="font-mono tabular-nums text-[10px] text-amber-600 dark:text-amber-400">
+                    <span className="font-mono tabular-nums text-[10px] text-rose-700 dark:text-rose-400">
                       ({sub.badge})
                     </span>
                   )}
@@ -285,7 +293,7 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
       {/* ======================================================== */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed z-40 bottom-0 left-0 right-0 pb-[env(safe-area-inset-bottom,0px)] bg-white/95 dark:bg-neutral-950/95 backdrop-blur-2xl border-t border-neutral-200/80 dark:border-neutral-800/80 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] transition-colors"
+        className="md:hidden fixed z-40 bottom-0 left-0 right-0 pb-[env(safe-area-inset-bottom,0px)] bg-white/95 dark:bg-[#09090B]/95 backdrop-blur-2xl border-t border-neutral-200/80 dark:border-neutral-800/80 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] transition-colors"
       >
         <div className="grid grid-cols-5 h-15 items-center px-1 max-w-lg mx-auto">
           {pillars.map((pillar) => {
@@ -312,7 +320,7 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                 <div
                   className={`relative flex items-center justify-center w-9 h-6 rounded-full transition-colors ${
                     isActive
-                      ? 'bg-neutral-950/8 dark:bg-white/12'
+                      ? 'bg-rose-500/12 dark:bg-rose-400/15 text-rose-700 dark:text-rose-400'
                       : 'bg-transparent'
                   }`}
                 >
@@ -322,7 +330,7 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                     }`}
                   />
                   {pillar.badge !== undefined && (
-                    <span className="absolute -top-1 -right-1.5 font-mono tabular-nums text-[9px] font-bold px-1 rounded-full bg-amber-500 text-neutral-950">
+                    <span className="absolute -top-1 -right-1.5 font-mono tabular-nums text-[9px] font-bold px-1 rounded-full bg-rose-700 dark:bg-rose-500 text-white">
                       {pillar.badge > 9 ? '9+' : pillar.badge}
                     </span>
                   )}
@@ -334,7 +342,7 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                 {isActive && (
                   <motion.div
                     layoutId="mobileBottomPillarDot"
-                    className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-0.5 rounded-full bg-neutral-950 dark:bg-white"
+                    className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-0.5 rounded-full bg-rose-700 dark:bg-rose-400"
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                   />
                 )}
