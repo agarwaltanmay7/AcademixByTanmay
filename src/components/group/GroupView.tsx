@@ -1328,6 +1328,37 @@ export const GroupView: React.FC<GroupViewProps> = ({
                         </div>
 
                         <div className="flex items-center justify-end gap-2">
+                          {!isDone && (
+                            <a
+                              href={`https://wa.me/?text=${encodeURIComponent(
+                                `Hey ${
+                                  del.ownerName === 'All Members'
+                                    ? 'Team'
+                                    : del.ownerName.split(' ')[0]
+                                }! Quick reminder from ${
+                                  activeGroup.groupName
+                                } (Div ${division}) on AcadeMIX:\n\n• Deliverable: ${
+                                  del.title
+                                } (${del.subject})\n• Status: ${del.status}\n• Due: ${formatShortDate(
+                                  del.dueDate
+                                )} at ${del.dueTime || '23:59'} IST${
+                                  del.deliverableLink
+                                    ? `\n• Doc Link: ${del.deliverableLink}`
+                                    : workspace.sharedDriveLink
+                                    ? `\n• Team Drive: ${workspace.sharedDriveLink}`
+                                    : ''
+                                }`
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => triggerHaptic('light')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70 text-[11px] font-bold transition-colors cursor-pointer"
+                              title={`Send 1-tap WhatsApp reminder to ${del.ownerName}`}
+                            >
+                              <Share2 className="w-3 h-3" />
+                              <span>Nudge</span>
+                            </a>
+                          )}
                           <AddToCalendarButton
                             event={buildGroupDeliverableCalendarEvent(del, workspace.projectTitle)}
                             label="Remind"

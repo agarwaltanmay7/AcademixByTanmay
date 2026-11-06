@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
-import { Plus, Minus, ArrowUpDown } from 'lucide-react';
+import { Plus, Minus, ArrowUpDown, Download, History, CheckCircle2 } from 'lucide-react';
 import { AttendanceRecord } from '../../types';
 import { sharedDataService } from '../../services/dataService';
 import {
   getStoredAttendance,
   saveStoredAttendance,
   SUBJECT_LIMITS,
-  resolveCanonicalSubjectName
+  resolveCanonicalSubjectName,
+  exportAttendanceAndTasksAsCSV
 } from '../../services/storage';
 import { triggerHaptic } from '../../utils/haptics';
 import { CloudSyncBanner } from '../common/CloudSyncBanner';
@@ -35,6 +36,22 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 }) => {
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [sortMode, setSortMode] = useState<'priority' | 'alphabetical'>('priority');
+  const [expandedHistorySub, setExpandedHistorySub] = useState<string | null>(null);
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  const handleDownloadCsv = () => {
+    triggerHaptic('success');
+    const csvStr = exportAttendanceAndTasksAsCSV();
+    const blob = new Blob([csvStr], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `AcadeMIX_Attendance_Report_${todayIso}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     const stored =
@@ -127,6 +144,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     change: number
   ) => {
     triggerHaptic('light');
+    const now = new Date();
+    const dateIso = now.toISOString().slice(0, 10);
+    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
     setAttendance((prev) => {
       const updated = prev.map((record) => {
         if (record.subjectName === subjectName) {
@@ -146,10 +167,27 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
             if (newAttended > newTotal) newAttended = newTotal;
           }
 
+          let nextHistory = Array.isArray(record.history) ? [...record.history] : [];
+          let nextLastMarked = record.lastMarkedDate;
+          if (change > 0) {
+            nextLastMarked = dateIso;
+            nextHistory = [
+              {
+                id: `att-${Date.now()}`,
+                date: dateIso,
+                time: timeStr,
+                status: field === 'attended' ? ('attended' as const) : ('missed' as const)
+              },
+              ...nextHistory
+            ].slice(0, 30);
+          }
+
           return {
             ...record,
             attendedClasses: newAttended,
-            totalClasses: newTotal
+            totalClasses: newTotal,
+            lastMarkedDate: nextLastMarked,
+            history: nextHistory
           };
         }
         return record;
@@ -288,20 +326,32 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              setSortMode((prev) =>
-                prev === 'priority' ? 'alphabetical' : 'priority'
-              )
-            }
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200/80 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-xs font-semibold text-neutral-800 dark:text-neutral-200 transition-colors cursor-pointer self-start sm:self-auto"
-          >
-            <ArrowUpDown className="w-3.5 h-3.5 text-neutral-500" />
-            <span>
-              Sort: {sortMode === 'priority' ? 'At-Risk & Active First' : 'A–Z Subject'}
-            </span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={handleDownloadCsv}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer shadow-2xs"
+              title="Download your Attendance & Tasks report as a CSV spreadsheet"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export CSV Report</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setSortMode((prev) =>
+                  prev === 'priority' ? 'alphabetical' : 'priority'
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200/80 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-xs font-semibold text-neutral-800 dark:text-neutral-200 transition-colors cursor-pointer"
+            >
+              <ArrowUpDown className="w-3.5 h-3.5 text-neutral-500" />
+              <span>
+                Sort: {sortMode === 'priority' ? 'At-Risk & Active First' : 'A–Z Subject'}
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* Unboxed Tabular Summary Strip */}
@@ -430,34 +480,98 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   </div>
                 </div>
 
-                {/* Eligibility Insight */}
-                <div className="text-xs font-medium mb-5 min-h-[2.25rem]">
-                  {record.totalClasses === 0 ? (
-                    <span className="text-neutral-400 dark:text-neutral-500">
-                      No sessions logged yet · Max {record.maxClassesTerm ? Math.floor(record.maxClassesTerm * 0.2) : 4} misses allowed
-                    </span>
-                  ) : record.maxClassesTerm ? (
-                    status.isEligible ? (
+                {/* Eligibility Insight & Marked Today Indicator */}
+                <div className="text-xs font-medium mb-4 min-h-[2.25rem] space-y-1.5">
+                  <div>
+                    {record.totalClasses === 0 ? (
+                      <span className="text-neutral-400 dark:text-neutral-500">
+                        No sessions logged yet · Max {record.maxClassesTerm ? Math.floor(record.maxClassesTerm * 0.2) : 4} misses allowed
+                      </span>
+                    ) : record.maxClassesTerm ? (
+                      status.isEligible ? (
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          Eligible · {status.safeMissesRemaining} safe{' '}
+                          {status.safeMissesRemaining === 1 ? 'miss' : 'misses'} remaining this term
+                        </span>
+                      ) : (
+                        <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                          Eligibility Alert · Missed {status.missedSoFar} of {status.maxMissesAllowed} max allowed
+                        </span>
+                      )
+                    ) : status.safe ? (
                       <span className="text-emerald-600 dark:text-emerald-400">
-                        Eligible · {status.safeMissesRemaining} safe{' '}
-                        {status.safeMissesRemaining === 1 ? 'miss' : 'misses'} remaining this term
+                        On track · {status.safeMissesRemaining} safe{' '}
+                        {status.safeMissesRemaining === 1 ? 'miss' : 'misses'} buffer
                       </span>
                     ) : (
                       <span className="text-rose-600 dark:text-rose-400 font-semibold">
-                        Eligibility Alert · Missed {status.missedSoFar} of {status.maxMissesAllowed} max allowed
+                        Attend next {status.needToAttend}{' '}
+                        {status.needToAttend === 1 ? 'session' : 'sessions'} to reach {record.targetPercentage}%
                       </span>
-                    )
-                  ) : status.safe ? (
-                    <span className="text-emerald-600 dark:text-emerald-400">
-                      On track · {status.safeMissesRemaining} safe{' '}
-                      {status.safeMissesRemaining === 1 ? 'miss' : 'misses'} buffer
-                    </span>
-                  ) : (
-                    <span className="text-rose-600 dark:text-rose-400 font-semibold">
-                      Attend next {status.needToAttend}{' '}
-                      {status.needToAttend === 1 ? 'session' : 'sessions'} to reach {record.targetPercentage}%
-                    </span>
-                  )}
+                    )}
+                  </div>
+
+                  {/* Marked Today & Session History Toggle */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    {record.lastMarkedDate === todayIso ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>Marked Today</span>
+                      </span>
+                    ) : record.lastMarkedDate ? (
+                      <span className="text-[11px] font-mono text-neutral-400 dark:text-neutral-500">
+                        Last logged: {record.lastMarkedDate}
+                      </span>
+                    ) : (
+                      <span />
+                    )}
+
+                    {record.history && record.history.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedHistorySub((prev) =>
+                            prev === record.subjectName ? null : record.subjectName
+                          )
+                        }
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-500 hover:text-neutral-900 dark:hover:text-white cursor-pointer"
+                      >
+                        <History className="w-3 h-3" />
+                        <span>
+                          {expandedHistorySub === record.subjectName
+                            ? 'Hide Log'
+                            : `History (${record.history.length})`}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Expandable Session History Log */}
+                  {expandedHistorySub === record.subjectName &&
+                    record.history &&
+                    record.history.length > 0 && (
+                      <div className="mt-2 p-2.5 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200/70 dark:border-neutral-800 max-h-32 overflow-y-auto space-y-1">
+                        {record.history.slice(0, 8).map((entry) => (
+                          <div
+                            key={entry.id}
+                            className="flex items-center justify-between text-[11px] font-mono"
+                          >
+                            <span className="text-neutral-600 dark:text-neutral-400">
+                              {entry.date} · {entry.time}
+                            </span>
+                            <span
+                              className={
+                                entry.status === 'attended'
+                                  ? 'text-emerald-600 dark:text-emerald-400 font-bold'
+                                  : 'text-rose-600 dark:text-rose-400 font-bold'
+                              }
+                            >
+                              {entry.status === 'attended' ? 'Present (+1)' : 'Missed'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                 </div>
               </div>
 

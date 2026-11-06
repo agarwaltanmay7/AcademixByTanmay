@@ -91,7 +91,17 @@ export const ClassCard: React.FC<ClassCardProps> = ({
       : null;
   const isSafeAttendance = attendancePct === null || attendancePct >= 80;
 
-  const canSwipeAttendance = Boolean(onLogAttendance && !session.isPlacementActivity && !loggedToday);
+  const isCancelled = session.overrideStatus === 'cancelled';
+  const isRescheduled =
+    session.isRescheduled ||
+    session.overrideStatus === 'rescheduled' ||
+    session.overrideStatus === 'room_changed' ||
+    session.overrideStatus === 'extra_class';
+  const activeClassroom = session.overrideRoom || session.classroom;
+
+  const canSwipeAttendance = Boolean(
+    onLogAttendance && !session.isPlacementActivity && !loggedToday && !isCancelled
+  );
 
   return (
     <motion.div
@@ -110,11 +120,13 @@ export const ClassCard: React.FC<ClassCardProps> = ({
       whileHover={{ y: -1 }}
       transition={{ type: 'spring', stiffness: 360, damping: 30, mass: 0.9 }}
       className={`relative rounded-2xl p-4 sm:p-5 transition-all duration-150 border select-none touch-pan-y will-change-transform transform-gpu ${
-        status === 'ongoing'
+        isCancelled
+          ? 'bg-rose-50/40 dark:bg-rose-950/15 text-neutral-500 dark:text-neutral-400 border-rose-300/60 dark:border-rose-900/50 opacity-85'
+          : status === 'ongoing'
           ? 'bg-neutral-950 text-white dark:bg-neutral-100 dark:text-neutral-950 border-neutral-900 dark:border-neutral-200 shadow-md ring-1 ring-emerald-500/30'
           : status === 'completed'
           ? 'bg-neutral-50/70 dark:bg-neutral-900/40 text-neutral-500 dark:text-neutral-400 border-neutral-200/60 dark:border-neutral-800/60 opacity-85'
-          : session.isRescheduled
+          : isRescheduled
           ? 'bg-amber-50/30 dark:bg-amber-950/15 text-neutral-900 dark:text-neutral-100 border-amber-300/60 dark:border-amber-800/50'
           : 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 border-neutral-200/80 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700'
       }`}
@@ -124,7 +136,9 @@ export const ClassCard: React.FC<ClassCardProps> = ({
         <div className="flex flex-wrap items-center gap-1.5 font-mono tabular-nums">
           <span
             className={
-              status === 'ongoing'
+              isCancelled
+                ? 'line-through text-rose-600/80 dark:text-rose-400/80 font-semibold'
+                : status === 'ongoing'
                 ? 'text-neutral-200 dark:text-neutral-800 font-bold'
                 : 'text-neutral-600 dark:text-neutral-300 font-semibold'
             }
@@ -139,7 +153,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
               </span>
               <span
                 className={`font-sans font-medium ${
-                  session.isRescheduled
+                  isRescheduled
                     ? 'text-amber-700 dark:text-amber-400 font-semibold'
                     : status === 'ongoing'
                     ? 'text-neutral-300 dark:text-neutral-700'
@@ -151,7 +165,43 @@ export const ClassCard: React.FC<ClassCardProps> = ({
             </>
           )}
 
-          {status === 'completed' && (
+          {isCancelled ? (
+            <>
+              <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+                ·
+              </span>
+              <span className="font-sans font-bold text-rose-600 dark:text-rose-400">
+                Cancelled
+              </span>
+            </>
+          ) : session.overrideStatus === 'rescheduled' ? (
+            <>
+              <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+                ·
+              </span>
+              <span className="font-sans font-bold text-amber-600 dark:text-amber-400">
+                Rescheduled
+              </span>
+            </>
+          ) : session.overrideStatus === 'room_changed' ? (
+            <>
+              <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+                ·
+              </span>
+              <span className="font-sans font-bold text-amber-600 dark:text-amber-400">
+                Room Changed
+              </span>
+            </>
+          ) : session.overrideStatus === 'extra_class' ? (
+            <>
+              <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+                ·
+              </span>
+              <span className="font-sans font-bold text-emerald-600 dark:text-emerald-400">
+                Extra Make-up Class
+              </span>
+            </>
+          ) : status === 'completed' ? (
             <>
               <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
                 ·
@@ -160,11 +210,15 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                 Completed
               </span>
             </>
-          )}
+          ) : null}
         </div>
 
         {/* Live Status or Starting Soon Countdown */}
-        {status === 'ongoing' ? (
+        {isCancelled ? (
+          <span className="text-[11px] font-mono font-bold text-rose-600 dark:text-rose-400">
+            NO LECTURE
+          </span>
+        ) : status === 'ongoing' ? (
           <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold tracking-wider text-emerald-400 dark:text-emerald-600">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 dark:bg-emerald-600 animate-ping" />
             LIVE NOW
@@ -179,7 +233,11 @@ export const ClassCard: React.FC<ClassCardProps> = ({
 
       {/* Primary Subject Title */}
       <div>
-        <h4 className="text-base sm:text-lg font-bold tracking-tight leading-snug font-display">
+        <h4
+          className={`text-base sm:text-lg font-bold tracking-tight leading-snug font-display ${
+            isCancelled ? 'line-through opacity-75' : ''
+          }`}
+        >
           {session.fullSubjectName || session.subject}
         </h4>
         {session.fullSubjectName && session.fullSubjectName !== session.subject && (
@@ -193,12 +251,23 @@ export const ClassCard: React.FC<ClassCardProps> = ({
             Code: {session.subject}
           </div>
         )}
+        {session.overrideNote && (
+          <div
+            className={`mt-1.5 text-xs font-medium ${
+              isCancelled
+                ? 'text-rose-700 dark:text-rose-300'
+                : 'text-amber-700 dark:text-amber-300'
+            }`}
+          >
+            Note: {session.overrideNote}
+          </div>
+        )}
       </div>
 
       {/* Unboxed Faculty & Classroom Metadata Row */}
       <div
         className={`flex flex-wrap items-center gap-y-1.5 gap-x-3 text-xs mt-3 pt-3 border-t ${
-          status === 'ongoing'
+          status === 'ongoing' && !isCancelled
             ? 'border-neutral-800 dark:border-neutral-200/40 text-neutral-300 dark:text-neutral-700'
             : 'border-neutral-100 dark:border-neutral-800/80 text-neutral-600 dark:text-neutral-400'
         }`}
@@ -207,12 +276,12 @@ export const ClassCard: React.FC<ClassCardProps> = ({
           <MapPin className="w-3.5 h-3.5 shrink-0 text-amber-500" />
           <span
             className={`font-semibold truncate ${
-              status === 'ongoing'
+              status === 'ongoing' && !isCancelled
                 ? 'text-white dark:text-neutral-950'
                 : 'text-neutral-900 dark:text-neutral-100'
             }`}
           >
-            {session.classroom}
+            {activeClassroom}
           </span>
         </div>
 
@@ -225,16 +294,18 @@ export const ClassCard: React.FC<ClassCardProps> = ({
           <span className="font-medium truncate">{session.faculty}</span>
         </div>
 
-        <AddToCalendarButton
-          event={buildClassCalendarEvent(session)}
-          label="Remind"
-          compact
-          variant={status === 'ongoing' ? 'inverted' : 'subtle'}
-        />
+        {!isCancelled && (
+          <AddToCalendarButton
+            event={buildClassCalendarEvent(session)}
+            label="Remind"
+            compact
+            variant={status === 'ongoing' ? 'inverted' : 'subtle'}
+          />
+        )}
       </div>
 
       {/* 1-Tap Attendance Logger with 4px Visual Progress Bar (80% NMIMS Threshold) & Undo */}
-      {onLogAttendance && !session.isPlacementActivity && (
+      {onLogAttendance && !session.isPlacementActivity && !isCancelled && (
         <div
           className={`mt-3 pt-2.5 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
             status === 'ongoing'

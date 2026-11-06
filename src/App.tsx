@@ -369,6 +369,16 @@ export default function App() {
 
   const handleLogAttendance = (subjectName: string, status: 'attended' | 'missed') => {
     triggerHaptic(status === 'attended' ? 'success' : 'medium');
+    const now = new Date();
+    const todayIso = now.toISOString().slice(0, 10);
+    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const historyEntry = {
+      id: `att-${Date.now()}`,
+      date: todayIso,
+      time: timeStr,
+      status
+    };
+
     setAttendance((prev) => {
       const canonical = resolveCanonicalSubjectName(subjectName);
       const subNorm = canonical.toLowerCase();
@@ -388,11 +398,14 @@ export default function App() {
           newTotal = r.maxClassesTerm;
           if (newAttended > newTotal) newAttended = newTotal;
         }
+        const prevHistory = Array.isArray(r.history) ? r.history : [];
         updated[recordIndex] = {
           ...r,
           subjectName: canonical,
           attendedClasses: newAttended,
-          totalClasses: newTotal
+          totalClasses: newTotal,
+          lastMarkedDate: todayIso,
+          history: [historyEntry, ...prevHistory].slice(0, 30)
         };
       } else {
         const limits = SUBJECT_LIMITS[canonical];
@@ -403,7 +416,9 @@ export default function App() {
           totalClasses: 1,
           targetPercentage: 80,
           maxClassesTerm: limits?.maxClasses,
-          credits: limits?.credits
+          credits: limits?.credits,
+          lastMarkedDate: todayIso,
+          history: [historyEntry]
         });
       }
       saveStoredAttendance(updated);
@@ -439,11 +454,14 @@ export default function App() {
         previousStatus === 'attended'
           ? Math.max(0, Math.min(newTotal, r.attendedClasses - 1))
           : Math.min(newTotal, r.attendedClasses);
+      const nextHistory = Array.isArray(r.history) ? r.history.slice(1) : [];
 
       updated[recordIndex] = {
         ...r,
         attendedClasses: newAttended,
-        totalClasses: newTotal
+        totalClasses: newTotal,
+        lastMarkedDate: nextHistory[0]?.date,
+        history: nextHistory
       };
       saveStoredAttendance(updated);
       accountSyncService.pushAccountState({

@@ -6,6 +6,13 @@ export type TimePeriod = 'morning' | 'noon' | 'transition_1' | 'evening' | 'tran
 
 export type MealType = 'breakfast' | 'lunch' | 'snacks' | 'dinner';
 
+export interface MealPulseCounts {
+  great: number;
+  average: number;
+  queue: number;
+  updatedDate?: string; // YYYY-MM-DD
+}
+
 export interface DailyMenu {
   id: string;
   date: string; // YYYY-MM-DD
@@ -15,9 +22,26 @@ export interface DailyMenu {
   snacks: string[];
   dinner: string[];
   specialNote?: string;
+  mealPulse?: Partial<Record<MealType, MealPulseCounts>>;
 }
 
 export type ClassStatus = 'completed' | 'ongoing' | 'upcoming';
+
+export type ClassOverrideStatus =
+  | 'normal'
+  | 'cancelled'
+  | 'rescheduled'
+  | 'room_changed'
+  | 'extra_class';
+
+export interface SubjectResourceLink {
+  id: string;
+  subject: string;
+  title: string;
+  category: 'Slides' | 'Case Study' | 'Reading' | 'PYQ / Exam' | 'Notes';
+  url: string;
+  updatedAt?: string;
+}
 
 export interface ClassSession {
   id: string;
@@ -33,6 +57,10 @@ export interface ClassSession {
   isRescheduled?: boolean;
   isPlacementActivity?: boolean;
   fullSubjectName?: string;
+  overrideStatus?: ClassOverrideStatus;
+  overrideNote?: string;
+  overrideRoom?: string;
+  overrideDate?: string;
 }
 
 export type TaskType = 'Homework' | 'Pre-reads' | 'Assignment' | 'Case Study' | 'Other';
@@ -231,6 +259,14 @@ export interface UserPreferences {
   simulatedTimePeriod?: TimePeriod | 'live';
 }
 
+export interface AttendanceHistoryEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:mm
+  status: 'attended' | 'missed';
+  note?: string;
+}
+
 export interface AttendanceRecord {
   subjectCode: string;
   subjectName: string;
@@ -239,6 +275,8 @@ export interface AttendanceRecord {
   targetPercentage: number;
   maxClassesTerm?: number;
   credits?: number;
+  lastMarkedDate?: string; // YYYY-MM-DD
+  history?: AttendanceHistoryEntry[];
 }
 
 export interface BackupPayload {

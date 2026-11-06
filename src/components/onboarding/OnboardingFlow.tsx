@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Check, ArrowRight, ArrowLeft, Users, Sparkles } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Check, ArrowRight, ArrowLeft, Users, Sparkles, Search } from 'lucide-react';
 import { APP_CONFIG, Division } from '../../config/appConfig';
 import { StudentGroup } from '../../types';
 import { NmimsLogo } from '../common/NmimsLogo';
@@ -25,6 +25,46 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   const [selectedStudentName, setSelectedStudentName] = useState<string>(
     initialStudentName || 'Tanmay Agarwal'
   );
+  const [quickSearchQuery, setQuickSearchQuery] = useState<string>('');
+
+  // Flatten all students across Divisions A-E for instant 1-tap profile claim
+  const allRosterEntries = useMemo(() => {
+    const entries: Array<{ name: string; division: Division; groupName: string }> = [];
+    groups.forEach((grp) => {
+      (grp.members || []).forEach((member) => {
+        entries.push({
+          name: member,
+          division: grp.division,
+          groupName: grp.groupName
+        });
+      });
+    });
+    return entries;
+  }, [groups]);
+
+  // Auto-detect matching student from verified NMIMS email or initialStudentName
+  const autoMatchedProfile = useMemo(() => {
+    const candidate = (initialStudentName || '').trim().toLowerCase();
+    if (!candidate || candidate.length < 3) return null;
+    return (
+      allRosterEntries.find((e) => e.name.toLowerCase() === candidate) ||
+      allRosterEntries.find((e) => e.name.toLowerCase().includes(candidate)) ||
+      null
+    );
+  }, [allRosterEntries, initialStudentName]);
+
+  const searchMatches = useMemo(() => {
+    const q = quickSearchQuery.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return allRosterEntries
+      .filter(
+        (e) =>
+          e.name.toLowerCase().includes(q) ||
+          `div ${e.division.toLowerCase()}`.includes(q) ||
+          e.groupName.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
+  }, [allRosterEntries, quickSearchQuery]);
 
   // Filter groups for selected division (all 10 groups from official PDF roster)
   const divisionGroups = groups.filter((g) => g.division === selectedDivision);
@@ -111,9 +151,77 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-950 dark:text-white mb-1.5 sm:mb-2">
               Select Your Division
             </h2>
-            <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 mb-5 sm:mb-6 leading-relaxed">
+            <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 mb-4 sm:mb-5 leading-relaxed">
               Timetable schedules, classroom allocations, and official project groups are mapped for each division.
             </p>
+
+            {/* 1-TAP AUTO-DETECTED PROFILE CLAIM OR INSTANT ROSTER SEARCH */}
+            {autoMatchedProfile && (
+              <div className="mb-4 p-3.5 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <div className="text-[10px] font-mono uppercase tracking-wider font-bold text-emerald-700 dark:text-emerald-400">
+                    Official Roster Match Found
+                  </div>
+                  <div className="text-sm font-bold text-neutral-950 dark:text-white truncate">
+                    {autoMatchedProfile.name} · Division {autoMatchedProfile.division} ({autoMatchedProfile.groupName})
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onComplete(
+                      autoMatchedProfile.division,
+                      autoMatchedProfile.groupName,
+                      autoMatchedProfile.name
+                    )
+                  }
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-2xs"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>1-Tap Claim Profile</span>
+                </button>
+              </div>
+            )}
+
+            <div className="mb-5">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={quickSearchQuery}
+                  onChange={(e) => setQuickSearchQuery(e.target.value)}
+                  placeholder="Or type your name to auto-find your Division & Group..."
+                  className="w-full pl-9 pr-3.5 py-2.5 rounded-xl text-xs bg-neutral-50 dark:bg-neutral-800/70 border border-neutral-200 dark:border-neutral-700/80 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-neutral-400"
+                />
+              </div>
+
+              {searchMatches.length > 0 && (
+                <div className="mt-2 p-1.5 rounded-2xl bg-neutral-50 dark:bg-neutral-800/90 border border-neutral-200 dark:border-neutral-700 space-y-1 max-h-48 overflow-y-auto">
+                  {searchMatches.map((match, idx) => (
+                    <button
+                      key={`${match.division}-${match.groupName}-${match.name}-${idx}`}
+                      type="button"
+                      onClick={() =>
+                        onComplete(match.division, match.groupName, match.name)
+                      }
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs hover:bg-white dark:hover:bg-neutral-900 transition-colors cursor-pointer group"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-bold text-neutral-950 dark:text-white">
+                          {match.name}
+                        </span>
+                        <span className="ml-2 text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
+                          Div {match.division} · {match.groupName}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform shrink-0">
+                        Claim →
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             {/* 5-column thumb-friendly grid on both mobile and desktop */}
             <div className="grid grid-cols-5 gap-2 sm:gap-2.5 mb-6 sm:mb-8">

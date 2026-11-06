@@ -1,14 +1,15 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { motion } from 'motion/react';
 import {
   Clock,
-  MapPin,
   FileSpreadsheet,
   RefreshCw,
   ExternalLink,
   LayoutList,
   Grid3X3,
-  DoorOpen
+  DoorOpen,
+  CalendarPlus,
+  BookOpen,
+  FolderOpen
 } from 'lucide-react';
 import { Division, APP_CONFIG } from '../../config/appConfig';
 import { ClassSession, AttendanceRecord } from '../../types';
@@ -16,6 +17,9 @@ import { ClassCard } from '../cards/ClassCard';
 import { getClassStatus } from '../../utils/timeUtils';
 import { computeClassroomAvailability } from '../../utils/campusSpaceUtils';
 import { CampusSpaceFinder } from './CampusSpaceFinder';
+import { downloadWeeklyTimetableIcs } from '../../utils/calendarExport';
+import { sharedDataService } from '../../services/dataService';
+import { triggerHaptic } from '../../utils/haptics';
 
 interface TimetableViewProps {
   timetable: ClassSession[];
@@ -30,6 +34,57 @@ interface TimetableViewProps {
   timetableGoogleSheetLastSynced?: string;
   onSyncGoogleSheet?: () => Promise<void>;
 }
+
+const TRIMESTER_COURSE_VAULT = [
+  {
+    code: 'MA',
+    subject: 'Macroeconomics',
+    credits: '3.0 Credits',
+    items: ['Lecture Slides & Macro Models', 'RBI Monetary Policy Case Pack', 'Past Trimester PYQs']
+  },
+  {
+    code: 'MADM',
+    subject: 'Management Accounting for Decision Making',
+    credits: '3.0 Credits',
+    items: ['Costing & Variance Spreadsheets', 'HBS Case Study Pack', 'Practice Problem Set']
+  },
+  {
+    code: 'MM-II',
+    subject: 'Marketing Management 2',
+    credits: '3.0 Credits',
+    items: ['Brand Positioning Frameworks', 'Consumer GTM Case Decks', 'Kotler Chapter Summaries']
+  },
+  {
+    code: 'OB-II',
+    subject: 'Organizational Behaviour 2',
+    credits: '3.0 Credits',
+    items: ['Leadership & Culture Cases', 'Group Dynamics Readings', 'Exam Review Notes']
+  },
+  {
+    code: 'MOBD',
+    subject: 'Modelling & Optimization for Business Decisions',
+    credits: '3.0 Credits',
+    items: ['Excel Solver Templates', 'Linear Programming Cases', 'Lab Practice Sheets']
+  },
+  {
+    code: 'VRC',
+    subject: 'Value, Risk and Capital Markets',
+    credits: '1.5 Credits',
+    items: ['DCF & Bond Valuation Models', 'Capital Markets Deck', 'Formula Cheat Sheet']
+  },
+  {
+    code: 'ICLA',
+    subject: 'Industry and Competitive Landscape Analysis',
+    credits: '1.5 Credits',
+    items: ['Porter 5-Forces Templates', 'Sector Benchmarking Reports', 'Case Readings']
+  },
+  {
+    code: 'STD',
+    subject: 'Storytelling with Data',
+    credits: '1.5 Credits',
+    items: ['Dashboard Design Playbook', 'Data Visualization Datasets', 'Slide Makeovers']
+  }
+];
 
 export const TimetableView: React.FC<TimetableViewProps> = ({
   timetable,
@@ -53,6 +108,8 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
   const [selectedDivision, setSelectedDivision] = useState<Division>(userDivision);
   const [viewMode, setViewMode] = useState<'day' | 'week' | 'rooms'>(initialViewMode);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [showResourceVault, setShowResourceVault] = useState(false);
+  const [exportedIcsToast, setExportedIcsToast] = useState(false);
 
   useEffect(() => {
     setViewMode(initialViewMode);
@@ -82,6 +139,13 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
     } finally {
       setIsSyncing(false);
     }
+  };
+
+  const handleExportDivisionIcs = () => {
+    triggerHaptic('success');
+    downloadWeeklyTimetableIcs(timetable, selectedDivision);
+    setExportedIcsToast(true);
+    setTimeout(() => setExportedIcsToast(false), 3000);
   };
 
   const getRecordForSubject = (subjectName: string) => {
@@ -121,6 +185,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
   );
 
   const totalClassesThisWeek = divisionClasses.filter((c) => !c.isPlacementActivity).length;
+  const masterDriveUrl = sharedDataService.getStudyMaterialUrl();
 
   // Compute unique time slots across the week for the Weekly Matrix View
   const weeklyTimeSlots = useMemo(() => {
@@ -167,9 +232,36 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                 </>
               )}
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-950 dark:text-white font-display">
-              Division {selectedDivision} Academic Schedule & Spaces
-            </h2>
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-950 dark:text-white font-display">
+                Division {selectedDivision} Academic Schedule & Spaces
+              </h2>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleExportDivisionIcs}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-100 hover:bg-neutral-200/80 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-xs font-semibold text-neutral-800 dark:text-neutral-200 transition-colors cursor-pointer whitespace-nowrap"
+                  title="Export all weekly Division lectures to Apple Calendar, Google Calendar or Outlook (.ics)"
+                >
+                  <CalendarPlus className="w-3.5 h-3.5 text-rose-700 dark:text-rose-400" />
+                  <span>{exportedIcsToast ? 'Calendar .ics Downloaded!' : 'Sync to Calendar (.ics)'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowResourceVault((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    showResourceVault
+                      ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950'
+                      : 'bg-neutral-100 hover:bg-neutral-200/80 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Course Vault</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
@@ -237,6 +329,60 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
             )}
           </div>
         </div>
+
+        {/* COURSE RESOURCE VAULT DRAWER */}
+        {showResourceVault && (
+          <div className="mt-5 pt-5 border-t border-neutral-100 dark:border-neutral-800 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-neutral-950 dark:text-white font-display">
+                  Trimester II Course Resource Vault
+                </h3>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                  Direct access to centralized lecture slides, HBS case packs, spreadsheet models, and past papers
+                </p>
+              </div>
+              <a
+                href={masterDriveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 text-xs font-semibold hover:opacity-90 transition-opacity self-start sm:self-auto"
+              >
+                <FolderOpen className="w-3.5 h-3.5" />
+                <span>Open Master Drive Repository ↗</span>
+              </a>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {TRIMESTER_COURSE_VAULT.map((course) => (
+                <a
+                  key={course.code}
+                  href={masterDriveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="p-3.5 rounded-xl bg-neutral-50 hover:bg-neutral-100/80 dark:bg-neutral-800/50 dark:hover:bg-neutral-800 border border-neutral-200/70 dark:border-neutral-700/60 transition-colors flex flex-col justify-between gap-2 group"
+                >
+                  <div>
+                    <div className="flex items-center justify-between text-[11px] font-mono text-neutral-500 dark:text-neutral-400 mb-1">
+                      <span className="font-bold text-rose-700 dark:text-rose-400">{course.code}</span>
+                      <span>{course.credits}</span>
+                    </div>
+                    <h4 className="text-xs font-bold text-neutral-900 dark:text-white group-hover:underline leading-snug">
+                      {course.subject}
+                    </h4>
+                  </div>
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400 space-y-0.5 pt-1 border-t border-neutral-200/50 dark:border-neutral-700/50">
+                    {course.items.map((it, idx) => (
+                      <div key={idx} className="truncate">
+                        · {it}
+                      </div>
+                    ))}
+                  </div>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Day of Week Selector (7-column 1-tap grid on mobile, flex row on desktop) */}
         {viewMode === 'day' && (

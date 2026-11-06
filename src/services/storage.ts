@@ -450,6 +450,70 @@ export function exportUserDataAsJSON(): string {
   return JSON.stringify(payload, null, 2);
 }
 
+// Export Attendance & Tasks as clean CSV for Excel / Google Sheets
+export function exportAttendanceAndTasksAsCSV(): string {
+  const attendance = getStoredAttendance();
+  const tasks = getStoredTasks();
+  const div = getStoredDivision() || 'E';
+  const grp = getStoredGroup() || 'Group 1';
+  const student = getStoredStudentName() || 'Student';
+
+  const escapeCsv = (val: string | number | undefined) => {
+    const str = String(val ?? '');
+    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+
+  const lines: string[] = [
+    `AcadeMIX Student Export - ${student} (Division ${div}, ${grp})`,
+    `Exported At,${new Date().toLocaleString()}`,
+    '',
+    '--- ATTENDANCE SUMMARY ---',
+    'Subject,Credits,Attended,Total Held,Max Term Classes,Attendance %,Target %,Last Marked Date'
+  ];
+
+  attendance.forEach((r) => {
+    const pct = r.totalClasses > 0 ? Math.round((r.attendedClasses / r.totalClasses) * 100) : 100;
+    lines.push(
+      [
+        escapeCsv(r.subjectName),
+        escapeCsv(r.credits ?? ''),
+        escapeCsv(r.attendedClasses),
+        escapeCsv(r.totalClasses),
+        escapeCsv(r.maxClassesTerm ?? ''),
+        escapeCsv(`${pct}%`),
+        escapeCsv(`${r.targetPercentage}%`),
+        escapeCsv(r.lastMarkedDate || '—')
+      ].join(',')
+    );
+  });
+
+  lines.push(
+    '',
+    '--- PERSONAL TASKS & DEADLINES ---',
+    'Title,Subject,Type,Priority,Status,Due Date,Due Time,Notes'
+  );
+
+  tasks.forEach((t) => {
+    lines.push(
+      [
+        escapeCsv(t.title),
+        escapeCsv(t.subject),
+        escapeCsv(t.type),
+        escapeCsv(t.priority),
+        escapeCsv(t.status),
+        escapeCsv(t.dueDate),
+        escapeCsv(t.dueTime || ''),
+        escapeCsv(t.description || t.notes || '')
+      ].join(',')
+    );
+  });
+
+  return lines.join('\r\n');
+}
+
 // Restore validator & applier
 export function restoreUserDataFromJSON(jsonString: string): { success: boolean; message: string } {
   try {

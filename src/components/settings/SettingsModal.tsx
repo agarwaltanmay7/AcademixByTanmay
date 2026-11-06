@@ -24,6 +24,7 @@ import { APP_CONFIG, Division } from '../../config/appConfig';
 import { TimePeriod, NmimsVerifiedUser } from '../../types';
 import {
   exportUserDataAsJSON,
+  exportAttendanceAndTasksAsCSV,
   restoreUserDataFromJSON,
   resetAcadeMIXUserData
 } from '../../services/storage';
@@ -141,6 +142,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const link = document.createElement('a');
     link.href = url;
     link.download = `academix_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportCsvReport = () => {
+    const csvStr = exportAttendanceAndTasksAsCSV();
+    const blob = new Blob([csvStr], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `academix_attendance_tasks_${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -698,6 +710,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </p>
 
                 <div className="flex flex-wrap gap-2">
+                  <motion.button
+                    whileTap={{ scale: 0.96 }}
+                    onClick={handleExportCsvReport}
+                    className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer shadow-2xs"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export Attendance & Tasks (.CSV)</span>
+                  </motion.button>
+
                   <motion.button
                     whileTap={{ scale: 0.96 }}
                     onClick={handleExportBackup}

@@ -537,6 +537,51 @@ class DataService {
     await this.writeSectionToFirestore('menus', { items: menus });
   }
 
+  public async recordMealPulse(
+    dayName: string,
+    mealType: 'breakfast' | 'lunch' | 'snacks' | 'dinner',
+    reaction: 'great' | 'average' | 'queue',
+    previousReaction?: 'great' | 'average' | 'queue' | null
+  ): Promise<void> {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const updatedMenus = this.data.menus.map((m) => {
+      if (m.dayName.toLowerCase() !== dayName.toLowerCase()) return m;
+      const existingPulseMap = m.mealPulse || {};
+      const currentSlotPulse = existingPulseMap[mealType];
+      const isFreshToday = currentSlotPulse?.updatedDate === todayStr;
+
+      const baseCounts = isFreshToday && currentSlotPulse
+        ? { ...currentSlotPulse }
+        : { great: 0, average: 0, queue: 0, updatedDate: todayStr };
+
+      if (previousReaction && previousReaction !== reaction) {
+        baseCounts[previousReaction] = Math.max(0, (baseCounts[previousReaction] || 0) - 1);
+      }
+
+      if (previousReaction !== reaction) {
+        baseCounts[reaction] = (baseCounts[reaction] || 0) + 1;
+      }
+
+      baseCounts.updatedDate = todayStr;
+
+      return {
+        ...m,
+        mealPulse: {
+          ...existingPulseMap,
+          [mealType]: baseCounts
+        }
+      };
+    });
+
+    this.data.menus = updatedMenus;
+    this.saveToStorage();
+    try {
+      await this.writeSectionToFirestore('menus', { items: updatedMenus });
+    } catch {
+      // Saved locally if offline
+    }
+  }
+
   public async updateTimetable(timetable: ClassSession[]): Promise<void> {
     this.data.timetable = timetable;
     this.saveToStorage();

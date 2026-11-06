@@ -42,7 +42,7 @@ import {
 } from 'lucide-react';
 import { sharedDataService, SharedCollegeData } from '../../services/dataService';
 import { APP_CONFIG, Division } from '../../config/appConfig';
-import { ClassSession, CollegeHoliday, Examination, ClubActivity, PlacementCompany, AuthorizedUserRecord, ImportantContact, StudentGroup } from '../../types';
+import { ClassSession, ClassOverrideStatus, CollegeHoliday, Examination, ClubActivity, PlacementCompany, AuthorizedUserRecord, ImportantContact, StudentGroup } from '../../types';
 import { INITIAL_CONTACTS } from '../../data/initialData';
 import { isNmimsEmail, extractNameFromNmimsEmail, detectRoleFromEmail } from '../../utils/nmimsAuth';
 import * as XLSX from 'xlsx';
@@ -124,9 +124,13 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
   const [classStartTime, setClassStartTime] = useState<string>('09:30');
   const [classEndTime, setClassEndTime] = useState<string>('11:00');
   const [classSessionType, setClassSessionType] = useState<string>('Core Lecture');
+  const [classOverrideStatus, setClassOverrideStatus] = useState<ClassOverrideStatus>('normal');
+  const [classOverrideRoom, setClassOverrideRoom] = useState<string>('');
+  const [classOverrideNote, setClassOverrideNote] = useState<string>('');
   const [classFormError, setClassFormError] = useState<string>('');
   const [isClassSubmitting, setIsClassSubmitting] = useState<boolean>(false);
   const [timetableFilterDiv, setTimetableFilterDiv] = useState<Division | 'ALL'>('ALL');
+  const [adminRoleScope, setAdminRoleScope] = useState<'super_admin' | 'class_rep' | 'mess_committee'>('super_admin');
 
   // Holiday Form State
   const [isAddingHoliday, setIsAddingHoliday] = useState<boolean>(false);
@@ -327,13 +331,24 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
   const handlePinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const stored = getStoredAdminPassword();
-    const isValid = enteredPin === stored;
+    const cleanPin = enteredPin.trim();
 
-    if (isValid) {
+    if (cleanPin === stored) {
+      setAdminRoleScope('super_admin');
+      setIsAuthenticated(true);
+      setPinError('');
+    } else if (cleanPin.toLowerCase() === 'cr123') {
+      setAdminRoleScope('class_rep');
+      setActiveAdminTab('timetable');
+      setIsAuthenticated(true);
+      setPinError('');
+    } else if (cleanPin.toLowerCase() === 'mess123') {
+      setAdminRoleScope('mess_committee');
+      setActiveAdminTab('menus');
       setIsAuthenticated(true);
       setPinError('');
     } else {
-      setPinError('Incorrect admin password. Please try again.');
+      setPinError('Incorrect password. Use Master Admin password, "cr123" (Class Rep), or "mess123" (Mess Committee).');
     }
   };
 
@@ -533,6 +548,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     setClassStartTime('09:30');
     setClassEndTime('11:00');
     setClassSessionType('Core Lecture');
+    setClassOverrideStatus('normal');
+    setClassOverrideRoom('');
+    setClassOverrideNote('');
     if (defaultDiv) {
       setClassDivision(defaultDiv);
     } else if (timetableFilterDiv !== 'ALL') {
@@ -553,7 +571,44 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     setClassFaculty(cls.faculty);
     setClassRoom(cls.classroom);
     setClassSessionType(cls.sessionType || 'Core Lecture');
+    setClassOverrideStatus(cls.overrideStatus || 'normal');
+    setClassOverrideRoom(cls.overrideRoom || '');
+    setClassOverrideNote(cls.overrideNote || '');
     setIsAddingClass(true);
+  };
+
+  const handleQuickClassOverride = async (
+    cls: ClassSession,
+    nextStatus: ClassOverrideStatus
+  ) => {
+    const updated = sharedData.timetable.map((c) => {
+      if (c.id !== cls.id) return c;
+      return {
+        ...c,
+        overrideStatus: nextStatus,
+        overrideNote:
+          nextStatus === 'normal'
+            ? undefined
+            : c.overrideNote ||
+              (nextStatus === 'cancelled'
+                ? 'Session cancelled by faculty / CR'
+                : nextStatus === 'rescheduled'
+                ? 'Rescheduled — check updated slot'
+                : nextStatus === 'room_changed'
+                ? 'Classroom shifted for today'
+                : 'Extra lecture scheduled')
+      };
+    });
+    try {
+      await sharedDataService.updateTimetable(updated);
+      setSharedData(sharedDataService.getAllData());
+      notifySave(
+        `Div ${cls.division} · ${cls.subject} marked as "${nextStatus.replace('_', ' ').toUpperCase()}" (Live)`
+      );
+    } catch (err: any) {
+      setCloudSyncError(err?.message || 'Error updating class status');
+      setTimeout(() => setCloudSyncError(null), 5000);
+    }
   };
 
   const handleSaveClass = async (e: React.FormEvent) => {
@@ -585,7 +640,10 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
       subjectCode: classSubjectCode.trim() || classSubject.trim().slice(0, 4).toUpperCase(),
       faculty: classFaculty.trim(),
       classroom: classRoom.trim(),
-      sessionType: classSessionType
+      sessionType: classSessionType,
+      overrideStatus: classOverrideStatus,
+      overrideRoom: classOverrideRoom.trim() || undefined,
+      overrideNote: classOverrideNote.trim() || undefined
     };
 
     setIsClassSubmitting(true);
@@ -2050,38 +2108,85 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                   </motion.div>
                 )}
 
-                <div className="flex space-x-1 overflow-x-auto no-scrollbar pb-2 border-b border-neutral-100 dark:border-neutral-800">
-                  {[
-                    { id: 'menus', label: 'Dining Menus', icon: Utensils },
-                    { id: 'timetable', label: 'Division Timetables', icon: Calendar },
-                    { id: 'groups', label: 'Student Groups', icon: Users },
-                    { id: 'clubs', label: 'Clubs & Events', icon: Sparkles },
-                    { id: 'placements', label: 'SIP & Placements', icon: Briefcase },
-                    { id: 'exams', label: 'Examinations', icon: Award },
-                    { id: 'holidays', label: 'Holiday Calendar', icon: Calendar },
-                    { id: 'contacts', label: 'Important Contacts', icon: Phone },
-                    { id: 'roster', label: 'NMIMS Access Roster', icon: ShieldCheck },
-                    { id: 'config', label: 'Portal & Cloud Sync', icon: Link },
-                    { id: 'security', label: 'Admin Password', icon: KeyRound }
-                  ].map((tab) => {
-                    const Icon = tab.icon;
-                    const isSelected = activeAdminTab === tab.id;
-                    return (
-                      <motion.button
-                        key={tab.id}
-                        whileTap={{ scale: 0.95 }}
-                        onClick={() => setActiveAdminTab(tab.id as any)}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 shadow-xs'
-                            : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
+                {/* Role-Based Admin Scope Switcher (Super Admin / Class Rep CR / Mess Committee) */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-neutral-500 dark:text-neutral-400">
+                      Committee Role View:
+                    </span>
+                    <span className="text-[11px] text-neutral-600 dark:text-neutral-300">
+                      {adminRoleScope === 'super_admin'
+                        ? 'Full Campus Administration'
+                        : adminRoleScope === 'class_rep'
+                        ? 'Class Representative (Timetable, Groups, Exams)'
+                        : 'Mess Committee (Dining Hall Menus)'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {(
+                      [
+                        { id: 'super_admin', label: 'Super Admin' },
+                        { id: 'class_rep', label: 'Class Rep (CR)' },
+                        { id: 'mess_committee', label: 'Mess Committee' }
+                      ] as const
+                    ).map((role) => (
+                      <button
+                        key={role.id}
+                        type="button"
+                        onClick={() => {
+                          setAdminRoleScope(role.id);
+                          if (role.id === 'class_rep' && !['timetable', 'groups', 'exams', 'holidays'].includes(activeAdminTab)) {
+                            setActiveAdminTab('timetable');
+                          } else if (role.id === 'mess_committee') {
+                            setActiveAdminTab('menus');
+                          }
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                          adminRoleScope === role.id
+                            ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950'
+                            : 'text-neutral-500 hover:text-neutral-900 dark:hover:text-white'
                         }`}
                       >
-                        <Icon className="w-3.5 h-3.5" />
-                        <span>{tab.label}</span>
-                      </motion.button>
-                    );
-                  })}
+                        {role.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex space-x-1 overflow-x-auto no-scrollbar pb-2 border-b border-neutral-100 dark:border-neutral-800">
+                  {[
+                    { id: 'menus', label: 'Dining Menus', icon: Utensils, roles: ['super_admin', 'mess_committee'] },
+                    { id: 'timetable', label: 'Division Timetables', icon: Calendar, roles: ['super_admin', 'class_rep'] },
+                    { id: 'groups', label: 'Student Groups', icon: Users, roles: ['super_admin', 'class_rep'] },
+                    { id: 'clubs', label: 'Clubs & Events', icon: Sparkles, roles: ['super_admin'] },
+                    { id: 'placements', label: 'SIP & Placements', icon: Briefcase, roles: ['super_admin'] },
+                    { id: 'exams', label: 'Examinations', icon: Award, roles: ['super_admin', 'class_rep'] },
+                    { id: 'holidays', label: 'Holiday Calendar', icon: Calendar, roles: ['super_admin', 'class_rep'] },
+                    { id: 'contacts', label: 'Important Contacts', icon: Phone, roles: ['super_admin'] },
+                    { id: 'roster', label: 'NMIMS Access Roster', icon: ShieldCheck, roles: ['super_admin'] },
+                    { id: 'config', label: 'Portal & Cloud Sync', icon: Link, roles: ['super_admin'] },
+                    { id: 'security', label: 'Admin Password', icon: KeyRound, roles: ['super_admin'] }
+                  ]
+                    .filter((tab) => tab.roles.includes(adminRoleScope))
+                    .map((tab) => {
+                      const Icon = tab.icon;
+                      const isSelected = activeAdminTab === tab.id;
+                      return (
+                        <motion.button
+                          key={tab.id}
+                          whileTap={{ scale: 0.95 }}
+                          onClick={() => setActiveAdminTab(tab.id as any)}
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 shadow-xs'
+                              : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                          <span>{tab.label}</span>
+                        </motion.button>
+                      );
+                    })}
                 </div>
 
                 {/* MENUS */}
@@ -2977,6 +3082,54 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                               className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-neutral-400"
                             />
                           </div>
+
+                          {/* Live Status Override (CR / Faculty Notice) */}
+                          <div>
+                            <label className="block text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Live Status / Override
+                            </label>
+                            <select
+                              value={classOverrideStatus}
+                              onChange={(e) =>
+                                setClassOverrideStatus(e.target.value as ClassOverrideStatus)
+                              }
+                              className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white font-semibold focus:outline-none"
+                            >
+                              <option value="normal">Normal (As Scheduled)</option>
+                              <option value="cancelled">Cancelled Today</option>
+                              <option value="rescheduled">Rescheduled</option>
+                              <option value="room_changed">Room Changed</option>
+                              <option value="extra_class">Extra Class</option>
+                            </select>
+                          </div>
+
+                          {/* Override Room (if Room Changed) */}
+                          <div>
+                            <label className="block text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1">
+                              Temporary New Room (Optional)
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="e.g. Auditorium / L08"
+                              value={classOverrideRoom}
+                              onChange={(e) => setClassOverrideRoom(e.target.value)}
+                              className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white focus:outline-none"
+                            />
+                          </div>
+
+                          {/* Status Note */}
+                          <div className="sm:col-span-2 lg:col-span-1">
+                            <label className="block text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1">
+                              CR / Faculty Note (Optional)
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="e.g. Moved to 4:00 PM / Bring laptop"
+                              value={classOverrideNote}
+                              onChange={(e) => setClassOverrideNote(e.target.value)}
+                              className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-white focus:outline-none"
+                            />
+                          </div>
                         </div>
 
                         {/* Submit Actions */}
@@ -3049,12 +3202,16 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                               key={cls.id}
                               className="p-3.5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs hover:border-neutral-300 dark:hover:border-neutral-700 transition-colors"
                             >
-                              <div className="space-y-1">
+                              <div className="space-y-1.5">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="font-bold px-2 py-0.5 rounded-md bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 text-[10px]">
                                     Div {cls.division}
                                   </span>
-                                  <span className="font-bold text-neutral-900 dark:text-white">
+                                  <span
+                                    className={`font-bold text-neutral-900 dark:text-white ${
+                                      cls.overrideStatus === 'cancelled' ? 'line-through opacity-60' : ''
+                                    }`}
+                                  >
                                     {cls.subject}
                                   </span>
                                   {cls.subjectCode && (
@@ -3065,6 +3222,20 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                                   {cls.sessionType && (
                                     <span className="px-2 py-0.5 rounded-md bg-neutral-100 dark:bg-neutral-800 text-[10px] text-neutral-600 dark:text-neutral-400">
                                       {cls.sessionType}
+                                    </span>
+                                  )}
+                                  {cls.overrideStatus && cls.overrideStatus !== 'normal' && (
+                                    <span
+                                      className={`px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wider font-bold ${
+                                        cls.overrideStatus === 'cancelled'
+                                          ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300'
+                                          : cls.overrideStatus === 'rescheduled' ||
+                                            cls.overrideStatus === 'room_changed'
+                                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                                          : 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300'
+                                      }`}
+                                    >
+                                      {cls.overrideStatus.replace('_', ' ')}
                                     </span>
                                   )}
                                 </div>
@@ -3080,10 +3251,46 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                                   <span>·</span>
                                   <span className="flex items-center gap-1">
                                     <MapPin className="w-3 h-3 text-rose-500" />
-                                    {cls.classroom}
+                                    {cls.overrideRoom || cls.classroom}
                                   </span>
                                   <span>·</span>
                                   <span>Faculty: {cls.faculty}</span>
+                                </div>
+
+                                {/* 1-Click CR / Admin Status Override Bar */}
+                                <div className="flex flex-wrap items-center gap-1 pt-1">
+                                  <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 mr-1">
+                                    Quick Status:
+                                  </span>
+                                  {(
+                                    [
+                                      { id: 'normal', label: 'Normal' },
+                                      { id: 'cancelled', label: 'Cancelled' },
+                                      { id: 'rescheduled', label: 'Rescheduled' },
+                                      { id: 'room_changed', label: 'Room Change' },
+                                      { id: 'extra_class', label: 'Extra Class' }
+                                    ] as const
+                                  ).map((st) => {
+                                    const active = (cls.overrideStatus || 'normal') === st.id;
+                                    return (
+                                      <button
+                                        key={st.id}
+                                        type="button"
+                                        onClick={() => handleQuickClassOverride(cls, st.id)}
+                                        className={`px-2 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer ${
+                                          active
+                                            ? st.id === 'cancelled'
+                                              ? 'bg-rose-600 text-white'
+                                              : st.id === 'normal'
+                                              ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950'
+                                              : 'bg-amber-500 text-neutral-950'
+                                            : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500 hover:text-neutral-900 dark:hover:text-white'
+                                        }`}
+                                      >
+                                        {st.label}
+                                      </button>
+                                    );
+                                  })}
                                 </div>
                               </div>
 

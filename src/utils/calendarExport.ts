@@ -343,3 +343,106 @@ export function buildGroupDeliverableCalendarEvent(
   };
 }
 
+/**
+ * Generates and downloads a multi-event .ics file containing all weekly lectures
+ * for a given division with a 12-week recurring rule (RRULE:FREQ=WEEKLY;COUNT=12)
+ * and a 20-minute prior VALARM notification.
+ */
+export function downloadWeeklyTimetableIcs(
+  sessions: ClassSession[],
+  division: string
+): void {
+  const activeSessions = sessions.filter(
+    (s) => s.division === division && s.overrideStatus !== 'cancelled'
+  );
+  if (activeSessions.length === 0) return;
+
+  const nowUtc = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const escapeIcsText = (str: string) =>
+    (str || '')
+      .replace(/\\/g, '\\\\')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,')
+      .replace(/\r?\n/g, '\\n');
+
+  const lines: string[] = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    `PRODID:-//AcadeMIX//NMIMS Hyderabad Division ${division} Timetable//EN`,
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    `X-WR-CALNAME:NMIMS Division ${division} Timetable (AcadeMIX)`
+  ];
+
+  activeSessions.forEach((session, idx) => {
+    const nextDate = session.overrideDate || getNextDateForDayName(session.day);
+    const startUtc = toUtcCalendarTimestamp(nextDate, session.startTime);
+    const endUtc = toUtcCalendarTimestamp(nextDate, session.endTime);
+    const room = session.overrideRoom || session.classroom;
+    const statusPrefix =
+      session.overrideStatus === 'rescheduled'
+        ? '[RESCHEDULED] '
+        : session.overrideStatus === 'extra_class'
+        ? '[EXTRA CLASS] '
+        : session.overrideStatus === 'room_changed'
+        ? '[ROOM CHANGED] '
+        : '';
+
+    const title = `${statusPrefix}[Div ${session.division}] ${session.subject} (${room})`;
+    const desc = `${session.fullSubjectName || session.subject}\nFaculty: ${session.faculty}\nClassroom: ${room}\nSession Type: ${
+      session.sessionType || 'Core Lecture'
+    }${session.overrideNote ? `\nNote: ${session.overrideNote}` : ''}`;
+
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:academix-tt-${session.id}-${idx}-${Date.now()}@nmimshyd.in`,
+      `DTSTAMP:${nowUtc}`,
+      `DTSTART:${startUtc}`,
+      `DTEND:${endUtc}`,
+      'RRULE:FREQ=WEEKLY;COUNT=12',
+      `SUMMARY:${escapeIcsText(title)}`,
+      `DESCRIPTION:${escapeIcsText(desc)}`,
+      `LOCATION:${escapeIcsText(`${room}, NMIMS Hyderabad`)}`,
+      'STATUS:CONFIRMED',
+      'BEGIN:VALARM',
+      'TRIGGER:-PT20M',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:Class in 20 mins: ${escapeIcsText(session.subject)} in ${escapeIcsText(room)}`,
+      'END:VALARM',
+      'END:VEVENT'
+    );
+  });
+
+  lines.push('END:VCALENDAR');
+  const icsContent = lines.join('\r\n');
+
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase() : '';
+  const isIOS =
+    /iphone|ipad|ipod/.test(ua) ||
+    (typeof navigator !== 'undefined' &&
+      navigator.platform === 'MacIntel' &&
+      navigator.maxTouchPoints > 1);
+
+  if (isIOS) {
+    const dataUri = `data:text/calendar;charset=utf-8,${encodeURIComponent(icsContent)}`;
+    const link = document.createElement('a');
+    link.href = dataUri;
+    link.setAttribute('download', `academix-div-${division.toLowerCase()}-timetable.ics`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    return;
+  }
+
+  const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', `academix-div-${division.toLowerCase()}-timetable.ics`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+
