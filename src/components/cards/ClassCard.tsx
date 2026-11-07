@@ -118,20 +118,20 @@ export const ClassCard: React.FC<ClassCardProps> = ({
         }
       }}
       whileHover={{ y: -1 }}
-      transition={{ type: 'spring', stiffness: 360, damping: 30, mass: 0.9 }}
-      className={`relative rounded-2xl p-4 sm:p-5 transition-all duration-150 border select-none touch-pan-y will-change-transform transform-gpu ${
+      transition={{ type: 'spring', stiffness: 380, damping: 32, mass: 0.85 }}
+      className={`relative rounded-[22px] p-4 sm:p-5 transition-all duration-150 select-none touch-pan-y will-change-transform transform-gpu ${
         isCancelled
-          ? 'bg-rose-50/40 dark:bg-rose-950/15 text-neutral-500 dark:text-neutral-400 border-rose-300/60 dark:border-rose-900/50 opacity-85'
+          ? 'bg-rose-50/40 dark:bg-rose-950/15 text-[#86868B] dark:text-[#98989D] border border-rose-300/60 dark:border-rose-900/50 opacity-85'
           : status === 'ongoing'
-          ? 'bg-neutral-950 text-white dark:bg-neutral-100 dark:text-neutral-950 border-neutral-900 dark:border-neutral-200 shadow-md ring-1 ring-emerald-500/30'
+          ? 'bg-[#1D1D1F] text-white dark:bg-[#F5F5F7] dark:text-[#1D1D1F] border border-black/80 dark:border-white/80 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.22)] ring-1 ring-emerald-500/30'
           : status === 'completed'
-          ? 'bg-neutral-50/70 dark:bg-neutral-900/40 text-neutral-500 dark:text-neutral-400 border-neutral-200/60 dark:border-neutral-800/60 opacity-85'
+          ? 'bg-white/60 dark:bg-[#1C1C1E]/55 text-[#86868B] dark:text-[#98989D] border border-black/[0.04] dark:border-white/[0.06] opacity-85'
           : isRescheduled
-          ? 'bg-amber-50/30 dark:bg-amber-950/15 text-neutral-900 dark:text-neutral-100 border-amber-300/60 dark:border-amber-800/50'
-          : 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 border-neutral-200/80 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700'
+          ? 'bg-amber-50/35 dark:bg-amber-950/15 text-[#1D1D1F] dark:text-[#F5F5F7] border border-amber-300/60 dark:border-amber-800/50 shadow-2xs'
+          : 'apple-card text-[#1D1D1F] dark:text-[#F5F5F7] hover:border-black/[0.12] dark:hover:border-white/[0.16]'
       }`}
     >
-      {/* Clean Unboxed Typographic Kicker (Zero-Pill Discipline) */}
+      {/* Clean Unboxed Typographic Kicker */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
         <div className="flex flex-wrap items-center gap-1.5 font-mono tabular-nums">
           <span
@@ -140,7 +140,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                 ? 'line-through text-rose-600/80 dark:text-rose-400/80 font-semibold'
                 : status === 'ongoing'
                 ? 'text-neutral-200 dark:text-neutral-800 font-bold'
-                : 'text-neutral-600 dark:text-neutral-300 font-semibold'
+                : 'text-[#86868B] dark:text-[#98989D] font-semibold'
             }
           >
             {session.startTime} – {session.endTime}
@@ -148,7 +148,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
 
           {session.sessionType && (
             <>
-              <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+              <span aria-hidden="true" className="text-black/20 dark:text-white/20">
                 ·
               </span>
               <span
@@ -157,7 +157,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                     ? 'text-amber-700 dark:text-amber-400 font-semibold'
                     : status === 'ongoing'
                     ? 'text-neutral-300 dark:text-neutral-700'
-                    : 'text-neutral-500 dark:text-neutral-400'
+                    : 'text-[#86868B] dark:text-[#98989D]'
                 }`}
               >
                 {session.sessionType}
@@ -167,7 +167,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
 
           {isCancelled ? (
             <>
-              <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+              <span aria-hidden="true" className="text-black/20 dark:text-white/20">
                 ·
               </span>
               <span className="font-sans font-bold text-rose-600 dark:text-rose-400">
@@ -176,7 +176,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
             </>
           ) : session.overrideStatus === 'rescheduled' ? (
             <>
-              <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+              <span aria-hidden="true" className="text-black/20 dark:text-white/20">
                 ·
               </span>
               <span className="font-sans font-bold text-amber-600 dark:text-amber-400">
@@ -185,7 +185,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
             </>
           ) : session.overrideStatus === 'room_changed' ? (
             <>
-              <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+              <span aria-hidden="true" className="text-black/20 dark:text-white/20">
                 ·
               </span>
               <span className="font-sans font-bold text-amber-600 dark:text-amber-400">
@@ -194,7 +194,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
             </>
           ) : session.overrideStatus === 'extra_class' ? (
             <>
-              <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+              <span aria-hidden="true" className="text-black/20 dark:text-white/20">
                 ·
               </span>
               <span className="font-sans font-bold text-emerald-600 dark:text-emerald-400">
@@ -203,10 +203,10 @@ export const ClassCard: React.FC<ClassCardProps> = ({
             </>
           ) : status === 'completed' ? (
             <>
-              <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+              <span aria-hidden="true" className="text-black/20 dark:text-white/20">
                 ·
               </span>
-              <span className="font-sans text-neutral-400 dark:text-neutral-500">
+              <span className="font-sans text-[#86868B] dark:text-[#98989D]">
                 Completed
               </span>
             </>
@@ -216,12 +216,12 @@ export const ClassCard: React.FC<ClassCardProps> = ({
         {/* Live Status or Starting Soon Countdown */}
         {isCancelled ? (
           <span className="text-[11px] font-mono font-bold text-rose-600 dark:text-rose-400">
-            NO LECTURE
+            Cancelled
           </span>
         ) : status === 'ongoing' ? (
           <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold tracking-wider text-emerald-400 dark:text-emerald-600">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 dark:bg-emerald-600 animate-ping" />
-            LIVE NOW
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 dark:bg-emerald-600" />
+            Live Now
           </span>
         ) : isStartingSoon ? (
           <span className="inline-flex items-center gap-1 text-[11px] font-mono tabular-nums font-semibold text-amber-600 dark:text-amber-400">
@@ -234,7 +234,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
       {/* Primary Subject Title */}
       <div>
         <h4
-          className={`text-base sm:text-lg font-bold tracking-tight leading-snug font-display ${
+          className={`text-base sm:text-[17px] font-bold tracking-[-0.022em] leading-snug font-display ${
             isCancelled ? 'line-through opacity-75' : ''
           }`}
         >
@@ -245,7 +245,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
             className={`text-xs font-mono mt-0.5 ${
               status === 'ongoing'
                 ? 'text-neutral-300 dark:text-neutral-700'
-                : 'text-neutral-500 dark:text-neutral-400'
+                : 'text-[#86868B] dark:text-[#98989D]'
             }`}
           >
             Code: {session.subject}
@@ -269,7 +269,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
         className={`flex flex-wrap items-center gap-y-1.5 gap-x-3 text-xs mt-3 pt-3 border-t ${
           status === 'ongoing' && !isCancelled
             ? 'border-neutral-800 dark:border-neutral-200/40 text-neutral-300 dark:text-neutral-700'
-            : 'border-neutral-100 dark:border-neutral-800/80 text-neutral-600 dark:text-neutral-400'
+            : 'border-black/[0.05] dark:border-white/[0.06] text-[#86868B] dark:text-[#98989D]'
         }`}
       >
         <div className="inline-flex items-center gap-1.5 truncate">
@@ -277,15 +277,15 @@ export const ClassCard: React.FC<ClassCardProps> = ({
           <span
             className={`font-semibold truncate ${
               status === 'ongoing' && !isCancelled
-                ? 'text-white dark:text-neutral-950'
-                : 'text-neutral-900 dark:text-neutral-100'
+                ? 'text-white dark:text-[#1D1D1F]'
+                : 'text-[#1D1D1F] dark:text-[#F5F5F7]'
             }`}
           >
             {activeClassroom}
           </span>
         </div>
 
-        <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+        <span aria-hidden="true" className="text-black/20 dark:text-white/20">
           ·
         </span>
 
@@ -310,7 +310,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
           className={`mt-3 pt-2.5 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
             status === 'ongoing'
               ? 'border-neutral-800 dark:border-neutral-200/40'
-              : 'border-neutral-100 dark:border-neutral-800/80'
+              : 'border-black/[0.05] dark:border-white/[0.06]'
           }`}
         >
           <div className="flex-1 min-w-0">
@@ -321,7 +321,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                     className={
                       status === 'ongoing'
                         ? 'text-neutral-300 dark:text-neutral-600'
-                        : 'text-neutral-500 dark:text-neutral-400'
+                        : 'text-[#86868B] dark:text-[#98989D]'
                     }
                   >
                     Attendance:{' '}
@@ -339,11 +339,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                     ({attendanceRecord.attendedClasses}/{attendanceRecord.totalClasses})
                   </span>
                   <span
-                    className={`text-[10px] ${
-                      status === 'ongoing'
-                        ? 'text-neutral-400 dark:text-neutral-500'
-                        : 'text-neutral-400 dark:text-neutral-500'
-                    }`}
+                    className="text-[10px] text-[#86868B] dark:text-[#98989D]"
                     title="NMIMS 80% mandatory minimum attendance threshold"
                   >
                     Min 80%
@@ -355,7 +351,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                   className={`relative h-1 w-full rounded-full overflow-hidden ${
                     status === 'ongoing'
                       ? 'bg-neutral-800 dark:bg-neutral-300'
-                      : 'bg-neutral-100 dark:bg-neutral-800'
+                      : 'bg-black/[0.06] dark:bg-white/[0.1]'
                   }`}
                 >
                   <div
@@ -372,7 +368,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                 </div>
               </div>
             ) : (
-              <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
+              <span className="text-[11px] text-[#86868B] dark:text-[#98989D]">
                 Log session attendance (or swipe card):
               </span>
             )}
@@ -409,7 +405,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                     e.stopPropagation();
                     handleUndo();
                   }}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white underline underline-offset-2 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium text-[#86868B] hover:text-[#1D1D1F] dark:text-[#98989D] dark:hover:text-white underline underline-offset-2 cursor-pointer"
                   title="Undo attendance mark for this session"
                 >
                   <RotateCcw className="w-3 h-3" />
@@ -426,7 +422,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                   handleMark('attended');
                 }}
                 title="Mark session as Attended (or swipe right on mobile)"
-                className="inline-flex items-center justify-center gap-1 px-3.5 py-1.5 min-h-[34px] rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-xs font-semibold transition-colors cursor-pointer active:scale-95"
+                className="inline-flex items-center justify-center gap-1 px-3.5 py-1.5 min-h-[34px] rounded-full bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-xs font-semibold transition-colors cursor-pointer active:scale-95 whitespace-nowrap"
               >
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>Attended</span>
@@ -439,7 +435,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                   handleMark('missed');
                 }}
                 title="Mark session as Missed (or swipe left on mobile)"
-                className="inline-flex items-center justify-center gap-1 px-3.5 py-1.5 min-h-[34px] rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/25 text-xs font-semibold transition-colors cursor-pointer active:scale-95"
+                className="inline-flex items-center justify-center gap-1 px-3.5 py-1.5 min-h-[34px] rounded-full bg-rose-500/12 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/20 text-xs font-semibold transition-colors cursor-pointer active:scale-95 whitespace-nowrap"
               >
                 <XCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                 <span>Missed</span>

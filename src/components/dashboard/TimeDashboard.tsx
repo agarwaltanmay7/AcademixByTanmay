@@ -197,26 +197,26 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
 
   const renderUpcomingExamsSection = () => (
     <section id="upcoming-exams-box" className="space-y-3.5 pt-2">
-      <div className="flex items-baseline justify-between border-b border-neutral-200/70 dark:border-neutral-800 pb-2.5">
+      <div className="flex items-baseline justify-between border-b border-black/[0.06] dark:border-white/[0.08] pb-2.5">
         <div>
-          <h3 className="text-base font-bold text-neutral-950 dark:text-neutral-50 font-display">
+          <h3 className="text-base font-bold text-[#1D1D1F] dark:text-[#F5F5F7] font-display">
             Upcoming Examinations
           </h3>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+          <p className="text-xs text-[#86868B] dark:text-[#98989D] mt-0.5">
             {sortedExams.length} scheduled · Official Term Exam Schedule
           </p>
         </div>
         <button
           type="button"
           onClick={() => onNavigateTab('exams')}
-          className="text-xs font-semibold text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white transition-colors cursor-pointer shrink-0 hover:underline"
+          className="text-xs font-semibold text-[#86868B] hover:text-[#1D1D1F] dark:text-[#98989D] dark:hover:text-white transition-colors cursor-pointer shrink-0 hover:underline"
         >
           All Exams →
         </button>
       </div>
 
       {sortedExams.length === 0 ? (
-        <div className="py-8 text-center text-xs text-neutral-500 dark:text-neutral-400 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 p-4">
+        <div className="py-8 text-center text-xs text-[#86868B] dark:text-[#98989D] apple-card rounded-[20px] p-4">
           No examinations currently scheduled.
         </div>
       ) : (
@@ -226,31 +226,31 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
             return (
               <div
                 key={exam.id}
-                className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 flex flex-col justify-between gap-2 shadow-2xs"
+                className="p-4 rounded-[20px] apple-card flex flex-col justify-between gap-2"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-[11px] font-mono tabular-nums text-amber-600 dark:text-amber-400 font-semibold">
                       {exam.date} · {exam.startTime} – {exam.endTime}
                     </div>
-                    <h4 className="text-sm font-bold text-neutral-950 dark:text-white font-display mt-0.5">
+                    <h4 className="text-sm font-bold text-[#1D1D1F] dark:text-white font-display mt-0.5">
                       {exam.subject}
                     </h4>
-                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
+                    <div className="text-[11px] text-[#86868B] dark:text-[#98989D] mt-0.5">
                       {exam.examName}
                     </div>
                   </div>
                   <span
-                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-md shrink-0 ${
+                    className={`text-[11px] font-semibold shrink-0 ${
                       isUpcoming
-                        ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                        : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500'
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-[#86868B] dark:text-[#98989D]'
                     }`}
                   >
                     {exam.date === dateString ? 'Today' : isUpcoming ? 'Upcoming' : 'Completed'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400 pt-2 border-t border-neutral-100 dark:border-neutral-800/80">
+                <div className="flex items-center justify-between gap-2 text-xs text-[#86868B] dark:text-[#98989D] pt-2 border-t border-black/[0.05] dark:border-white/[0.06]">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                     <span className="truncate">{exam.location}</span>
@@ -459,35 +459,35 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
+      transition={{ duration: 0.22 }}
       className="space-y-8 sm:space-y-10 pb-16"
     >
-      {/* 1. ASYMMETRIC BENTO HERO COMMAND HUB (7-Col Primary Lecture Anchor + 5-Col 2x2 Status Grid) */}
+      {/* 1. APPLE BENTO HERO COMMAND HUB (7-Col Primary Lecture Spotlight + 5-Col 2x2 Widget Grid) */}
       <section aria-label="Academic Command Hub" className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
         {/* LEFT 7 COLUMNS: Contextual Greeting + Dominant "Happening Now / Next Lecture" Spotlight */}
-        <div className="lg:col-span-7 bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-3xl p-5 sm:p-7 shadow-2xs flex flex-col justify-between gap-5">
+        <div className="lg:col-span-7 apple-card rounded-[26px] p-5 sm:p-7 flex flex-col justify-between gap-5">
           {/* Top Header Row: Institutional Kicker, Greeting & Study Drive */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div>
-              <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-neutral-500 dark:text-neutral-400 mb-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#86868B] dark:text-[#98989D] mb-1.5">
                 <span>{formattedDisplayDate}</span>
                 <span aria-hidden="true">·</span>
-                <span className="font-bold text-rose-700 dark:text-rose-400">
+                <span className="font-semibold text-rose-700 dark:text-rose-400">
                   Division {division}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span className="font-semibold text-neutral-700 dark:text-neutral-300">
+                <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                   {groupName}
                 </span>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-950 dark:text-white font-display">
+              <h1 className="text-2xl sm:text-[30px] font-bold tracking-[-0.03em] text-[#1D1D1F] dark:text-white font-display leading-tight">
                 {greeting}
               </h1>
 
-              <p className="mt-1 text-xs sm:text-sm text-neutral-600 dark:text-neutral-400">
+              <p className="mt-1 text-xs sm:text-sm text-[#86868B] dark:text-[#98989D]">
                 {getHeroSubtext()}
               </p>
             </div>
@@ -496,7 +496,7 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
               href={studyMaterialDriveUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="self-start inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200/80 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-xs font-semibold text-neutral-900 dark:text-neutral-100 border border-neutral-200/60 dark:border-neutral-700/60 transition-colors cursor-pointer shrink-0"
+              className="self-start inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F5F5F7] hover:bg-black/[0.06] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] border border-black/[0.06] dark:border-white/[0.08] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
             >
               <FolderGit2 className="w-3.5 h-3.5 text-rose-700 dark:text-rose-400 shrink-0" />
               <span>Study Drive ↗</span>
@@ -506,26 +506,26 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
           {/* Primary Spotlight: Happening Now / Up Next Lecture with 1-Tap Attendance */}
           {nextLecture ? (
             <div
-              className={`rounded-2xl p-4 sm:p-5 border transition-colors ${
+              className={`rounded-[20px] p-4 sm:p-5 border transition-colors ${
                 nextLectureStatus === 'ongoing'
-                  ? 'bg-neutral-950 text-white dark:bg-neutral-100 dark:text-neutral-950 border-neutral-900 dark:border-neutral-200 shadow-sm'
-                  : 'bg-[#F8F8F7] dark:bg-neutral-800/60 text-neutral-900 dark:text-neutral-100 border-neutral-200/90 dark:border-neutral-700/80'
+                  ? 'bg-[#1D1D1F] text-white dark:bg-[#F5F5F7] dark:text-[#1D1D1F] border-black/80 dark:border-white/80 shadow-sm'
+                  : 'bg-[#F5F5F7]/90 dark:bg-white/[0.05] text-[#1D1D1F] dark:text-[#F5F5F7] border-black/[0.05] dark:border-white/[0.08]'
               }`}
             >
               {/* Status & Time Kicker */}
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
                 <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
                   <span
-                    className={`inline-flex items-center gap-1.5 font-sans font-bold uppercase tracking-wider text-[11px] ${
+                    className={`inline-flex items-center gap-1.5 font-sans font-bold tracking-tight text-xs ${
                       nextLectureStatus === 'ongoing'
                         ? 'text-emerald-400 dark:text-emerald-600'
                         : nextLectureStatus === 'completed'
-                        ? 'text-neutral-500'
+                        ? 'text-[#86868B]'
                         : 'text-rose-700 dark:text-rose-400'
                     }`}
                   >
                     {nextLectureStatus === 'ongoing' && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 dark:bg-emerald-600 animate-ping" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 dark:bg-emerald-600" />
                     )}
                     <span>
                       {nextLectureStatus === 'ongoing'
@@ -555,7 +555,7 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                     className={`text-xs font-semibold hover:underline cursor-pointer ${
                       nextLectureStatus === 'ongoing'
                         ? 'text-neutral-300 dark:text-neutral-700'
-                        : 'text-neutral-600 dark:text-neutral-300'
+                        : 'text-[#86868B] dark:text-[#98989D]'
                     }`}
                   >
                     Full Schedule →
@@ -566,14 +566,14 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
               {/* Lecture Subject Title & Metadata */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="text-lg sm:text-xl font-extrabold tracking-tight font-display leading-snug truncate">
+                  <h2 className="text-lg sm:text-xl font-bold tracking-[-0.024em] font-display leading-snug truncate">
                     {nextLecture.fullSubjectName || nextLecture.subject}
                   </h2>
                   <div
                     className={`flex flex-wrap items-center gap-2 text-xs mt-1 ${
                       nextLectureStatus === 'ongoing'
                         ? 'text-neutral-300 dark:text-neutral-700'
-                        : 'text-neutral-600 dark:text-neutral-400'
+                        : 'text-[#86868B] dark:text-[#98989D]'
                     }`}
                   >
                     <span className="inline-flex items-center gap-1 font-semibold">
@@ -581,8 +581,8 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                       <span
                         className={
                           nextLectureStatus === 'ongoing'
-                            ? 'text-white dark:text-neutral-950'
-                            : 'text-neutral-900 dark:text-neutral-100'
+                            ? 'text-white dark:text-[#1D1D1F]'
+                            : 'text-[#1D1D1F] dark:text-[#F5F5F7]'
                         }
                       >
                         {nextLecture.classroom}
@@ -614,7 +614,7 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
 
                 {/* 1-Tap Hero Attendance Action */}
                 {onLogAttendance && !nextLecture.isPlacementActivity && (
-                  <div className="flex items-center gap-1.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-neutral-200/60 dark:border-neutral-700/60">
+                  <div className="flex items-center gap-1.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-black/[0.06] dark:border-white/[0.08]">
                     {heroLoggedStatus ? (
                       <div className="flex items-center gap-2">
                         <span
@@ -654,7 +654,7 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                         <button
                           type="button"
                           onClick={() => handleHeroMarkAttendance('attended')}
-                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-95"
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>Mark Attended</span>
@@ -662,10 +662,10 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                         <button
                           type="button"
                           onClick={() => handleHeroMarkAttendance('missed')}
-                          className={`inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer active:scale-95 ${
+                          className={`inline-flex items-center justify-center gap-1 px-3 py-2 rounded-full border text-xs font-semibold transition-all cursor-pointer active:scale-95 whitespace-nowrap ${
                             nextLectureStatus === 'ongoing'
                               ? 'border-neutral-700 dark:border-neutral-300 text-neutral-300 dark:text-neutral-700 hover:text-rose-400'
-                              : 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20'
+                              : 'border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20'
                           }`}
                         >
                           <XCircle className="w-3.5 h-3.5" />
@@ -679,8 +679,8 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
 
               {/* Visual Progress / Proximity Bar */}
               {nextLectureProgressPct > 0 && (
-                <div className="mt-3.5 pt-2.5 border-t border-neutral-200/50 dark:border-neutral-700/50">
-                  <div className="w-full h-1 rounded-full bg-neutral-200 dark:bg-neutral-700 overflow-hidden">
+                <div className="mt-3.5 pt-2.5 border-t border-black/[0.06] dark:border-white/[0.08]">
+                  <div className="w-full h-1 rounded-full bg-black/[0.08] dark:bg-white/[0.12] overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${
                         nextLectureStatus === 'ongoing' ? 'bg-emerald-500' : 'bg-amber-500'
@@ -692,16 +692,16 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
               )}
             </div>
           ) : (
-            <div className="rounded-2xl p-4 sm:p-5 bg-[#F8F8F7] dark:bg-neutral-800/50 border border-neutral-200/80 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="rounded-[20px] p-4 sm:p-5 bg-[#F5F5F7] dark:bg-white/[0.05] border border-black/[0.05] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-[14px] bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                   <Coffee className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-sm sm:text-base font-bold text-neutral-950 dark:text-white font-display">
+                  <h2 className="text-sm sm:text-base font-bold text-[#1D1D1F] dark:text-white font-display">
                     No lectures scheduled for Division {division} today
                   </h2>
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                  <p className="text-xs text-[#86868B] dark:text-[#98989D]">
                     Use Empty Rooms or Cross-Div Matcher to plan group case work.
                   </p>
                 </div>
@@ -717,16 +717,16 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
           )}
         </div>
 
-        {/* RIGHT 5 COLUMNS: Compact 2x2 Quick-Status Bento Grid */}
-        <div className="lg:col-span-5 grid grid-cols-2 gap-3 sm:gap-4">
+        {/* RIGHT 5 COLUMNS: Compact 2x2 Apple Bento Status Widgets */}
+        <div className="lg:col-span-5 grid grid-cols-2 gap-3.5 sm:gap-4">
           {/* BENTO TILE 1: Attendance Health (with 80% NMIMS Mandatory Threshold) */}
           <button
             type="button"
             onClick={() => onNavigateTab('attendance')}
-            className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700 rounded-2xl p-4 text-left flex flex-col justify-between transition-all cursor-pointer group shadow-2xs"
+            className="apple-card hover:border-black/[0.14] dark:hover:border-white/[0.18] rounded-[22px] p-4 sm:p-4.5 text-left flex flex-col justify-between transition-all cursor-pointer group"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+              <span className="text-[11px] font-semibold text-[#86868B] dark:text-[#98989D]">
                 Attendance Health
               </span>
               <Target
@@ -740,11 +740,11 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
 
             <div className="my-2">
               <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-neutral-950 dark:text-white">
+                <span className="text-2xl sm:text-3xl font-bold font-mono tabular-nums tracking-[-0.03em] text-[#1D1D1F] dark:text-white">
                   {overallAttendanceStats.percentage}%
                 </span>
                 <span
-                  className={`text-[10px] font-mono font-bold uppercase ${
+                  className={`text-[10px] font-mono font-bold ${
                     overallAttendanceStats.isSafe
                       ? 'text-emerald-600 dark:text-emerald-400'
                       : 'text-rose-600 dark:text-rose-400'
@@ -755,7 +755,7 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
               </div>
 
               {/* 4px Progress Bar with 80% Mandatory Threshold Marker */}
-              <div className="relative h-1.5 w-full bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden mt-2">
+              <div className="relative h-1.5 w-full bg-black/[0.06] dark:bg-white/[0.1] rounded-full overflow-hidden mt-2">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
                     overallAttendanceStats.isSafe ? 'bg-emerald-500' : 'bg-rose-500'
@@ -769,11 +769,11 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums">
+            <div className="flex items-center justify-between text-[11px] text-[#86868B] dark:text-[#98989D] font-mono tabular-nums">
               <span>
                 {overallAttendanceStats.totalAttended}/{overallAttendanceStats.totalConducted} classes
               </span>
-              <span className="font-sans font-semibold text-neutral-700 dark:text-neutral-300 group-hover:underline">
+              <span className="font-sans font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] group-hover:underline">
                 Tracker →
               </span>
             </div>
@@ -783,10 +783,10 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
           <button
             type="button"
             onClick={() => onNavigateTab('tasks')}
-            className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700 rounded-2xl p-4 text-left flex flex-col justify-between transition-all cursor-pointer group shadow-2xs"
+            className="apple-card hover:border-black/[0.14] dark:hover:border-white/[0.18] rounded-[22px] p-4 sm:p-4.5 text-left flex flex-col justify-between transition-all cursor-pointer group"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+              <span className="text-[11px] font-semibold text-[#86868B] dark:text-[#98989D]">
                 Tasks &amp; Pre-reads
               </span>
               <CheckCircle2 className="w-4 h-4 text-rose-700 dark:text-rose-400 shrink-0" />
@@ -794,15 +794,15 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
 
             <div className="my-2">
               <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-neutral-950 dark:text-white">
+                <span className="text-2xl sm:text-3xl font-bold font-mono tabular-nums tracking-[-0.03em] text-[#1D1D1F] dark:text-white">
                   {pendingTasksCount}
                 </span>
-                <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                <span className="text-xs font-medium text-[#86868B] dark:text-[#98989D]">
                   pending
                 </span>
               </div>
 
-              <div className="h-1.5 w-full bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden mt-2">
+              <div className="h-1.5 w-full bg-black/[0.06] dark:bg-white/[0.1] rounded-full overflow-hidden mt-2">
                 <div
                   className="h-full bg-rose-700 dark:bg-rose-400 rounded-full transition-all duration-300"
                   style={{ width: `${taskProgress.percentage}%` }}
@@ -810,11 +810,11 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums">
+            <div className="flex items-center justify-between text-[11px] text-[#86868B] dark:text-[#98989D] font-mono tabular-nums">
               <span>
                 {taskProgress.completed}/{taskProgress.total} done ({taskProgress.percentage}%)
               </span>
-              <span className="font-sans font-semibold text-neutral-700 dark:text-neutral-300 group-hover:underline">
+              <span className="font-sans font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] group-hover:underline">
                 Tasks →
               </span>
             </div>
@@ -824,10 +824,10 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
           <button
             type="button"
             onClick={() => onNavigateTab('timetable', 'rooms')}
-            className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 hover:border-emerald-500/50 rounded-2xl p-4 text-left flex flex-col justify-between transition-all cursor-pointer group shadow-2xs"
+            className="apple-card hover:border-emerald-500/40 rounded-[22px] p-4 sm:p-4.5 text-left flex flex-col justify-between transition-all cursor-pointer group"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+              <span className="text-[11px] font-semibold text-[#86868B] dark:text-[#98989D]">
                 Empty Rooms Now
               </span>
               <DoorOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -835,28 +835,17 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
 
             <div className="my-1.5">
               <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                <span className="text-2xl sm:text-3xl font-bold font-mono tabular-nums tracking-[-0.03em] text-emerald-600 dark:text-emerald-400">
                   {liveFreeRooms.length}
                 </span>
-                <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                <span className="text-xs font-medium text-[#86868B] dark:text-[#98989D]">
                   vacant now
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1 mt-1.5">
-                {liveFreeRooms.slice(0, 3).map((room) => (
-                  <span
-                    key={room.roomName}
-                    className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-mono text-[10px] font-bold"
-                  >
-                    {room.shortCode}
-                  </span>
-                ))}
-                {liveFreeRooms.length > 3 && (
-                  <span className="text-[10px] font-mono text-neutral-400">
-                    +{liveFreeRooms.length - 3}
-                  </span>
-                )}
+              <div className="text-[11px] font-mono text-[#86868B] dark:text-[#98989D] truncate mt-1.5">
+                {liveFreeRooms.slice(0, 3).map((r) => r.shortCode).join(' · ')}
+                {liveFreeRooms.length > 3 ? ` +${liveFreeRooms.length - 3}` : ''}
               </div>
             </div>
 
@@ -867,26 +856,26 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
           </button>
 
           {/* BENTO TILE 4: Cross-Div Free-Slot Matcher & Next Exam Countdown */}
-          <div className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl p-4 flex flex-col justify-between shadow-2xs">
+          <div className="apple-card rounded-[22px] p-4 sm:p-4.5 flex flex-col justify-between">
             {nextExam ? (
               <>
                 <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400 truncate">
+                  <span className="text-[11px] font-semibold text-[#86868B] dark:text-[#98989D] truncate">
                     Next Exam ({nextExam.daysAway === 0 ? 'Today' : nextExam.daysAway === 1 ? 'Tomorrow' : `${nextExam.daysAway}d`})
                   </span>
                   <Award className="w-4 h-4 text-amber-500 shrink-0" />
                 </div>
 
                 <div className="my-1.5 min-w-0">
-                  <div className="text-xs sm:text-sm font-bold text-neutral-950 dark:text-white font-display truncate">
+                  <div className="text-xs sm:text-sm font-bold text-[#1D1D1F] dark:text-white font-display truncate">
                     {nextExam.subject}
                   </div>
-                  <div className="text-[10px] font-mono tabular-nums text-neutral-500 dark:text-neutral-400 truncate mt-0.5">
+                  <div className="text-[10px] font-mono tabular-nums text-[#86868B] dark:text-[#98989D] truncate mt-0.5">
                     {nextExam.date} · {nextExam.startTime}
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-neutral-100 dark:border-neutral-800">
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-black/[0.05] dark:border-white/[0.06]">
                   <button
                     type="button"
                     onClick={() => onNavigateTab('group', 'matcher')}
@@ -898,7 +887,7 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigateTab('exams')}
-                    className="text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white cursor-pointer shrink-0"
+                    className="text-[11px] font-semibold text-[#86868B] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white cursor-pointer shrink-0"
                   >
                     Exams →
                   </button>
@@ -911,16 +900,16 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
                 className="h-full text-left flex flex-col justify-between cursor-pointer group"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+                  <span className="text-[11px] font-semibold text-[#86868B] dark:text-[#98989D]">
                     Team Collaboration
                   </span>
                   <Users className="w-4 h-4 text-rose-700 dark:text-rose-400 shrink-0" />
                 </div>
                 <div className="my-1.5">
-                  <div className="text-sm font-bold text-neutral-950 dark:text-white font-display">
+                  <div className="text-sm font-bold text-[#1D1D1F] dark:text-white font-display">
                     Cross-Div Slot Matcher
                   </div>
-                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 line-clamp-2">
+                  <p className="text-[11px] text-[#86868B] dark:text-[#98989D] mt-0.5 line-clamp-2">
                     Find common free hours across Div A–E
                   </p>
                 </div>
@@ -1494,17 +1483,17 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
       </div>
 
       {/* 4. 24x7 CAMPUS SOS & EMERGENCY DIRECT DIAL BAR */}
-      <section className="bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-900/50 rounded-2xl p-4 sm:p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 mb-3.5 border-b border-rose-200/60 dark:border-rose-900/40">
+      <section className="apple-card border-rose-500/20 dark:border-rose-500/25 rounded-[24px] p-4 sm:p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 mb-3.5 border-b border-black/[0.06] dark:border-white/[0.08]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
-              <Siren className="w-4 h-4 animate-pulse" />
+            <div className="w-8 h-8 rounded-[12px] bg-rose-600 text-white flex items-center justify-center shrink-0">
+              <Siren className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-rose-950 dark:text-rose-100 font-display">
+              <h3 className="text-sm font-bold text-[#1D1D1F] dark:text-white font-display">
                 24x7 Campus SOS &amp; Emergency Direct Dial
               </h3>
-              <p className="text-[11px] sm:text-xs text-rose-700/80 dark:text-rose-300/80">
+              <p className="text-[11px] sm:text-xs text-[#86868B] dark:text-[#98989D]">
                 Tap any number below to place an immediate direct phone call
               </p>
             </div>
@@ -1514,7 +1503,7 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
             <button
               type="button"
               onClick={onOpenSos}
-              className="w-full sm:w-auto min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer transition-colors shrink-0 active:scale-97"
+              className="w-full sm:w-auto min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 sm:py-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer transition-colors shrink-0 active:scale-97"
             >
               <Phone className="w-3.5 h-3.5" />
               <span>All Emergency &amp; Warden Numbers</span>
@@ -1525,10 +1514,10 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5 text-xs">
           <a
             href="tel:8790656478"
-            className="p-2.5 sm:p-3 rounded-xl bg-white dark:bg-neutral-900 border border-rose-200/60 dark:border-rose-900/40 hover:border-rose-400 flex items-center justify-between gap-1.5 transition-colors active:scale-98"
+            className="p-2.5 sm:p-3 rounded-[16px] bg-[#F5F5F7] dark:bg-white/[0.05] border border-black/[0.05] dark:border-white/[0.08] hover:border-rose-400 flex items-center justify-between gap-1.5 transition-colors active:scale-98"
           >
             <div className="min-w-0">
-              <div className="font-bold text-neutral-900 dark:text-white truncate text-[11px] sm:text-xs">
+              <div className="font-bold text-[#1D1D1F] dark:text-white truncate text-[11px] sm:text-xs">
                 Campus Ambulance
               </div>
               <div className="font-mono tabular-nums text-rose-600 dark:text-rose-400 font-semibold mt-0.5 text-[11px] sm:text-xs">
@@ -1540,10 +1529,10 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
 
           <a
             href="tel:9963756049"
-            className="p-2.5 sm:p-3 rounded-xl bg-white dark:bg-neutral-900 border border-rose-200/60 dark:border-rose-900/40 hover:border-rose-400 flex items-center justify-between gap-1.5 transition-colors active:scale-98"
+            className="p-2.5 sm:p-3 rounded-[16px] bg-[#F5F5F7] dark:bg-white/[0.05] border border-black/[0.05] dark:border-white/[0.08] hover:border-rose-400 flex items-center justify-between gap-1.5 transition-colors active:scale-98"
           >
             <div className="min-w-0">
-              <div className="font-bold text-neutral-900 dark:text-white truncate text-[11px] sm:text-xs">
+              <div className="font-bold text-[#1D1D1F] dark:text-white truncate text-[11px] sm:text-xs">
                 Health Center
               </div>
               <div className="font-mono tabular-nums text-rose-600 dark:text-rose-400 font-semibold mt-0.5 text-[11px] sm:text-xs">
@@ -1555,10 +1544,10 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
 
           <a
             href="tel:7347546314"
-            className="p-2.5 sm:p-3 rounded-xl bg-white dark:bg-neutral-900 border border-rose-200/60 dark:border-rose-900/40 hover:border-rose-400 flex items-center justify-between gap-1.5 transition-colors active:scale-98"
+            className="p-2.5 sm:p-3 rounded-[16px] bg-[#F5F5F7] dark:bg-white/[0.05] border border-black/[0.05] dark:border-white/[0.08] hover:border-rose-400 flex items-center justify-between gap-1.5 transition-colors active:scale-98"
           >
             <div className="min-w-0">
-              <div className="font-bold text-neutral-900 dark:text-white truncate text-[11px] sm:text-xs">
+              <div className="font-bold text-[#1D1D1F] dark:text-white truncate text-[11px] sm:text-xs">
                 Security Gate 1
               </div>
               <div className="font-mono tabular-nums text-rose-600 dark:text-rose-400 font-semibold mt-0.5 text-[11px] sm:text-xs">
@@ -1570,10 +1559,10 @@ export const TimeDashboard: React.FC<TimeDashboardProps> = ({
 
           <a
             href="tel:7980692214"
-            className="p-2.5 sm:p-3 rounded-xl bg-white dark:bg-neutral-900 border border-rose-200/60 dark:border-rose-900/40 hover:border-rose-400 flex items-center justify-between gap-1.5 transition-colors active:scale-98"
+            className="p-2.5 sm:p-3 rounded-[16px] bg-[#F5F5F7] dark:bg-white/[0.05] border border-black/[0.05] dark:border-white/[0.08] hover:border-rose-400 flex items-center justify-between gap-1.5 transition-colors active:scale-98"
           >
             <div className="min-w-0">
-              <div className="font-bold text-neutral-900 dark:text-white truncate text-[11px] sm:text-xs">
+              <div className="font-bold text-[#1D1D1F] dark:text-white truncate text-[11px] sm:text-xs">
                 Admin Officer
               </div>
               <div className="font-mono tabular-nums text-rose-600 dark:text-rose-400 font-semibold mt-0.5 text-[11px] sm:text-xs">

@@ -814,7 +814,7 @@ export default function App() {
   const pendingTasksCount = tasks.filter((t) => t.status !== 'Completed').length;
 
   return (
-    <div className="min-h-screen bg-[#F8F8F7] dark:bg-[#09090B] text-neutral-900 dark:text-neutral-100 flex flex-col font-sans transition-colors duration-200">
+    <div className="min-h-screen bg-[#F5F5F7] dark:bg-black text-[#1D1D1F] dark:text-[#F5F5F7] flex flex-col font-sans transition-colors duration-200">
       {/* Apple-style sticky top header */}
       <Header
         currentDateFormatted={dateTime.formattedDisplayDate}
@@ -852,14 +852,14 @@ export default function App() {
       />
 
       {/* Main Viewport Frame (Responsive: Mobile to Desktop 1440px) */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3.5 sm:py-8 pb-8 md:pb-12 pl-safe pr-safe">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-8 pb-10 md:pb-14 pl-safe pr-safe">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, x: navDirection > 0 ? 16 : -16, y: 0 }}
+            initial={{ opacity: 0, x: navDirection > 0 ? 12 : -12, y: 0 }}
             animate={{ opacity: 1, x: 0, y: 0 }}
-            exit={{ opacity: 0, x: navDirection > 0 ? -16 : 16, y: 0 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 30, mass: 0.8 }}
+            exit={{ opacity: 0, x: navDirection > 0 ? -12 : 12, y: 0 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 34, mass: 0.75 }}
             className="will-change-transform"
           >
             {/* TAB 1: DYNAMIC TODAY DASHBOARD */}
@@ -1022,7 +1022,7 @@ export default function App() {
       </main>
 
       {/* Bottom Footer with Made by Tanmay Agarwal (Div E) & Support AcademiX */}
-      <footer className="w-full border-t border-neutral-200/40 dark:border-neutral-800/40 bg-white/50 dark:bg-neutral-950/50 backdrop-blur-xl py-4 text-xs text-neutral-500 dark:text-neutral-400 mb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:mb-0">
+      <footer className="w-full border-t border-black/[0.06] dark:border-white/[0.08] bg-white/70 dark:bg-[#1C1C1E]/75 apple-glass py-4 text-xs text-[#86868B] dark:text-[#98989D] mb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:mb-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left pl-safe pr-safe">
           <div className="flex flex-col sm:flex-row items-center gap-2">
             <div className="flex items-center gap-2">
@@ -1031,7 +1031,7 @@ export default function App() {
                 href="https://www.linkedin.com/in/agarwaltanmay7"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-semibold text-neutral-900 dark:text-neutral-100 hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2 transition-colors cursor-pointer"
+                className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:text-rose-700 dark:hover:text-rose-400 underline underline-offset-2 transition-colors cursor-pointer"
                 title="Connect with Tanmay Agarwal on LinkedIn"
               >
                 Made by Tanmay Agarwal (Div E) ↗
@@ -1044,14 +1044,14 @@ export default function App() {
           <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
             <button
               onClick={() => setIsAndroidModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 font-semibold transition-all cursor-pointer shadow-2xs hover:scale-102 active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-500/25 font-semibold transition-all cursor-pointer active:scale-95"
             >
               <Smartphone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Android App / APK</span>
             </button>
             <button
               onClick={() => setIsFuelModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30 font-semibold transition-all cursor-pointer shadow-2xs hover:scale-102 active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/25 font-semibold transition-all cursor-pointer active:scale-95"
             >
               <Coffee className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               <span>Support AcademiX</span>
@@ -1063,17 +1063,17 @@ export default function App() {
             <span>·</span>
             <button
               onClick={() => setIsSettingsOpen(true)}
-              className="hover:text-neutral-950 dark:hover:text-white transition-colors cursor-pointer"
+              className="hover:text-[#1D1D1F] dark:hover:text-white transition-colors cursor-pointer font-medium"
             >
               Settings
             </button>
             <span>·</span>
             <button
               onClick={() => setIsAdminOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 border border-neutral-200/60 dark:border-neutral-700/60 font-semibold transition-colors cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[#1D1D1F] dark:text-[#F5F5F7] bg-black/[0.04] hover:bg-black/[0.08] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] border border-black/[0.06] dark:border-white/[0.08] font-semibold transition-colors cursor-pointer"
               title="College Administration Data Manager"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-neutral-500" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#86868B] dark:text-[#98989D]" />
               <span>Admin Login</span>
             </button>
           </div>

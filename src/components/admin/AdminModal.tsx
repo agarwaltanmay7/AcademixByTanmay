@@ -61,6 +61,7 @@ import {
   listUserSpreadsheets,
   GoogleDriveSpreadsheet
 } from '../../services/googleWorkspaceService';
+import { EnterpriseSuitePanel } from './EnterpriseSuitePanel';
 
 interface AdminModalProps {
   isOpen: boolean;
@@ -130,7 +131,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
   const [classFormError, setClassFormError] = useState<string>('');
   const [isClassSubmitting, setIsClassSubmitting] = useState<boolean>(false);
   const [timetableFilterDiv, setTimetableFilterDiv] = useState<Division | 'ALL'>('ALL');
-  const [adminRoleScope, setAdminRoleScope] = useState<'super_admin' | 'class_rep' | 'mess_committee'>('super_admin');
+  const [adminRoleScope, setAdminRoleScope] = useState<'super_admin' | 'faculty_dean' | 'class_rep' | 'mess_committee'>('super_admin');
 
   // Holiday Form State
   const [isAddingHoliday, setIsAddingHoliday] = useState<boolean>(false);
@@ -199,8 +200,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
   const [isGroupSubmitting, setIsGroupSubmitting] = useState<boolean>(false);
 
   const [activeAdminTab, setActiveAdminTab] = useState<
-    'menus' | 'timetable' | 'groups' | 'clubs' | 'placements' | 'exams' | 'holidays' | 'contacts' | 'config' | 'security' | 'roster'
-  >('menus');
+    'enterprise' | 'menus' | 'timetable' | 'groups' | 'clubs' | 'placements' | 'exams' | 'holidays' | 'contacts' | 'config' | 'security' | 'roster'
+  >('enterprise');
 
   // NMIMS Roster Management State
   const [rosterSearch, setRosterSearch] = useState<string>('');
@@ -335,6 +336,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
 
     if (cleanPin === stored) {
       setAdminRoleScope('super_admin');
+      setActiveAdminTab('enterprise');
+      setIsAuthenticated(true);
+      setPinError('');
+    } else if (cleanPin.toLowerCase() === 'faculty123') {
+      setAdminRoleScope('faculty_dean');
+      setActiveAdminTab('enterprise');
       setIsAuthenticated(true);
       setPinError('');
     } else if (cleanPin.toLowerCase() === 'cr123') {
@@ -348,7 +355,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
       setIsAuthenticated(true);
       setPinError('');
     } else {
-      setPinError('Incorrect password. Use Master Admin password, "cr123" (Class Rep), or "mess123" (Mess Committee).');
+      setPinError('Incorrect password. Use Master Admin password, "faculty123" (Faculty/Dean), "cr123" (CR), or "mess123" (Mess).');
     }
   };
 
@@ -2108,24 +2115,27 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                   </motion.div>
                 )}
 
-                {/* Role-Based Admin Scope Switcher (Super Admin / Class Rep CR / Mess Committee) */}
+                {/* Role-Based Admin Scope Switcher (Super Admin / Faculty & Dean / Class Rep CR / Mess Committee) */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 text-xs">
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-neutral-500 dark:text-neutral-400">
-                      Committee Role View:
+                      Governance Role View:
                     </span>
                     <span className="text-[11px] text-neutral-600 dark:text-neutral-300">
                       {adminRoleScope === 'super_admin'
-                        ? 'Full Campus Administration'
+                        ? 'Full Campus Administration & Enterprise Suite'
+                        : adminRoleScope === 'faculty_dean'
+                        ? 'Dean / Chairperson & Faculty SAP Governance'
                         : adminRoleScope === 'class_rep'
                         ? 'Class Representative (Timetable, Groups, Exams)'
                         : 'Mess Committee (Dining Hall Menus)'}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1">
                     {(
                       [
                         { id: 'super_admin', label: 'Super Admin' },
+                        { id: 'faculty_dean', label: 'Faculty / Dean' },
                         { id: 'class_rep', label: 'Class Rep (CR)' },
                         { id: 'mess_committee', label: 'Mess Committee' }
                       ] as const
@@ -2135,7 +2145,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                         type="button"
                         onClick={() => {
                           setAdminRoleScope(role.id);
-                          if (role.id === 'class_rep' && !['timetable', 'groups', 'exams', 'holidays'].includes(activeAdminTab)) {
+                          if (role.id === 'faculty_dean') {
+                            setActiveAdminTab('enterprise');
+                          } else if (role.id === 'class_rep' && !['timetable', 'groups', 'exams', 'holidays'].includes(activeAdminTab)) {
                             setActiveAdminTab('timetable');
                           } else if (role.id === 'mess_committee') {
                             setActiveAdminTab('menus');
@@ -2155,15 +2167,16 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
 
                 <div className="flex space-x-1 overflow-x-auto no-scrollbar pb-2 border-b border-neutral-100 dark:border-neutral-800">
                   {[
+                    { id: 'enterprise', label: 'SVKM Enterprise & SAP Suite', icon: Building, roles: ['super_admin', 'faculty_dean'] },
                     { id: 'menus', label: 'Dining Menus', icon: Utensils, roles: ['super_admin', 'mess_committee'] },
-                    { id: 'timetable', label: 'Division Timetables', icon: Calendar, roles: ['super_admin', 'class_rep'] },
-                    { id: 'groups', label: 'Student Groups', icon: Users, roles: ['super_admin', 'class_rep'] },
+                    { id: 'timetable', label: 'Division Timetables', icon: Calendar, roles: ['super_admin', 'faculty_dean', 'class_rep'] },
+                    { id: 'groups', label: 'Student Groups', icon: Users, roles: ['super_admin', 'faculty_dean', 'class_rep'] },
                     { id: 'clubs', label: 'Clubs & Events', icon: Sparkles, roles: ['super_admin'] },
-                    { id: 'placements', label: 'SIP & Placements', icon: Briefcase, roles: ['super_admin'] },
-                    { id: 'exams', label: 'Examinations', icon: Award, roles: ['super_admin', 'class_rep'] },
-                    { id: 'holidays', label: 'Holiday Calendar', icon: Calendar, roles: ['super_admin', 'class_rep'] },
+                    { id: 'placements', label: 'SIP & Placements', icon: Briefcase, roles: ['super_admin', 'faculty_dean'] },
+                    { id: 'exams', label: 'Examinations', icon: Award, roles: ['super_admin', 'faculty_dean', 'class_rep'] },
+                    { id: 'holidays', label: 'Holiday Calendar', icon: Calendar, roles: ['super_admin', 'faculty_dean', 'class_rep'] },
                     { id: 'contacts', label: 'Important Contacts', icon: Phone, roles: ['super_admin'] },
-                    { id: 'roster', label: 'NMIMS Access Roster', icon: ShieldCheck, roles: ['super_admin'] },
+                    { id: 'roster', label: 'NMIMS Access Roster', icon: ShieldCheck, roles: ['super_admin', 'faculty_dean'] },
                     { id: 'config', label: 'Portal & Cloud Sync', icon: Link, roles: ['super_admin'] },
                     { id: 'security', label: 'Admin Password', icon: KeyRound, roles: ['super_admin'] }
                   ]
@@ -2188,6 +2201,14 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
                       );
                     })}
                 </div>
+
+                {/* SVKM ENTERPRISE & SAP SUITE */}
+                {activeAdminTab === 'enterprise' && (
+                  <EnterpriseSuitePanel
+                    sharedData={sharedData}
+                    onNotify={notifySave}
+                  />
+                )}
 
                 {/* MENUS */}
                 {activeAdminTab === 'menus' && (

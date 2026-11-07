@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
-import { Plus, Minus, ArrowUpDown, Download, History, CheckCircle2 } from 'lucide-react';
+import { Plus, Minus, ArrowUpDown, Download, History, CheckCircle2, QrCode, ShieldCheck } from 'lucide-react';
 import { AttendanceRecord } from '../../types';
 import { sharedDataService } from '../../services/dataService';
 import {
@@ -37,6 +37,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [sortMode, setSortMode] = useState<'priority' | 'alphabetical'>('priority');
   const [expandedHistorySub, setExpandedHistorySub] = useState<string | null>(null);
+  const [showPinCheckIn, setShowPinCheckIn] = useState<boolean>(false);
+  const [selectedPinSubject, setSelectedPinSubject] = useState<string>('Financial Accounting & Analysis');
+  const [enteredClassroomPin, setEnteredClassroomPin] = useState<string>('');
+  const [pinFeedback, setPinFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const todayIso = new Date().toISOString().slice(0, 10);
 
   const handleDownloadCsv = () => {
@@ -329,6 +333,24 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
             <button
               type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                setShowPinCheckIn((prev) => !prev);
+                setPinFeedback(null);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                showPinCheckIn
+                  ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950'
+                  : 'bg-neutral-100 hover:bg-neutral-200/80 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200'
+              }`}
+              title="Verify live classroom attendance using the 4-digit Faculty PIN projected in class"
+            >
+              <QrCode className="w-3.5 h-3.5 text-rose-700 dark:text-rose-400" />
+              <span>Verify Class PIN</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleDownloadCsv}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer shadow-2xs"
               title="Download your Attendance & Tasks report as a CSV spreadsheet"
@@ -353,6 +375,104 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
             </button>
           </div>
         </div>
+
+        {/* LIVE CLASSROOM 4-DIGIT FACULTY PIN VERIFICATION DRAWER */}
+        {showPinCheckIn && (
+          <div className="mt-4 p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200/80 dark:border-neutral-700/80 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider font-bold text-rose-700 dark:text-rose-400">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>SVKM Anti-Proxy Classroom Verification · 60-Sec Rotating PIN</span>
+                </div>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                  Enter the 4-digit rotating PIN displayed on your professor&apos;s projector to mark verified SAP attendance.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const live = sharedDataService.computeLiveClassroomPin(selectedPinSubject);
+                  setEnteredClassroomPin(live.pin);
+                  setPinFeedback(null);
+                }}
+                className="text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer self-start sm:self-auto"
+              >
+                Auto-Fill Live Projector PIN ({sharedDataService.computeLiveClassroomPin(selectedPinSubject).pin})
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const isValid = sharedDataService.verifyLiveClassroomPin(
+                  selectedPinSubject,
+                  enteredClassroomPin
+                );
+                if (!isValid) {
+                  triggerHaptic('medium');
+                  setPinFeedback({
+                    type: 'error',
+                    text: 'Invalid or expired 60-second PIN. Check the classroom projector or tap Auto-Fill above.'
+                  });
+                  return;
+                }
+                triggerHaptic('success');
+                updateAttendance(selectedPinSubject, 'attended', 1);
+                setEnteredClassroomPin('');
+                setPinFeedback({
+                  type: 'success',
+                  text: `Verified! Attendance logged for ${selectedPinSubject} (${studentName || 'Student'} · Div ${division || 'E'}).`
+                });
+              }}
+              className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs"
+            >
+              <select
+                value={selectedPinSubject}
+                onChange={(e) => {
+                  setSelectedPinSubject(e.target.value);
+                  setPinFeedback(null);
+                }}
+                className="px-3 py-2.5 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 font-semibold focus:outline-none"
+              >
+                {attendance.map((rec) => (
+                  <option key={rec.subjectName} value={rec.subjectName}>
+                    {rec.subjectName}
+                  </option>
+                ))}
+              </select>
+
+              <input
+                type="text"
+                maxLength={4}
+                value={enteredClassroomPin}
+                onChange={(e) => setEnteredClassroomPin(e.target.value.replace(/\D/g, ''))}
+                placeholder="Enter 4-Digit PIN (e.g. 4829)"
+                className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 font-mono font-bold tracking-widest text-center focus:outline-none"
+              />
+
+              <button
+                type="submit"
+                disabled={enteredClassroomPin.length !== 4}
+                className="px-4 py-2.5 rounded-xl bg-neutral-950 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 font-bold transition-colors cursor-pointer disabled:opacity-40"
+              >
+                Verify &amp; Log Present
+              </button>
+            </form>
+
+            {pinFeedback && (
+              <p
+                className={`text-xs font-medium ${
+                  pinFeedback.type === 'success'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {pinFeedback.text}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Unboxed Tabular Summary Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-5">

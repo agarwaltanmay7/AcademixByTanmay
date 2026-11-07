@@ -51,7 +51,6 @@ export const Header: React.FC<HeaderProps> = ({
   activePeriod,
   simulatedTimePeriod,
   autoRefreshEnabled = true,
-  autoRefreshInterval = 60,
   isRefreshing = false,
   lastRefreshedAt = 'Just now',
   classNotificationsEnabled = true,
@@ -69,7 +68,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
+      setIsScrolled(window.scrollY > 16);
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
@@ -107,30 +106,30 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full transition-all duration-300 pt-safe backdrop-blur-2xl bg-[#F8F8F7]/90 dark:bg-[#09090B]/90 border-b border-neutral-200/70 dark:border-neutral-800/70 ${
+      className={`sticky top-0 z-40 w-full transition-all duration-300 pt-safe apple-glass bg-[#F5F5F7]/82 dark:bg-black/78 border-b border-black/[0.06] dark:border-white/[0.08] ${
         isScrolled
-          ? 'shadow-2xs'
-          : 'sm:backdrop-blur-none sm:bg-transparent sm:border-transparent sm:shadow-none'
+          ? 'shadow-[0_1px_12px_rgba(0,0,0,0.03)]'
+          : 'sm:bg-[#F5F5F7]/75 sm:dark:bg-black/70'
       }`}
     >
       <div
-        className={`max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 pl-safe pr-safe h-14 transition-all duration-300 ${
-          isScrolled ? 'sm:h-14 sm:py-2' : 'sm:h-20 sm:py-4'
+        className={`max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 pl-safe pr-safe h-14 transition-all duration-300 ${
+          isScrolled ? 'sm:h-14 sm:py-2' : 'sm:h-18 sm:py-3.5'
         }`}
       >
         {/* Zone 1: NMIMS Crest, Brand title & student division/group */}
-        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 shrink">
           <NmimsLogo
             className={`w-8 h-8 transition-all duration-300 ${
-              isScrolled ? 'sm:w-9 sm:h-9' : 'sm:w-11 sm:h-11'
+              isScrolled ? 'sm:w-8.5 sm:h-8.5' : 'sm:w-10 sm:h-10'
             }`}
           />
 
           <button
             onClick={onOpenSettings}
             title="Open Student Profile & Settings"
-            className={`hidden sm:flex rounded-xl bg-rose-700 dark:bg-rose-500 text-white items-center justify-center font-bold text-xs shrink-0 cursor-pointer shadow-2xs hover:bg-rose-800 dark:hover:bg-rose-400 active:scale-95 transition-all duration-300 ${
-              isScrolled ? 'w-9 h-9 opacity-95' : 'w-10 h-10 opacity-100'
+            className={`hidden sm:flex rounded-[13px] bg-gradient-to-b from-rose-600 to-rose-700 dark:from-rose-500 dark:to-rose-600 text-white items-center justify-center font-bold text-xs shrink-0 cursor-pointer shadow-[0_2px_8px_rgba(190,18,60,0.28)] hover:brightness-105 active:scale-95 transition-all duration-300 ${
+              isScrolled ? 'w-8.5 h-8.5 opacity-95' : 'w-9.5 h-9.5 opacity-100'
             }`}
           >
             {studentInitials}
@@ -139,16 +138,16 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex flex-col min-w-0 justify-center">
             <div className="flex items-baseline gap-2">
               <span
-                className={`font-extrabold tracking-tight text-neutral-950 dark:text-neutral-50 font-display leading-none transition-all duration-300 text-base ${
-                  isScrolled ? 'sm:text-xl' : 'sm:text-2xl'
+                className={`font-bold tracking-[-0.028em] text-[#1D1D1F] dark:text-[#F5F5F7] font-display leading-none transition-all duration-300 text-base ${
+                  isScrolled ? 'sm:text-lg' : 'sm:text-[21px]'
                 }`}
               >
                 AcadeMIX
               </span>
               <span
-                className={`hidden sm:inline-block font-medium text-neutral-500 dark:text-neutral-400 transition-all duration-300 ${
+                className={`hidden sm:inline-block font-medium text-[#86868B] dark:text-[#98989D] transition-all duration-300 ${
                   isScrolled
-                    ? 'text-[10px] opacity-0 -translate-y-2 absolute'
+                    ? 'text-[10px] opacity-0 -translate-y-2 absolute pointer-events-none'
                     : 'text-xs opacity-100 translate-y-0 relative'
                 }`}
               >
@@ -165,14 +164,14 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 onClick={onOpenSettings}
                 title="Click to view or switch your Division, Group, or Student Name"
-                className={`text-[11px] sm:text-xs font-medium text-neutral-500 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white truncate flex items-center gap-1 transition-all duration-300 cursor-pointer text-left mt-0.5 ${
+                className={`text-[11px] sm:text-xs font-medium text-[#86868B] hover:text-[#1D1D1F] dark:text-[#98989D] dark:hover:text-white truncate flex items-center gap-1 transition-all duration-300 cursor-pointer text-left mt-0.5 ${
                   isScrolled ? 'sm:h-0 sm:opacity-0 sm:overflow-hidden sm:mt-0' : 'sm:h-auto sm:opacity-100'
                 }`}
               >
-                <span className="truncate font-semibold text-neutral-700 dark:text-neutral-300">
+                <span className="truncate font-semibold text-[#1D1D1F]/80 dark:text-[#F5F5F7]/85">
                   Div {division} · {group}
                 </span>
-                <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+                <span aria-hidden="true" className="text-black/20 dark:text-white/20">
                   ·
                 </span>
                 <span className="text-[10px] sm:text-[11px] text-rose-700 dark:text-rose-400 hover:underline underline-offset-2 shrink-0 font-semibold">
@@ -183,45 +182,44 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Zone 2: Middle contextual time & live status (Desktop only - Unboxed Typography) */}
+        {/* Zone 2: Middle contextual time & live status (Desktop only - Unboxed Apple Status Typography) */}
         <div
-          className={`hidden md:flex items-center gap-2.5 text-xs text-neutral-500 dark:text-neutral-400 transition-opacity duration-300 ${
-            isScrolled ? 'opacity-80' : 'opacity-100'
+          className={`hidden md:flex items-center gap-2 text-xs text-[#86868B] dark:text-[#98989D] transition-opacity duration-300 ${
+            isScrolled ? 'opacity-90' : 'opacity-100'
           }`}
         >
-          <span className="font-medium text-neutral-800 dark:text-neutral-200">
+          <span className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
             {currentDateFormatted}
           </span>
-          <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+          <span aria-hidden="true" className="text-black/20 dark:text-white/20">
             ·
           </span>
-          <span className="tabular-nums font-mono font-medium text-neutral-800 dark:text-neutral-200">
+          <span className="tabular-nums font-mono font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
             {currentTimeString} IST
           </span>
-          <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
+          <span aria-hidden="true" className="text-black/20 dark:text-white/20">
             ·
           </span>
-          <span className="inline-flex items-center gap-1.5 font-medium text-neutral-600 dark:text-neutral-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            <span>{periodLabels[activePeriod]}</span>
+          <span className="font-medium text-[#86868B] dark:text-[#98989D]">
+            {periodLabels[activePeriod]}
           </span>
         </div>
 
-        {/* Zone 3: Streamlined Top Bar Actions (Max 3 clean controls + Consolidated Quick Menu) */}
+        {/* Zone 3: Streamlined Top Bar Actions (Apple Pill Controls + Control Center Popover) */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0" ref={menuRef}>
           {/* Android App Install / APK Hub Button */}
           {onOpenAndroidApp && (
             <PWAInstallButton onOpenModal={onOpenAndroidApp} compact />
           )}
 
-          {/* 1-Tap SOS Emergency Trigger (Subtle rose-tinted pill so solid red is reserved for emergency modals) */}
+          {/* 1-Tap SOS Emergency Trigger */}
           {onOpenSos && (
             <button
               type="button"
               onClick={onOpenSos}
               title="24x7 Campus SOS & Emergency Direct Dial"
               aria-label="SOS Emergency"
-              className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-500/25 text-xs font-bold transition-all cursor-pointer active:scale-95"
+              className="inline-flex items-center justify-center gap-1.5 px-3 h-8.5 rounded-full bg-rose-500/10 hover:bg-rose-500/18 text-rose-700 dark:text-rose-400 border border-rose-500/20 text-xs font-semibold transition-all cursor-pointer active:scale-95 whitespace-nowrap shrink-0"
             >
               <Siren className="w-3.5 h-3.5 shrink-0" />
               <span>SOS</span>
@@ -233,14 +231,14 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={onToggleTimeSimulator}
               title="Day Phase Preview active. Click to cycle or return to Live Campus Time"
-              className="inline-flex items-center gap-1 px-2.5 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-semibold cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 px-3 h-8.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0"
             >
               <Clock className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">Preview: {periodLabels[activePeriod]}</span>
             </button>
           )}
 
-          {/* Consolidated Quick Controls & Profile Popover Button */}
+          {/* Consolidated Quick Controls & Profile Popover Button (macOS Control Center feel) */}
           <div className="relative">
             <button
               type="button"
@@ -248,10 +246,10 @@ export const Header: React.FC<HeaderProps> = ({
               aria-expanded={isQuickMenuOpen}
               aria-label="Quick Controls & Settings"
               title="Sync, Reminders, Theme & Account Settings"
-              className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer active:scale-95 ${
+              className={`inline-flex items-center justify-center gap-1.5 h-8.5 px-3 rounded-full border text-xs font-semibold transition-all cursor-pointer active:scale-95 whitespace-nowrap shrink-0 ${
                 isQuickMenuOpen
-                  ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 border-transparent shadow-xs'
-                  : 'bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 border-neutral-200/80 dark:border-neutral-800 text-neutral-800 dark:text-neutral-200'
+                  ? 'bg-[#1D1D1F] text-white dark:bg-white dark:text-[#1D1D1F] border-transparent shadow-xs'
+                  : 'bg-white/90 dark:bg-[#1C1C1E]/90 hover:bg-white dark:hover:bg-[#2C2C2E] border-black/[0.08] dark:border-white/[0.1] text-[#1D1D1F] dark:text-[#F5F5F7] shadow-[0_1px_2px_rgba(0,0,0,0.03)]'
               }`}
             >
               {isRefreshing ? (
@@ -260,30 +258,24 @@ export const Header: React.FC<HeaderProps> = ({
                 <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
               )}
               <span className="hidden sm:inline">Controls</span>
-              {autoRefreshEnabled && !isRefreshing && (
-                <span
-                  className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"
-                  title="Cloud & Sheet auto-sync active"
-                />
-              )}
             </button>
 
-            {/* Quick Controls Popover Card */}
+            {/* macOS Sequoia / iOS 18 Control Center Popover Card */}
             {isQuickMenuOpen && (
-              <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200/90 dark:border-neutral-800 shadow-xl p-3 z-50 space-y-2.5">
+              <div className="absolute right-0 mt-2.5 w-72 rounded-[22px] apple-glass bg-white/92 dark:bg-[#1C1C1E]/95 border border-black/[0.08] dark:border-white/[0.12] shadow-[0_20px_50px_rgba(0,0,0,0.18)] p-3 z-50 space-y-2">
                 {/* Student Identity Summary */}
-                <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl bg-neutral-50 dark:bg-neutral-800/60">
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-[14px] bg-black/[0.04] dark:bg-white/[0.06]">
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-neutral-950 dark:text-white truncate">
+                    <div className="text-xs font-semibold text-[#1D1D1F] dark:text-white truncate">
                       {studentName || 'NMIMS Student'}
                     </div>
-                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                    <div className="text-[11px] text-[#86868B] dark:text-[#98989D] truncate">
                       {division ? `Division ${division} · ${group}` : 'First Year SBM'}
                     </div>
                   </div>
                   <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
                     <CheckCircle2 className="w-3 h-3" />
-                    Synced
+                    {autoRefreshEnabled ? 'Live Sync' : 'Synced'}
                   </span>
                 </div>
 
@@ -296,7 +288,7 @@ export const Header: React.FC<HeaderProps> = ({
                       setIsQuickMenuOpen(false);
                     }}
                     disabled={isRefreshing}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-[12px] text-xs font-medium text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-2">
                       <RefreshCw
@@ -306,7 +298,7 @@ export const Header: React.FC<HeaderProps> = ({
                       />
                       <span>Sync Campus & Cloud Data</span>
                     </span>
-                    <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                    <span className="text-[10px] font-mono tabular-nums text-[#86868B] dark:text-[#98989D]">
                       {isRefreshing ? 'Syncing...' : lastRefreshedAt}
                     </span>
                   </button>
@@ -318,17 +310,17 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={() => {
                     onToggleTheme();
                   }}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-[12px] text-xs font-medium text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
                     {theme === 'dark' ? (
                       <Sun className="w-3.5 h-3.5 text-amber-500" />
                     ) : (
-                      <Moon className="w-3.5 h-3.5 text-neutral-600 dark:text-neutral-400" />
+                      <Moon className="w-3.5 h-3.5 text-[#86868B] dark:text-[#98989D]" />
                     )}
-                    <span>Appearance Theme</span>
+                    <span>Appearance</span>
                   </span>
-                  <span className="text-[11px] font-semibold capitalize text-neutral-500 dark:text-neutral-400">
+                  <span className="text-[11px] font-semibold capitalize text-[#86868B] dark:text-[#98989D]">
                     {theme === 'dark' ? 'Dark' : 'Light'}
                   </span>
                 </button>
@@ -344,14 +336,14 @@ export const Header: React.FC<HeaderProps> = ({
                       onOpenSettings();
                     }
                   }}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-[12px] text-xs font-medium text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
                     <Bell
                       className={`w-3.5 h-3.5 ${
                         classNotificationsEnabled
                           ? 'text-amber-600 dark:text-amber-400'
-                          : 'text-neutral-400'
+                          : 'text-[#86868B]'
                       }`}
                     />
                     <span>20m Class Reminders</span>
@@ -360,7 +352,7 @@ export const Header: React.FC<HeaderProps> = ({
                     className={`text-[10px] font-mono font-bold uppercase ${
                       classNotificationsEnabled
                         ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-neutral-400'
+                        : 'text-[#86868B]'
                     }`}
                   >
                     {classNotificationsEnabled ? 'ON' : 'OFF'}
@@ -368,14 +360,14 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
 
                 {/* Divider + Open Full Settings Modal */}
-                <div className="pt-1.5 border-t border-neutral-100 dark:border-neutral-800">
+                <div className="pt-1.5 border-t border-black/[0.06] dark:border-white/[0.08]">
                   <button
                     type="button"
                     onClick={() => {
                       setIsQuickMenuOpen(false);
                       onOpenSettings();
                     }}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-950 text-xs font-bold transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-[14px] bg-[#1D1D1F] hover:bg-black/85 text-white dark:bg-white dark:hover:bg-white/90 dark:text-[#1D1D1F] text-xs font-semibold transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-2">
                       <Settings className="w-3.5 h-3.5" />

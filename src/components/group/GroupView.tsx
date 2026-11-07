@@ -169,6 +169,8 @@ export const GroupView: React.FC<GroupViewProps> = ({
   // Filters for Deliverables
   const [ownerFilter, setOwnerFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'COMPLETED'>('ALL');
+  const [showPeerRubric, setShowPeerRubric] = useState<boolean>(false);
+  const [peerRatings, setPeerRatings] = useState<Record<string, number>>({});
 
   // Add Deliverable Modal/Drawer State
   const [isAddingDeliverable, setIsAddingDeliverable] = useState(false);
@@ -762,6 +764,22 @@ export const GroupView: React.FC<GroupViewProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  setShowPeerRubric((prev) => !prev);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer min-h-[38px] ${
+                  showPeerRubric
+                    ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 border-transparent'
+                    : 'bg-neutral-50 hover:bg-neutral-100 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 border-neutral-200/80 dark:border-neutral-700'
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5 text-rose-700 dark:text-rose-400" />
+                <span>AACSB 360° Peer Rubric</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handleCopyWhatsAppUpdate}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70 text-xs font-bold transition-colors cursor-pointer min-h-[38px]"
               >
@@ -783,6 +801,119 @@ export const GroupView: React.FC<GroupViewProps> = ({
               </button>
             </div>
           </div>
+
+          {/* AACSB 360° PEER CONTRIBUTION & ASSURANCE OF LEARNING (AoL) RUBRIC DRAWER */}
+          {showPeerRubric && (
+            <div className="p-4 sm:p-5 rounded-2xl bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-neutral-200/80 dark:border-neutral-700">
+                <div>
+                  <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-rose-700 dark:text-rose-400">
+                    SVKM NMIMS · AACSB Assurance of Learning (AoL) Compliance
+                  </span>
+                  <h4 className="text-sm sm:text-base font-bold text-neutral-950 dark:text-white">
+                    360° Peer Contribution &amp; Deliverable Grading Matrix ({activeGroup.groupName})
+                  </h4>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('success');
+                    const rows = [
+                      ['Division', 'Group', 'Student Name', 'Assigned Deliverables', 'Completed Deliverables', 'Peer Rating (Out of 5)', 'Weighted Contribution Score (%)'],
+                      ...activeGroup.members.map((m) => {
+                        const st = memberStats[m] || { total: 0, completed: 0 };
+                        const rating = peerRatings[m] ?? 5;
+                        const taskRatio = st.total > 0 ? st.completed / st.total : 1;
+                        const weighted = Math.round((taskRatio * 0.6 + (rating / 5) * 0.4) * 100);
+                        return [
+                          `Division ${division}`,
+                          activeGroup.groupName,
+                          m,
+                          String(st.total),
+                          String(st.completed),
+                          String(rating),
+                          `${weighted}%`
+                        ];
+                      })
+                    ];
+                    const csv = rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(',')).join('\n');
+                    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `NMIMS_AACSB_Peer_Rubric_Div${division}_${activeGroup.groupName.replace(/\s+/g, '')}.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-950 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-950 text-xs font-bold cursor-pointer self-start sm:self-auto"
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  <span>Export Faculty AoL Sheet (.CSV)</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                {activeGroup.members.map((member) => {
+                  const st = memberStats[member] || { total: 0, completed: 0 };
+                  const rating = peerRatings[member] ?? 5;
+                  const taskRatio = st.total > 0 ? st.completed / st.total : 1;
+                  const weightedScore = Math.round((taskRatio * 0.6 + (rating / 5) * 0.4) * 100);
+
+                  return (
+                    <div
+                      key={member}
+                      className="p-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 flex flex-col justify-between gap-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-bold text-neutral-950 dark:text-white truncate">
+                            {member}
+                          </div>
+                          <div className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
+                            {st.completed}/{st.total} Tasks Done
+                          </div>
+                        </div>
+                        <span
+                          className={`text-xs font-mono font-bold tabular-nums ${
+                            weightedScore >= 85
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : weightedScore >= 70
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {weightedScore}% Index
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-neutral-100 dark:border-neutral-800">
+                        <span className="text-[11px] text-neutral-500">Peer Score:</span>
+                        <div className="flex items-center gap-1">
+                          {[1, 2, 3, 4, 5].map((score) => (
+                            <button
+                              key={score}
+                              type="button"
+                              onClick={() => {
+                                triggerHaptic('light');
+                                setPeerRatings((prev) => ({ ...prev, [member]: score }));
+                              }}
+                              className={`w-6 h-6 rounded-md font-mono text-[11px] font-bold transition-colors cursor-pointer ${
+                                rating >= score
+                                  ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-950'
+                                  : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-400'
+                              }`}
+                            >
+                              {score}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Deliverable Pipeline Progress Bar & Stage Counters */}
           <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-800/40 border border-neutral-200/60 dark:border-neutral-800 space-y-3">

@@ -13,6 +13,21 @@ export interface MealPulseCounts {
   updatedDate?: string; // YYYY-MM-DD
 }
 
+export interface MealRsvpCounts {
+  eating: number;
+  skipping: number;
+  updatedDate?: string; // YYYY-MM-DD
+}
+
+export interface AdminAuditLogEntry {
+  id: string;
+  timestamp: string;
+  actor: string;
+  role: string;
+  section: string;
+  action: string;
+}
+
 export interface DailyMenu {
   id: string;
   date: string; // YYYY-MM-DD
@@ -23,6 +38,7 @@ export interface DailyMenu {
   dinner: string[];
   specialNote?: string;
   mealPulse?: Partial<Record<MealType, MealPulseCounts>>;
+  mealRsvp?: Partial<Record<MealType, MealRsvpCounts>>;
 }
 
 export type ClassStatus = 'completed' | 'ongoing' | 'upcoming';

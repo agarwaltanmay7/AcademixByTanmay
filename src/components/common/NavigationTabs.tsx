@@ -158,12 +158,12 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
     <>
       {/* ======================================================== */}
       {/* 1. DESKTOP STICKY 5-PILLAR NAVIGATION BAR (md:block)      */}
-      {/* Clean typographic nav links with bottom indicator line    */}
+      {/* Apple macOS Translucent Toolbar + Sliding Segmented Pill */}
       {/* ======================================================== */}
-      <div className="hidden md:block w-full border-b border-neutral-200/60 dark:border-neutral-800/60 bg-white/75 dark:bg-neutral-950/75 backdrop-blur-xl sticky top-safe-header z-30 transition-colors">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+      <div className="hidden md:block w-full border-b border-black/[0.06] dark:border-white/[0.08] bg-white/75 dark:bg-[#121214]/78 apple-glass sticky top-safe-header z-30 transition-colors">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
           <nav
-            className="flex items-center gap-6 overflow-x-auto no-scrollbar"
+            className="flex items-center gap-7 overflow-x-auto no-scrollbar"
             aria-label="Primary Academic Pillars"
           >
             {pillars.map((pillar) => {
@@ -178,17 +178,17 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                       onTabChange(pillar.defaultTab);
                     }
                   }}
-                  className={`relative flex items-center gap-2 py-3.5 text-xs font-semibold whitespace-nowrap cursor-pointer select-none transition-colors ${
+                  className={`relative flex items-center gap-2 py-3.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer select-none transition-colors ${
                     isActive
-                      ? 'text-neutral-950 dark:text-white'
-                      : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+                      ? 'text-[#1D1D1F] dark:text-white'
+                      : 'text-[#86868B] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
                   }`}
                 >
                   <Icon
                     className={`w-3.5 h-3.5 transition-colors ${
                       isActive
                         ? 'text-rose-700 dark:text-rose-400'
-                        : 'text-neutral-400 dark:text-neutral-500'
+                        : 'text-[#86868B] dark:text-[#98989D]'
                     }`}
                   />
                   <span>{pillar.label}</span>
@@ -202,8 +202,8 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                   {isActive && (
                     <motion.div
                       layoutId="desktopPillarUnderline"
-                      className="absolute bottom-0 left-0 right-0 h-0.5 bg-rose-700 dark:bg-rose-400 rounded-full"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute bottom-0 left-0 right-0 h-[2px] bg-rose-700 dark:bg-rose-400 rounded-full"
+                      transition={{ type: 'spring', stiffness: 450, damping: 34 }}
                     />
                   )}
                 </button>
@@ -211,9 +211,9 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
             })}
           </nav>
 
-          {/* Contextual Sub-View Segmented Control on Desktop when inside a multi-view pillar */}
+          {/* Contextual Sub-View Apple Segmented Control on Desktop */}
           {activePillar.subTabs && (
-            <div className="flex items-center gap-1 p-1 bg-neutral-100/90 dark:bg-neutral-900 rounded-xl border border-neutral-200/70 dark:border-neutral-800">
+            <div className="flex items-center gap-0.5 p-1 apple-segmented rounded-[11px]">
               {activePillar.subTabs.map((sub) => {
                 const SubIcon = sub.icon;
                 const isSubActive = activeTab === sub.id;
@@ -221,23 +221,32 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                   <button
                     key={sub.id}
                     onClick={() => onTabChange(sub.id)}
-                    className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    className={`relative flex items-center gap-1.5 px-3 py-1 rounded-[8px] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       isSubActive
-                        ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-2xs ring-1 ring-neutral-200/60 dark:ring-neutral-700/60'
-                        : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+                        ? 'text-[#1D1D1F] dark:text-white'
+                        : 'text-[#86868B] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
                     }`}
                   >
-                    <SubIcon
-                      className={`w-3.5 h-3.5 ${
-                        isSubActive ? 'text-rose-700 dark:text-rose-400' : ''
-                      }`}
-                    />
-                    <span>{sub.label}</span>
-                    {sub.badge !== undefined && (
-                      <span className="font-mono tabular-nums text-[10px] text-rose-700 dark:text-rose-400">
-                        ({sub.badge})
-                      </span>
+                    {isSubActive && (
+                      <motion.div
+                        layoutId="desktopSubTabSegment"
+                        className="absolute inset-0 bg-white dark:bg-[#2C2C2E] rounded-[8px] apple-pill-shadow"
+                        transition={{ type: 'spring', stiffness: 460, damping: 35 }}
+                      />
                     )}
+                    <span className="relative z-10 flex items-center gap-1.5">
+                      <SubIcon
+                        className={`w-3.5 h-3.5 ${
+                          isSubActive ? 'text-rose-700 dark:text-rose-400' : ''
+                        }`}
+                      />
+                      <span>{sub.label}</span>
+                      {sub.badge !== undefined && (
+                        <span className="font-mono tabular-nums text-[10px] text-rose-700 dark:text-rose-400">
+                          ({sub.badge})
+                        </span>
+                      )}
+                    </span>
                   </button>
                 );
               })}
@@ -247,12 +256,12 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
       </div>
 
       {/* ======================================================== */}
-      {/* 2. MOBILE SUB-PILLAR SEGMENTED BAR (md:hidden)            */}
+      {/* 2. MOBILE iOS SEGMENTED CONTROL BAR (md:hidden)           */}
       {/* Flush sticky top-safe-header under mobile header          */}
       {/* ======================================================== */}
       {activePillar.subTabs && (
-        <div className="md:hidden sticky top-safe-header z-30 bg-[#F8F8F7]/95 dark:bg-[#09090B]/95 backdrop-blur-xl px-3 py-1.5 border-b border-neutral-200/60 dark:border-neutral-800/60">
-          <div className="grid grid-flow-col auto-cols-fr gap-1 p-1 bg-neutral-200/60 dark:bg-neutral-900 rounded-xl border border-neutral-200/60 dark:border-neutral-800">
+        <div className="md:hidden sticky top-safe-header z-30 bg-[#F5F5F7]/85 dark:bg-black/82 apple-glass px-3.5 py-1.5 border-b border-black/[0.06] dark:border-white/[0.08]">
+          <div className="grid grid-flow-col auto-cols-fr gap-0.5 p-1 apple-segmented rounded-[11px]">
             {activePillar.subTabs.map((sub) => {
               const SubIcon = sub.icon;
               const isSubActive = activeTab === sub.id;
@@ -263,23 +272,32 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                     triggerHaptic('light');
                     onTabChange(sub.id);
                   }}
-                  className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer min-h-[36px] ${
+                  className={`relative flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-[8px] text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer min-h-[34px] ${
                     isSubActive
-                      ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-2xs'
-                      : 'text-neutral-500 dark:text-neutral-400'
+                      ? 'text-[#1D1D1F] dark:text-white'
+                      : 'text-[#86868B] dark:text-[#98989D]'
                   }`}
                 >
-                  <SubIcon
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      isSubActive ? 'text-rose-700 dark:text-rose-400' : ''
-                    }`}
-                  />
-                  <span className="truncate">{sub.mobileLabel}</span>
-                  {sub.badge !== undefined && (
-                    <span className="font-mono tabular-nums text-[10px] text-rose-700 dark:text-rose-400">
-                      ({sub.badge})
-                    </span>
+                  {isSubActive && (
+                    <motion.div
+                      layoutId="mobileSubTabSegment"
+                      className="absolute inset-0 bg-white dark:bg-[#2C2C2E] rounded-[8px] apple-pill-shadow"
+                      transition={{ type: 'spring', stiffness: 460, damping: 35 }}
+                    />
                   )}
+                  <span className="relative z-10 flex items-center justify-center gap-1.5 truncate">
+                    <SubIcon
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isSubActive ? 'text-rose-700 dark:text-rose-400' : ''
+                      }`}
+                    />
+                    <span className="truncate">{sub.mobileLabel}</span>
+                    {sub.badge !== undefined && (
+                      <span className="font-mono tabular-nums text-[10px] text-rose-700 dark:text-rose-400">
+                        ({sub.badge})
+                      </span>
+                    )}
+                  </span>
                 </button>
               );
             })}
@@ -288,12 +306,12 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
       )}
 
       {/* ======================================================== */}
-      {/* 3. MOBILE FIXED 5-PILLAR BOTTOM TAB BAR (md:hidden)       */}
-      {/* Edge-to-edge native dock with generous 56px thumb targets */}
+      {/* 3. MOBILE iOS 18 TRANSLUCENT TAB BAR DOCK (md:hidden)     */}
+      {/* Edge-to-edge native dock with generous thumb targets      */}
       {/* ======================================================== */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed z-40 bottom-0 left-0 right-0 pb-[env(safe-area-inset-bottom,0px)] bg-white/95 dark:bg-[#09090B]/95 backdrop-blur-2xl border-t border-neutral-200/80 dark:border-neutral-800/80 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] transition-colors"
+        className="md:hidden fixed z-40 bottom-0 left-0 right-0 pb-[env(safe-area-inset-bottom,0px)] bg-white/84 dark:bg-[#121214]/86 apple-glass border-t border-black/[0.06] dark:border-white/[0.08] shadow-[0_-4px_24px_rgba(0,0,0,0.05)] transition-colors"
       >
         <div className="grid grid-cols-5 h-15 items-center px-1 max-w-lg mx-auto">
           {pillars.map((pillar) => {
@@ -313,39 +331,32 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                 }}
                 className={`relative flex flex-col items-center justify-center h-full w-full py-1.5 cursor-pointer select-none transition-colors active:scale-95 ${
                   isActive
-                    ? 'text-neutral-950 dark:text-white font-bold'
-                    : 'text-neutral-400 hover:text-neutral-700 dark:text-neutral-500 dark:hover:text-neutral-300'
+                    ? 'text-rose-700 dark:text-rose-400 font-semibold'
+                    : 'text-[#86868B] hover:text-[#1D1D1F] dark:text-[#98989D] dark:hover:text-white'
                 }`}
               >
-                <div
-                  className={`relative flex items-center justify-center w-9 h-6 rounded-full transition-colors ${
-                    isActive
-                      ? 'bg-rose-500/12 dark:bg-rose-400/15 text-rose-700 dark:text-rose-400'
-                      : 'bg-transparent'
-                  }`}
-                >
+                <div className="relative flex items-center justify-center w-9 h-6 rounded-full">
+                  {isActive && (
+                    <motion.div
+                      layoutId="mobileBottomPillarCapsule"
+                      className="absolute inset-0 rounded-full bg-rose-500/12 dark:bg-rose-400/16"
+                      transition={{ type: 'spring', stiffness: 450, damping: 34 }}
+                    />
+                  )}
                   <Icon
-                    className={`w-4 h-4 transition-transform ${
-                      isActive ? 'scale-105 stroke-[2.4]' : ''
+                    className={`relative z-10 w-4 h-4 transition-transform ${
+                      isActive ? 'scale-105 stroke-[2.3]' : ''
                     }`}
                   />
                   {pillar.badge !== undefined && (
-                    <span className="absolute -top-1 -right-1.5 font-mono tabular-nums text-[9px] font-bold px-1 rounded-full bg-rose-700 dark:bg-rose-500 text-white">
+                    <span className="absolute -top-1 -right-1.5 z-20 font-mono tabular-nums text-[9px] font-bold px-1 rounded-full bg-rose-700 dark:bg-rose-500 text-white">
                       {pillar.badge > 9 ? '9+' : pillar.badge}
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] tracking-tight mt-0.5 leading-tight">
+                <span className="text-[10px] tracking-[-0.01em] mt-0.5 leading-tight whitespace-nowrap">
                   {pillar.shortLabel}
                 </span>
-
-                {isActive && (
-                  <motion.div
-                    layoutId="mobileBottomPillarDot"
-                    className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-0.5 rounded-full bg-rose-700 dark:bg-rose-400"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  />
-                )}
               </button>
             );
           })}
