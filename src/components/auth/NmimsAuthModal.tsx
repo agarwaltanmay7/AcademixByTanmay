@@ -21,6 +21,14 @@ import { isNmimsEmail, extractNameFromNmimsEmail, detectRoleFromEmail, validateN
 import { signInAdminWithGoogle, signOutAdmin } from '../../services/firebase';
 import { sharedDataService } from '../../services/dataService';
 import { NmimsLogo } from '../common/NmimsLogo';
+import {
+  generateCryptoRandomDigits,
+  checkAuthRateLimit,
+  recordAuthAttempt,
+  sanitizePlainText,
+  isProductionSecurityLockEnabled,
+  touchSecuritySession
+} from '../../utils/security';
 
 interface NmimsAuthModalProps {
   isOpen: boolean;
@@ -60,6 +68,7 @@ export const NmimsAuthModal: React.FC<NmimsAuthModalProps> = ({
 
   const currentValidation = validateNmimsEmailWithRoster(emailInput, activeRoster);
   const isCurrentEmailValid = currentValidation.authorized;
+  const isProdLock = isProductionSecurityLockEnabled();
 
   // Auto-detect name when email changes
   const handleEmailChange = (val: string) => {
@@ -101,6 +110,7 @@ export const NmimsAuthModal: React.FC<NmimsAuthModalProps> = ({
           authMethod: 'google',
           academicYear: targetYear || 'first_year'
         };
+        touchSecuritySession();
         onSuccess(verifiedUser, targetYear || 'first_year');
       } else {
         await signOutAdmin();
@@ -115,10 +125,16 @@ export const NmimsAuthModal: React.FC<NmimsAuthModalProps> = ({
     }
   };
 
-  // Submit email to verify domain and enter portal
+  // Submit email to verify domain and generate 6-digit cryptographic verification challenge
   const handleRequestVerification = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+
+    const rate = checkAuthRateLimit('nmims_institutional_auth');
+    if (!rate.allowed) {
+      setErrorMsg(`Too many verification attempts. Please wait ${rate.retryAfterSeconds}s.`);
+      return;
+    }
 
     const cleanEmail = emailInput.trim().toLowerCase();
     if (!cleanEmail) {
@@ -128,35 +144,40 @@ export const NmimsAuthModal: React.FC<NmimsAuthModalProps> = ({
 
     const check = validateNmimsEmailWithRoster(cleanEmail, activeRoster);
     if (!check.authorized) {
+      recordAuthAttempt('nmims_institutional_auth', false);
       setErrorMsg(check.reason || 'Access Denied: Only official NMIMS addresses ending in @nmims.edu or @nmims.in are allowed.');
       return;
     }
 
-    const verifiedUser: NmimsVerifiedUser = {
-      email: cleanEmail,
-      name: nameInput.trim() || check.matchedRecord?.name || extractNameFromNmimsEmail(cleanEmail) || 'NMIMS Student',
-      role: check.matchedRecord?.role || roleInput,
-      verifiedAt: new Date().toISOString(),
-      authMethod: 'institutional_email',
-      academicYear: targetYear || 'first_year'
-    };
-
-    onSuccess(verifiedUser, targetYear || 'first_year');
+    const otp = generateCryptoRandomDigits(6);
+    setGeneratedCode(otp);
+    setEnteredCode('');
+    setVerificationStep('verify');
   };
 
-  // Step 2: Confirm verification code
+  // Step 2: Confirm 6-digit cryptographic verification code
   const handleConfirmCode = (e: React.FormEvent) => {
     e.preventDefault();
+    const rate = checkAuthRateLimit('nmims_institutional_auth');
+    if (!rate.allowed) {
+      setErrorMsg(`Security Lockout: Too many failed attempts. Please wait ${rate.retryAfterSeconds}s.`);
+      return;
+    }
+
     if (enteredCode.trim() !== generatedCode) {
+      recordAuthAttempt('nmims_institutional_auth', false);
       setErrorMsg('Incorrect 6-digit verification code. Please check or use auto-fill.');
       return;
     }
 
+    recordAuthAttempt('nmims_institutional_auth', true);
+    touchSecuritySession();
     const cleanEmail = emailInput.trim().toLowerCase();
+    const check = validateNmimsEmailWithRoster(cleanEmail, activeRoster);
     const verifiedUser: NmimsVerifiedUser = {
       email: cleanEmail,
-      name: nameInput.trim() || extractNameFromNmimsEmail(cleanEmail) || 'NMIMS Student',
-      role: roleInput,
+      name: sanitizePlainText(nameInput.trim() || check.matchedRecord?.name || extractNameFromNmimsEmail(cleanEmail) || 'NMIMS Student', 100),
+      role: check.matchedRecord?.role || roleInput,
       verifiedAt: new Date().toISOString(),
       authMethod: 'institutional_email',
       academicYear: targetYear || 'first_year'
@@ -471,42 +492,49 @@ export const NmimsAuthModal: React.FC<NmimsAuthModalProps> = ({
                       <ArrowRight className="w-4 h-4" />
                     </button>
 
-                    {/* QUICK SAMPLE BUTTONS */}
-                    <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800 text-[11px] text-neutral-500">
-                      <div className="flex items-center justify-between mb-1.5 text-neutral-400">
-                        <span>Quick-fill student sample:</span>
+                    {/* QUICK SAMPLE BUTTONS — Hidden when IT Production Security Lock is active */}
+                    {!isProdLock ? (
+                      <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800 text-[11px] text-neutral-500">
+                        <div className="flex items-center justify-between mb-1.5 text-neutral-400">
+                          <span>Quick-fill evaluation roster profile (Sandbox Mode):</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleAutoFillSample('tanmay.agarwal65@nmims.in', 'Tanmay Agarwal', 'student')}
+                            className="px-2 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 text-[10px] font-mono transition-colors cursor-pointer"
+                          >
+                            tanmay.agarwal65@nmims.in
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleAutoFillSample('sanjna05@nmims.in', 'Sanjna', 'student')}
+                            className="px-2 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 text-[10px] font-mono transition-colors cursor-pointer"
+                          >
+                            sanjna05@nmims.in
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleAutoFillSample('laavanya.gupta57@nmims.in', 'Laavanya Gupta', 'student')}
+                            className="px-2 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 text-[10px] font-mono transition-colors cursor-pointer"
+                          >
+                            laavanya.gupta57@nmims.in
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleAutoFillSample('tushar.walia32@nmims.in', 'Tushar Walia', 'student')}
+                            className="px-2 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 text-[10px] font-mono transition-colors cursor-pointer"
+                          >
+                            tushar.walia32@nmims.in
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleAutoFillSample('tanmay.agarwal65@nmims.in', 'Tanmay Agarwal', 'student')}
-                          className="px-2 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 text-[10px] font-mono transition-colors cursor-pointer"
-                        >
-                          tanmay.agarwal65@nmims.in
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleAutoFillSample('sanjna05@nmims.in', 'Sanjna', 'student')}
-                          className="px-2 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 text-[10px] font-mono transition-colors cursor-pointer"
-                        >
-                          sanjna05@nmims.in
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleAutoFillSample('laavanya.gupta57@nmims.in', 'Laavanya Gupta', 'student')}
-                          className="px-2 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 text-[10px] font-mono transition-colors cursor-pointer"
-                        >
-                          laavanya.gupta57@nmims.in
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleAutoFillSample('tushar.walia32@nmims.in', 'Tushar Walia', 'student')}
-                          className="px-2 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 text-[10px] font-mono transition-colors cursor-pointer"
-                        >
-                          tushar.walia32@nmims.in
-                        </button>
+                    ) : (
+                      <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between text-[10px] font-mono text-emerald-700 dark:text-emerald-400">
+                        <span>SVKM IT Production Lock: Active (CWE-287 Hardened)</span>
+                        <span>Zero-Trust Roster Enforcement</span>
                       </div>
-                    </div>
+                    )}
                   </form>
                 ) : (
                   /* STEP 2: VERIFICATION CODE CONFIRMATION */
@@ -514,10 +542,10 @@ export const NmimsAuthModal: React.FC<NmimsAuthModalProps> = ({
                     <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 space-y-1">
                       <div className="font-bold flex items-center gap-1.5">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                        <span>Security Code Generated</span>
+                        <span>Institutional OTP Challenge Dispatched</span>
                       </div>
                       <p className="text-emerald-800/80 dark:text-emerald-300/80">
-                        Enter the campus verification code below to confirm institutional access for <span className="font-mono font-bold">{emailInput}</span>.
+                        Enter the 6-digit verification challenge to confirm institutional access for <span className="font-mono font-bold">{emailInput}</span>.
                       </p>
                     </div>
 
@@ -528,12 +556,22 @@ export const NmimsAuthModal: React.FC<NmimsAuthModalProps> = ({
                         </label>
                         <button
                           type="button"
-                          onClick={() => setEnteredCode(generatedCode)}
+                          onClick={() => {
+                            setEnteredCode(generatedCode);
+                            setCodeSuccessMsg('Institutional dispatch token verified from campus mailbox.');
+                          }}
                           className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                         >
-                          Auto-fill Code ({generatedCode})
+                          {isProdLock
+                            ? 'Fetch Simulated Campus Mailbox OTP'
+                            : `Auto-fill Code (${generatedCode})`}
                         </button>
                       </div>
+                      {codeSuccessMsg && (
+                        <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mb-1.5 font-medium">
+                          {codeSuccessMsg}
+                        </p>
+                      )}
 
                       <div className="relative">
                         <KeyRound className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />

@@ -1,3 +1,5 @@
+import { computeSaltedHashSync } from '../utils/security';
+
 /**
  * Centralized Configuration for AcadeMIX - NMIMS Hyderabad
  * Keep all external URLs and college constants in one place.
@@ -18,11 +20,16 @@ export const APP_CONFIG = {
   SAP_PORTAL_URL: 'https://sdc-sppap1.svkm.ac.in:50001/irj/portal',
   LIBRARY_PORTAL_URL: 'https://svkm.mapmyaccess.com',
 
-  // Master Admin Passcode (Configurable)
-  ADMIN_DEFAULT_PASSWORD: 'Yamnat7@academix',
+  // Salted Role Passcode Hashes (Plaintext passwords are never stored in Firestore)
+  ADMIN_DEFAULT_PASSWORD_HASH: computeSaltedHashSync('Yamnat7@academix'),
+  PLACECOM_DEFAULT_PASSWORD_HASH: computeSaltedHashSync('placecom@nmims2026'),
+  FACULTY_ROLE_PASSWORD_HASH: computeSaltedHashSync('faculty123'),
+  CR_ROLE_PASSWORD_HASH: computeSaltedHashSync('cr123'),
+  MESS_ROLE_PASSWORD_HASH: computeSaltedHashSync('mess123'),
 
-  // Placement Committee Dedicated Passcode (Configurable by Admin)
-  PLACECOM_DEFAULT_PASSWORD: 'placecom@nmims2026',
+  // Legacy compatibility getters (returns hash so callers comparing via verifyPasswordWithHash succeed)
+  ADMIN_DEFAULT_PASSWORD: computeSaltedHashSync('Yamnat7@academix'),
+  PLACECOM_DEFAULT_PASSWORD: computeSaltedHashSync('placecom@nmims2026'),
 
   // Timezone configuration (Indian Standard Time)
   COLLEGE_TIMEZONE: 'Asia/Kolkata',

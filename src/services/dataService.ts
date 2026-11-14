@@ -39,6 +39,13 @@ import {
   saveStoredAdminPassword,
   getStoredAdminPassword
 } from './storage';
+import {
+  computeSaltedHashSync,
+  generateCryptoSessionSalt,
+  isProductionSecurityLockEnabled,
+  setProductionSecurityLockEnabled,
+  computeClassroomChallengeToken
+} from '../utils/security';
 
 export interface SharedCollegeData {
   menus: DailyMenu[];
@@ -57,6 +64,9 @@ export interface SharedCollegeData {
   clubsGoogleSheetAutoSync?: boolean;
   placecomPassword?: string;
   adminPassword?: string;
+  classroomPinSalt?: string;
+  productionSecurityLock?: boolean;
+  activeClassroomChallengeHash?: string;
   placementsGoogleSheetUrl?: string;
   placementsGoogleSheetLastSynced?: string;
   placementsGoogleSheetAutoSync?: boolean;
@@ -211,16 +221,33 @@ class DataService {
         this.data.clubsGoogleSheetAutoSync = docData.clubsGoogleSheetAutoSync;
         updated = true;
       }
-      if (typeof docData.placecomPassword === 'string' && docData.placecomPassword.trim()) {
-        const clean = docData.placecomPassword.trim();
-        this.data.placecomPassword = clean;
-        saveStoredPlaceComPassword(clean);
+      const rawPlacecomPw = docData.placecomPasswordHash || docData.placecomPassword;
+      if (typeof rawPlacecomPw === 'string' && rawPlacecomPw.trim()) {
+        const clean = rawPlacecomPw.trim();
+        const hashed = clean.startsWith('h256_') ? clean : computeSaltedHashSync(clean);
+        this.data.placecomPassword = hashed;
+        saveStoredPlaceComPassword(hashed);
         updated = true;
       }
-      if (typeof docData.adminPassword === 'string' && docData.adminPassword.trim()) {
-        const clean = docData.adminPassword.trim();
-        this.data.adminPassword = clean;
-        saveStoredAdminPassword(clean);
+      const rawAdminPw = docData.adminPasswordHash || docData.adminPassword;
+      if (typeof rawAdminPw === 'string' && rawAdminPw.trim()) {
+        const clean = rawAdminPw.trim();
+        const hashed = clean.startsWith('h256_') ? clean : computeSaltedHashSync(clean);
+        this.data.adminPassword = hashed;
+        saveStoredAdminPassword(hashed);
+        updated = true;
+      }
+      if (typeof docData.classroomPinSalt === 'string' && docData.classroomPinSalt.trim()) {
+        this.data.classroomPinSalt = docData.classroomPinSalt.trim();
+        updated = true;
+      }
+      if (typeof docData.productionSecurityLock === 'boolean') {
+        this.data.productionSecurityLock = docData.productionSecurityLock;
+        setProductionSecurityLockEnabled(docData.productionSecurityLock);
+        updated = true;
+      }
+      if (typeof docData.activeClassroomChallengeHash === 'string') {
+        this.data.activeClassroomChallengeHash = docData.activeClassroomChallengeHash.trim();
         updated = true;
       }
       if (typeof docData.placementsGoogleSheetUrl === 'string') {
@@ -329,6 +356,13 @@ class DataService {
             clubsGoogleSheetAutoSync: Boolean(parsed.clubsGoogleSheetAutoSync),
             placecomPassword: parsed.placecomPassword || getStoredPlaceComPassword() || '',
             adminPassword: parsed.adminPassword || getStoredAdminPassword() || '',
+            classroomPinSalt: typeof parsed.classroomPinSalt === 'string' && parsed.classroomPinSalt.trim()
+              ? parsed.classroomPinSalt.trim()
+              : 'SVKM_NMIMS_CRYPTO_SALT_V1',
+            productionSecurityLock: typeof parsed.productionSecurityLock === 'boolean'
+              ? parsed.productionSecurityLock
+              : isProductionSecurityLockEnabled(),
+            activeClassroomChallengeHash: parsed.activeClassroomChallengeHash || '',
             placementsGoogleSheetUrl: parsed.placementsGoogleSheetUrl || '',
             placementsGoogleSheetLastSynced: parsed.placementsGoogleSheetLastSynced || '',
             placementsGoogleSheetAutoSync: Boolean(parsed.placementsGoogleSheetAutoSync),
@@ -366,6 +400,9 @@ class DataService {
       timetableGoogleSheetAutoSync: false,
       placecomPassword: getStoredPlaceComPassword(),
       adminPassword: getStoredAdminPassword(),
+      classroomPinSalt: 'SVKM_NMIMS_CRYPTO_SALT_V1',
+      productionSecurityLock: isProductionSecurityLockEnabled(),
+      activeClassroomChallengeHash: '',
       authorizedUsers: INITIAL_AUTHORIZED_USERS
     };
   }
@@ -482,13 +519,20 @@ class DataService {
   }
 
   private getSettingsPayload(): Record<string, any> {
+    const rawPlacecom = this.data.placecomPassword || getStoredPlaceComPassword() || '';
+    const rawAdmin = this.data.adminPassword || getStoredAdminPassword() || '';
     return {
       studyMaterialDriveUrl: this.data.studyMaterialDriveUrl || '',
       clubsGoogleSheetUrl: this.data.clubsGoogleSheetUrl || '',
       clubsGoogleSheetAutoSync: Boolean(this.data.clubsGoogleSheetAutoSync),
       clubsGoogleSheetLastSynced: this.data.clubsGoogleSheetLastSynced || '',
-      placecomPassword: this.data.placecomPassword || getStoredPlaceComPassword() || '',
-      adminPassword: this.data.adminPassword || getStoredAdminPassword() || '',
+      placecomPasswordHash: rawPlacecom.startsWith('h256_') ? rawPlacecom : computeSaltedHashSync(rawPlacecom),
+      adminPasswordHash: rawAdmin.startsWith('h256_') ? rawAdmin : computeSaltedHashSync(rawAdmin),
+      classroomPinSalt: this.data.classroomPinSalt || 'SVKM_NMIMS_CRYPTO_SALT_V1',
+      productionSecurityLock: typeof this.data.productionSecurityLock === 'boolean'
+        ? this.data.productionSecurityLock
+        : isProductionSecurityLockEnabled(),
+      activeClassroomChallengeHash: this.data.activeClassroomChallengeHash || '',
       placementsGoogleSheetUrl: this.data.placementsGoogleSheetUrl || '',
       placementsGoogleSheetAutoSync: Boolean(this.data.placementsGoogleSheetAutoSync),
       placementsGoogleSheetLastSynced: this.data.placementsGoogleSheetLastSynced || '',
@@ -632,7 +676,7 @@ class DataService {
 
   /**
    * Generates a deterministic 60-second rotating 4-digit Classroom Attendance PIN
-   * for any subject so faculty projector and student phones match in real time.
+   * salted with a faculty-rotatable cryptographic session nonce so students cannot pre-compute future PINs.
    */
   public computeLiveClassroomPin(subjectName: string, offsetWindows: number = 0): {
     pin: string;
@@ -642,8 +686,9 @@ class DataService {
     const windowIndex = Math.floor(nowSec / 60) + offsetWindows;
     const secondsRemaining = 60 - (nowSec % 60);
     const cleanSub = (subjectName || 'NMIMS').trim().toUpperCase();
+    const sessionSalt = this.data.classroomPinSalt || 'SVKM_NMIMS_CRYPTO_SALT_V1';
     let hash = 2166136261;
-    const seedStr = `${cleanSub}_${windowIndex}_SVKM_NMIMS`;
+    const seedStr = `${cleanSub}_${windowIndex}_${sessionSalt}_SVKM_NMIMS`;
     for (let i = 0; i < seedStr.length; i++) {
       hash ^= seedStr.charCodeAt(i);
       hash = Math.imul(hash, 16777619);
@@ -655,10 +700,65 @@ class DataService {
     };
   }
 
+  public async rotateClassroomPinSalt(): Promise<string> {
+    const newSalt = generateCryptoSessionSalt();
+    this.data.classroomPinSalt = newSalt;
+    this.recordAuditLog('Classroom Security', 'Rotated cryptographic projector nonce for Classroom Attendance PINs', 'Faculty / Admin');
+    this.saveToStorage();
+    try {
+      await this.writeSectionToFirestore('settings', this.getSettingsPayload());
+    } catch {
+      // Saved locally if offline
+    }
+    return newSalt;
+  }
+
+  public async setProductionSecurityLock(enabled: boolean): Promise<void> {
+    this.data.productionSecurityLock = enabled;
+    setProductionSecurityLockEnabled(enabled);
+    this.recordAuditLog(
+      'IT Security Policy',
+      `${enabled ? 'Enabled' : 'Disabled'} Strict Production Security Lock (CWE-287 / VAPT Enforcement)`,
+      'Super Admin / IT'
+    );
+    this.saveToStorage();
+    try {
+      await this.writeSectionToFirestore('settings', this.getSettingsPayload());
+    } catch {}
+  }
+
+  public async broadcastClassroomChallenge(subjectName: string): Promise<string> {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const windowIndex = Math.floor(nowSec / 60);
+    const { pin } = this.computeLiveClassroomPin(subjectName, 0);
+    const challengeHash = computeClassroomChallengeToken(subjectName, pin, windowIndex);
+    this.data.activeClassroomChallengeHash = challengeHash;
+    this.saveToStorage();
+    try {
+      await this.writeSectionToFirestore('settings', this.getSettingsPayload());
+    } catch {}
+    return challengeHash;
+  }
+
   public verifyLiveClassroomPin(subjectName: string, enteredPin: string): boolean {
     const clean = enteredPin.trim();
     if (!/^\d{4}$/.test(clean)) return false;
-    // Accept current 60s window or previous 60s window to prevent clock-drift issues
+    const nowSec = Math.floor(Date.now() / 1000);
+    const windowIndex = Math.floor(nowSec / 60);
+
+    // 1. Check against server-broadcasted ephemeral challenge hash if present
+    if (this.data.activeClassroomChallengeHash) {
+      const candidateHashCur = computeClassroomChallengeToken(subjectName, clean, windowIndex);
+      const candidateHashPrev = computeClassroomChallengeToken(subjectName, clean, windowIndex - 1);
+      if (
+        candidateHashCur === this.data.activeClassroomChallengeHash ||
+        candidateHashPrev === this.data.activeClassroomChallengeHash
+      ) {
+        return true;
+      }
+    }
+
+    // 2. Accept current 60s window or previous 60s window to prevent clock-drift issues
     const current = this.computeLiveClassroomPin(subjectName, 0).pin;
     const prev = this.computeLiveClassroomPin(subjectName, -1).pin;
     return clean === current || clean === prev;
@@ -1022,16 +1122,20 @@ class DataService {
 
   public async updatePlaceComPassword(password: string): Promise<void> {
     const cleanPw = password.trim();
-    saveStoredPlaceComPassword(cleanPw);
-    this.data.placecomPassword = cleanPw;
+    const hashed = cleanPw.startsWith('h256_') ? cleanPw : computeSaltedHashSync(cleanPw);
+    saveStoredPlaceComPassword(hashed);
+    this.data.placecomPassword = hashed;
+    this.recordAuditLog('Security', 'Updated Placement Committee cryptographic passcode hash', 'Super Admin');
     this.saveToStorage();
     await this.writeSectionToFirestore('settings', this.getSettingsPayload());
   }
 
   public async updateAdminPassword(password: string): Promise<void> {
     const cleanPw = password.trim();
-    saveStoredAdminPassword(cleanPw);
-    this.data.adminPassword = cleanPw;
+    const hashed = cleanPw.startsWith('h256_') ? cleanPw : computeSaltedHashSync(cleanPw);
+    saveStoredAdminPassword(hashed);
+    this.data.adminPassword = hashed;
+    this.recordAuditLog('Security', 'Updated Master Admin cryptographic password hash', 'Super Admin');
     this.saveToStorage();
     await this.writeSectionToFirestore('settings', this.getSettingsPayload());
   }

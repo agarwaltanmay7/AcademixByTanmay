@@ -1,5 +1,6 @@
 import { ClubActivity, PlacementCompany, ClassSession } from '../types';
 import { Division } from '../config/appConfig';
+import { isTrustedGoogleSheetsInput, sanitizePlainText } from '../utils/security';
 
 export interface SheetParseResult {
   activities: ClubActivity[];
@@ -45,11 +46,14 @@ export function extractGoogleSheetId(input: string): { sheetId: string; gid?: st
  * Converts a Google Sheet URL into the public CSV export URL.
  */
 export function getGoogleSheetCsvExportUrl(input: string): string | null {
-  if (!input) return null;
+  if (!input || !isTrustedGoogleSheetsInput(input)) return null;
   const trimmed = input.trim();
 
-  // If already a direct CSV link or published CSV
-  if (trimmed.includes('pub?output=csv') || trimmed.includes('export?format=csv')) {
+  // If already a direct CSV link or published CSV on docs.google.com/spreadsheets
+  if (
+    trimmed.startsWith('https://docs.google.com/spreadsheets/') &&
+    (trimmed.includes('pub?output=csv') || trimmed.includes('export?format=csv'))
+  ) {
     return trimmed;
   }
 
@@ -341,12 +345,12 @@ export async function fetchClubActivitiesFromGoogleSheet(urlOrId: string): Promi
 
     const item: ClubActivity = {
       id: generateStableActivityId(rawTitle, rawClub, normalizedDate || rawDate),
-      title: rawTitle,
-      clubName: rawClub,
+      title: sanitizePlainText(rawTitle, 180),
+      clubName: sanitizePlainText(rawClub, 120),
       date: normalizedDate || new Date().toISOString().split('T')[0],
-      time: rawTime,
-      location: rawLoc,
-      description: rawDesc,
+      time: sanitizePlainText(rawTime, 64),
+      location: sanitizePlainText(rawLoc, 120),
+      description: sanitizePlainText(rawDesc, 600),
       isImportant: isImportant
     };
 
@@ -888,11 +892,11 @@ export function parseTimetableFromCsv(csvText: string): TimetableSheetParseResul
       day,
       startTime,
       endTime,
-      subject: rawSubject,
-      subjectCode,
-      faculty: rawFaculty,
-      classroom: rawRoom,
-      sessionType: rawType
+      subject: sanitizePlainText(rawSubject, 160),
+      subjectCode: sanitizePlainText(subjectCode, 32),
+      faculty: sanitizePlainText(rawFaculty, 120),
+      classroom: sanitizePlainText(rawRoom, 64),
+      sessionType: sanitizePlainText(rawType, 64)
     };
 
     classes.push(session);

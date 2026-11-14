@@ -13,6 +13,7 @@ import {
 import { triggerHaptic } from '../../utils/haptics';
 import { CloudSyncBanner } from '../common/CloudSyncBanner';
 import { Division } from '../../config/appConfig';
+import { isProductionSecurityLockEnabled } from '../../utils/security';
 
 interface AttendanceViewProps {
   attendanceRecords?: AttendanceRecord[];
@@ -389,17 +390,23 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   Enter the 4-digit rotating PIN displayed on your professor&apos;s projector to mark verified SAP attendance.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const live = sharedDataService.computeLiveClassroomPin(selectedPinSubject);
-                  setEnteredClassroomPin(live.pin);
-                  setPinFeedback(null);
-                }}
-                className="text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer self-start sm:self-auto"
-              >
-                Auto-Fill Live Projector PIN ({sharedDataService.computeLiveClassroomPin(selectedPinSubject).pin})
-              </button>
+              {!isProductionSecurityLockEnabled() ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const live = sharedDataService.computeLiveClassroomPin(selectedPinSubject);
+                    setEnteredClassroomPin(live.pin);
+                    setPinFeedback(null);
+                  }}
+                  className="text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer self-start sm:self-auto"
+                >
+                  Sandbox Demo: Auto-Fill Projector PIN ({sharedDataService.computeLiveClassroomPin(selectedPinSubject).pin})
+                </button>
+              ) : (
+                <span className="text-[10px] font-mono font-semibold text-emerald-700 dark:text-emerald-400 self-start sm:self-auto">
+                  Production Lock Active · Read 4-Digit PIN from Faculty Projector
+                </span>
+              )}
             </div>
 
             <form

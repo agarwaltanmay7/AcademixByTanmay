@@ -1,4 +1,4 @@
-import { doc, getDoc, getDocFromServer, onSnapshot, setDoc, Unsubscribe } from 'firebase/firestore';
+import { doc, getDoc, getDocFromServer, onSnapshot, setDoc, deleteDoc, Unsubscribe } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import {
   AcademicYear,
@@ -516,6 +516,29 @@ class AccountSyncService {
     } finally {
       this.isSyncingState = false;
       this.notifyStatus();
+    }
+  }
+
+  /**
+   * India DPDP Act 2023 Right-to-Erasure:
+   * Permanently deletes the student's cloud synchronized account document from Firestore.
+   */
+  public async purgeCloudAccountData(): Promise<boolean> {
+    const emailId = this.activeEmailId;
+    const rosterId = this.activeRosterId;
+    this.disconnect();
+    try {
+      const deletions: Promise<void>[] = [];
+      if (emailId) {
+        deletions.push(deleteDoc(doc(db, 'user_accounts', emailId)).catch(() => {}));
+      }
+      if (rosterId && rosterId !== emailId) {
+        deletions.push(deleteDoc(doc(db, 'user_accounts', rosterId)).catch(() => {}));
+      }
+      await Promise.all(deletions);
+      return true;
+    } catch {
+      return false;
     }
   }
 

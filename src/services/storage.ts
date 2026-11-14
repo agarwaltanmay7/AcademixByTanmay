@@ -1,5 +1,6 @@
 import { APP_CONFIG, Division } from '../config/appConfig';
 import { AcademicYear, StudentTask, UserPreferences, BackupPayload, TimePeriod, NmimsVerifiedUser } from '../types';
+import { computeSaltedHashSync, sanitizePlainText, sanitizeSpreadsheetCell } from '../utils/security';
 
 const STORAGE_KEYS = {
   VERSION: 'academix_storage_version',
@@ -26,37 +27,51 @@ const STORAGE_KEYS = {
   NOTIFIED_CLASSES: 'academix_notified_classes'
 };
 
-// Admin custom password management
+// Admin salted password hash management (auto-migrates legacy plaintext to salted hash)
 export function getStoredAdminPassword(): string {
   try {
-    return localStorage.getItem(STORAGE_KEYS.ADMIN_PASSWORD) || APP_CONFIG.ADMIN_DEFAULT_PASSWORD;
+    const val = localStorage.getItem(STORAGE_KEYS.ADMIN_PASSWORD);
+    if (!val) return APP_CONFIG.ADMIN_DEFAULT_PASSWORD_HASH;
+    if (val.startsWith('h256_')) return val;
+    const migrated = computeSaltedHashSync(val);
+    localStorage.setItem(STORAGE_KEYS.ADMIN_PASSWORD, migrated);
+    return migrated;
   } catch {
-    return APP_CONFIG.ADMIN_DEFAULT_PASSWORD;
+    return APP_CONFIG.ADMIN_DEFAULT_PASSWORD_HASH;
   }
 }
 
-export function saveStoredAdminPassword(password: string): void {
+export function saveStoredAdminPassword(passwordOrHash: string): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.ADMIN_PASSWORD, password);
+    const clean = passwordOrHash.trim();
+    const hashed = clean.startsWith('h256_') ? clean : computeSaltedHashSync(clean);
+    localStorage.setItem(STORAGE_KEYS.ADMIN_PASSWORD, hashed);
   } catch (err) {
-    console.warn('Failed to save admin password', err);
+    console.warn('Failed to save admin password hash', err);
   }
 }
 
-// Placement Committee (PlaceCom) custom password management
+// Placement Committee (PlaceCom) salted password hash management
 export function getStoredPlaceComPassword(): string {
   try {
-    return localStorage.getItem(STORAGE_KEYS.PLACECOM_PASSWORD) || APP_CONFIG.PLACECOM_DEFAULT_PASSWORD;
+    const val = localStorage.getItem(STORAGE_KEYS.PLACECOM_PASSWORD);
+    if (!val) return APP_CONFIG.PLACECOM_DEFAULT_PASSWORD_HASH;
+    if (val.startsWith('h256_')) return val;
+    const migrated = computeSaltedHashSync(val);
+    localStorage.setItem(STORAGE_KEYS.PLACECOM_PASSWORD, migrated);
+    return migrated;
   } catch {
-    return APP_CONFIG.PLACECOM_DEFAULT_PASSWORD;
+    return APP_CONFIG.PLACECOM_DEFAULT_PASSWORD_HASH;
   }
 }
 
-export function saveStoredPlaceComPassword(password: string): void {
+export function saveStoredPlaceComPassword(passwordOrHash: string): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.PLACECOM_PASSWORD, password);
+    const clean = passwordOrHash.trim();
+    const hashed = clean.startsWith('h256_') ? clean : computeSaltedHashSync(clean);
+    localStorage.setItem(STORAGE_KEYS.PLACECOM_PASSWORD, hashed);
   } catch (err) {
-    console.warn('Failed to save PlaceCom password', err);
+    console.warn('Failed to save PlaceCom password hash', err);
   }
 }
 
@@ -221,8 +236,36 @@ export function saveStoredSimulatedTime(timePeriod: TimePeriod | 'live'): void {
   }
 }
 
-// User tasks - Initialized empty for every student, preserved across refreshes
-const DEFAULT_TASKS: StudentTask[] = [];
+function sanitizeTaskRecord(t: any): StudentTask | null {
+  if (!t || typeof t !== 'object' || typeof t.id !== 'string' || typeof t.title !== 'string') {
+    return null;
+  }
+  return {
+    ...t,
+    id: sanitizePlainText(t.id, 64),
+    title: sanitizePlainText(t.title, 240),
+    subject: sanitizePlainText(t.subject || 'General', 120),
+    description: t.description ? sanitizePlainText(t.description, 1000) : undefined,
+    notes: t.notes ? sanitizePlainText(t.notes, 1000) : undefined
+  };
+}
+
+function sanitizeAttendanceRecord(r: any): import('../types').AttendanceRecord | null {
+  if (!r || typeof r !== 'object' || typeof r.subjectName !== 'string') {
+    return null;
+  }
+  const total = Math.max(0, Math.min(500, Number(r.totalClasses) || 0));
+  const attended = Math.max(0, Math.min(total, Number(r.attendedClasses) || 0));
+  return {
+    ...r,
+    id: sanitizePlainText(r.id || `att-${r.subjectName}`, 64),
+    subjectName: sanitizePlainText(r.subjectName, 160),
+    subjectCode: sanitizePlainText(r.subjectCode || '', 32),
+    attendedClasses: attended,
+    totalClasses: total,
+    targetPercentage: Math.max(50, Math.min(100, Number(r.targetPercentage) || 80))
+  };
+}
 
 export function getStoredTasks(): StudentTask[] {
   try {
@@ -234,8 +277,9 @@ export function getStoredTasks(): StudentTask[] {
         try {
           const parsedBackup = JSON.parse(backup);
           if (Array.isArray(parsedBackup) && parsedBackup.length > 0) {
-            localStorage.setItem(STORAGE_KEYS.USER_TASKS, backup);
-            return parsedBackup;
+            const validated = parsedBackup.map(sanitizeTaskRecord).filter(Boolean) as StudentTask[];
+            localStorage.setItem(STORAGE_KEYS.USER_TASKS, JSON.stringify(validated));
+            return validated;
           }
         } catch {}
       }
@@ -243,13 +287,13 @@ export function getStoredTasks(): StudentTask[] {
     }
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
-      if (parsed.length > 0) {
-        // Keep safety backup refreshed
+      const validated = parsed.map(sanitizeTaskRecord).filter(Boolean) as StudentTask[];
+      if (validated.length > 0) {
         try {
-          localStorage.setItem(STORAGE_KEYS.TASKS_SAFETY_BACKUP, raw);
+          localStorage.setItem(STORAGE_KEYS.TASKS_SAFETY_BACKUP, JSON.stringify(validated));
         } catch {}
       }
-      return parsed;
+      return validated;
     }
     return [];
   } catch {
@@ -259,9 +303,13 @@ export function getStoredTasks(): StudentTask[] {
 
 export function saveStoredTasks(tasks: StudentTask[]): void {
   try {
-    const serialized = JSON.stringify(tasks);
+    const validated = (Array.isArray(tasks) ? tasks : [])
+      .slice(0, 1000)
+      .map(sanitizeTaskRecord)
+      .filter(Boolean) as StudentTask[];
+    const serialized = JSON.stringify(validated);
     localStorage.setItem(STORAGE_KEYS.USER_TASKS, serialized);
-    if (tasks.length > 0) {
+    if (validated.length > 0) {
       localStorage.setItem(STORAGE_KEYS.TASKS_SAFETY_BACKUP, serialized);
     }
   } catch (err) {
@@ -280,8 +328,11 @@ export function getStoredAttendance(): import('../types').AttendanceRecord[] {
         try {
           const parsedBackup = JSON.parse(backup);
           if (Array.isArray(parsedBackup) && parsedBackup.length > 0) {
-            localStorage.setItem(STORAGE_KEYS.USER_ATTENDANCE, backup);
-            return parsedBackup;
+            const validated = parsedBackup
+              .map(sanitizeAttendanceRecord)
+              .filter(Boolean) as import('../types').AttendanceRecord[];
+            localStorage.setItem(STORAGE_KEYS.USER_ATTENDANCE, JSON.stringify(validated));
+            return validated;
           }
         } catch {}
       }
@@ -289,12 +340,15 @@ export function getStoredAttendance(): import('../types').AttendanceRecord[] {
     }
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
-      if (parsed.length > 0) {
+      const validated = parsed
+        .map(sanitizeAttendanceRecord)
+        .filter(Boolean) as import('../types').AttendanceRecord[];
+      if (validated.length > 0) {
         try {
-          localStorage.setItem(STORAGE_KEYS.ATTENDANCE_SAFETY_BACKUP, raw);
+          localStorage.setItem(STORAGE_KEYS.ATTENDANCE_SAFETY_BACKUP, JSON.stringify(validated));
         } catch {}
       }
-      return parsed;
+      return validated;
     }
     return [];
   } catch {
@@ -459,7 +513,8 @@ export function exportAttendanceAndTasksAsCSV(): string {
   const student = getStoredStudentName() || 'Student';
 
   const escapeCsv = (val: string | number | undefined) => {
-    const str = String(val ?? '');
+    const safeCell = sanitizeSpreadsheetCell(val);
+    const str = String(safeCell ?? '');
     if (str.includes(',') || str.includes('"') || str.includes('\n')) {
       return `"${str.replace(/"/g, '""')}"`;
     }

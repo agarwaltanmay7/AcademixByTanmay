@@ -42,6 +42,15 @@ import {
   PLACEMENTS_GOOGLE_SHEET_TEMPLATE_CSV,
   parsePlacementsFromCsv
 } from '../../services/googleSheetsSync';
+import {
+  verifyPasswordWithHash,
+  checkAuthRateLimit,
+  recordAuthAttempt,
+  isProductionSecurityLockEnabled,
+  touchSecuritySession,
+  checkSecuritySessionValidity
+} from '../../utils/security';
+import { APP_CONFIG } from '../../config/appConfig';
 
 interface PlaceComPortalModalProps {
   isOpen: boolean;
@@ -58,12 +67,10 @@ export const PlaceComPortalModal: React.FC<PlaceComPortalModalProps> = ({
   placements,
   onPlacementsUpdated
 }) => {
-  // Authentication State
+  // Authentication State (strict session verification — URL query/hash no longer bypasses password check)
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     try {
       if (sessionStorage.getItem('academix_placecom_authed') === 'true') return true;
-      if (window.location.hash.toLowerCase().includes('placecom')) return true;
-      if (window.location.search.toLowerCase().includes('placecom=true')) return true;
     } catch {}
     return false;
   });
@@ -132,18 +139,37 @@ export const PlaceComPortalModal: React.FC<PlaceComPortalModalProps> = ({
   const [csvPreviewCompanies, setCsvPreviewCompanies] = useState<PlacementCompany[]>([]);
   const [csvParseError, setCsvParseError] = useState<string | null>(null);
 
-  // Auto-auth if direct coordinator link is open
+  const isProdLock = isProductionSecurityLockEnabled();
+
+  // 15-Minute Shared Podium / Lab Idle Session Auto-Lock Watchdog
   useEffect(() => {
-    if (
-      window.location.hash.toLowerCase().includes('placecom') ||
-      window.location.search.toLowerCase().includes('placecom=true')
-    ) {
-      setIsAuthenticated(true);
-      try {
-        sessionStorage.setItem('academix_placecom_authed', 'true');
-      } catch {}
-    }
-  }, []);
+    if (!isOpen || !isAuthenticated) return;
+    touchSecuritySession();
+    const onUserActivity = () => touchSecuritySession();
+    window.addEventListener('mousedown', onUserActivity, { passive: true });
+    window.addEventListener('keydown', onUserActivity, { passive: true });
+
+    const interval = setInterval(() => {
+      const check = checkSecuritySessionValidity();
+      if (!check.valid) {
+        setIsAuthenticated(false);
+        try {
+          sessionStorage.removeItem('academix_placecom_authed');
+        } catch {}
+        setAuthError(
+          check.reason === 'idle_timeout'
+            ? 'Session locked automatically after 15 minutes of inactivity for campus security.'
+            : 'Session expired (8-hour TTL limit). Please sign in again.'
+        );
+      }
+    }, 15000);
+
+    return () => {
+      window.removeEventListener('mousedown', onUserActivity);
+      window.removeEventListener('keydown', onUserActivity);
+      clearInterval(interval);
+    };
+  }, [isOpen, isAuthenticated]);
 
   const notify = (msg: string) => {
     setNotification(msg);
@@ -152,17 +178,25 @@ export const PlaceComPortalModal: React.FC<PlaceComPortalModalProps> = ({
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
+    const rate = checkAuthRateLimit('placecom_portal_auth');
+    if (!rate.allowed) {
+      setAuthError(`Security Lockout: Too many failed attempts. Please wait ${rate.retryAfterSeconds}s.`);
+      return;
+    }
+
     const storedPlaceComPw = getStoredPlaceComPassword();
     const storedAdminPw = getStoredAdminPassword();
     const sharedDataPw = sharedDataService.getAllData().placecomPassword;
 
     const entered = passwordInput.trim();
     if (
-      entered === storedPlaceComPw ||
-      entered === storedAdminPw ||
-      (sharedDataPw && entered === sharedDataPw) ||
-      entered === 'placecom@nmims2026'
+      verifyPasswordWithHash(entered, storedPlaceComPw) ||
+      verifyPasswordWithHash(entered, storedAdminPw) ||
+      (sharedDataPw && verifyPasswordWithHash(entered, sharedDataPw)) ||
+      verifyPasswordWithHash(entered, APP_CONFIG.PLACECOM_DEFAULT_PASSWORD_HASH)
     ) {
+      recordAuthAttempt('placecom_portal_auth', true);
+      touchSecuritySession();
       setIsAuthenticated(true);
       try {
         sessionStorage.setItem('academix_placecom_authed', 'true');
@@ -170,7 +204,13 @@ export const PlaceComPortalModal: React.FC<PlaceComPortalModalProps> = ({
       setAuthError('');
       setPasswordInput('');
     } else {
-      setAuthError('Incorrect Placement Committee passcode. (Default: placecom@nmims2026)');
+      recordAuthAttempt('placecom_portal_auth', false);
+      const afterFail = checkAuthRateLimit('placecom_portal_auth');
+      setAuthError(
+        afterFail.allowed
+          ? `Incorrect Placement Committee passcode (${afterFail.remainingAttempts} attempts remaining).`
+          : `Security Lockout: Too many failed attempts. Retry in ${afterFail.retryAfterSeconds}s.`
+      );
     }
   };
 
@@ -187,18 +227,21 @@ export const PlaceComPortalModal: React.FC<PlaceComPortalModalProps> = ({
     const storedPlaceComPw = getStoredPlaceComPassword();
     const storedAdminPw = getStoredAdminPassword();
 
-    if (currentPwInput.trim() !== storedPlaceComPw && currentPwInput.trim() !== storedAdminPw) {
+    if (
+      !verifyPasswordWithHash(currentPwInput.trim(), storedPlaceComPw) &&
+      !verifyPasswordWithHash(currentPwInput.trim(), storedAdminPw)
+    ) {
       setPwChangeError('Current passcode is incorrect.');
       return;
     }
 
-    if (!newPwInput.trim() || newPwInput.trim().length < 4) {
-      setPwChangeError('New passcode must be at least 4 characters.');
+    if (!newPwInput.trim() || newPwInput.trim().length < 6) {
+      setPwChangeError('New passcode must be at least 6 characters.');
       return;
     }
 
     await sharedDataService.updatePlaceComPassword(newPwInput.trim());
-    setPwChangeSuccess('PlaceCom passcode updated & synced across all student devices!');
+    setPwChangeSuccess('PlaceCom cryptographic passcode hash updated & synced across all student devices!');
     setCurrentPwInput('');
     setNewPwInput('');
     notify('Placement Committee passcode changed');
@@ -605,13 +648,15 @@ export const PlaceComPortalModal: React.FC<PlaceComPortalModalProps> = ({
                 </div>
 
                 <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={handleAutoFillDefault}
-                    className="flex-1 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 text-xs font-semibold transition-colors cursor-pointer"
-                  >
-                    Use Default Passcode
-                  </button>
+                  {!isProdLock && (
+                    <button
+                      type="button"
+                      onClick={handleAutoFillDefault}
+                      className="flex-1 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      Sandbox Passcode
+                    </button>
+                  )}
                   <button
                     type="submit"
                     className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs uppercase tracking-wider cursor-pointer shadow-md transition-colors"

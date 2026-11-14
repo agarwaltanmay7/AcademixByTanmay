@@ -62,6 +62,13 @@ import {
   GoogleDriveSpreadsheet
 } from '../../services/googleWorkspaceService';
 import { EnterpriseSuitePanel } from './EnterpriseSuitePanel';
+import {
+  verifyPasswordWithHash,
+  checkAuthRateLimit,
+  recordAuthAttempt,
+  touchSecuritySession,
+  checkSecuritySessionValidity
+} from '../../utils/security';
 
 interface AdminModalProps {
   isOpen: boolean;
@@ -86,11 +93,40 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setAdminUser(user);
       if (user && user.email === 'agarwaltanmay7@gmail.com') {
+        touchSecuritySession();
         setIsAuthenticated(true);
       }
     });
     return () => unsubscribe();
   }, []);
+
+  // 15-Minute Shared Podium / Faculty Computer Idle Auto-Lock Watchdog
+  useEffect(() => {
+    if (!isOpen || !isAuthenticated) return;
+    touchSecuritySession();
+    const onActivity = () => touchSecuritySession();
+    window.addEventListener('mousedown', onActivity, { passive: true });
+    window.addEventListener('keydown', onActivity, { passive: true });
+
+    const watchdog = setInterval(() => {
+      const check = checkSecuritySessionValidity();
+      if (!check.valid) {
+        setIsAuthenticated(false);
+        setEnteredPin('');
+        setPinError(
+          check.reason === 'idle_timeout'
+            ? 'Security Auto-Lock: Admin Console locked after 15 minutes of inactivity on this terminal.'
+            : 'Security Session Expired (8-hour max TTL). Please re-authenticate.'
+        );
+      }
+    }, 15000);
+
+    return () => {
+      window.removeEventListener('mousedown', onActivity);
+      window.removeEventListener('keydown', onActivity);
+      clearInterval(watchdog);
+    };
+  }, [isOpen, isAuthenticated]);
 
   // Password Change Form State
   const [currentPasswordInput, setCurrentPasswordInput] = useState<string>('');
@@ -331,31 +367,47 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
 
   const handlePinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const rateStatus = checkAuthRateLimit('admin_console_auth');
+    if (!rateStatus.allowed) {
+      setPinError(`Too many failed attempts. Please wait ${rateStatus.retryAfterSeconds}s before trying again.`);
+      return;
+    }
+
     const stored = getStoredAdminPassword();
     const cleanPin = enteredPin.trim();
 
-    if (cleanPin === stored) {
+    if (verifyPasswordWithHash(cleanPin, stored)) {
+      recordAuthAttempt('admin_console_auth', true);
       setAdminRoleScope('super_admin');
       setActiveAdminTab('enterprise');
       setIsAuthenticated(true);
       setPinError('');
-    } else if (cleanPin.toLowerCase() === 'faculty123') {
+    } else if (verifyPasswordWithHash(cleanPin.toLowerCase(), APP_CONFIG.FACULTY_ROLE_PASSWORD_HASH)) {
+      recordAuthAttempt('admin_console_auth', true);
       setAdminRoleScope('faculty_dean');
       setActiveAdminTab('enterprise');
       setIsAuthenticated(true);
       setPinError('');
-    } else if (cleanPin.toLowerCase() === 'cr123') {
+    } else if (verifyPasswordWithHash(cleanPin.toLowerCase(), APP_CONFIG.CR_ROLE_PASSWORD_HASH)) {
+      recordAuthAttempt('admin_console_auth', true);
       setAdminRoleScope('class_rep');
       setActiveAdminTab('timetable');
       setIsAuthenticated(true);
       setPinError('');
-    } else if (cleanPin.toLowerCase() === 'mess123') {
+    } else if (verifyPasswordWithHash(cleanPin.toLowerCase(), APP_CONFIG.MESS_ROLE_PASSWORD_HASH)) {
+      recordAuthAttempt('admin_console_auth', true);
       setAdminRoleScope('mess_committee');
       setActiveAdminTab('menus');
       setIsAuthenticated(true);
       setPinError('');
     } else {
-      setPinError('Incorrect password. Use Master Admin password, "faculty123" (Faculty/Dean), "cr123" (CR), or "mess123" (Mess).');
+      recordAuthAttempt('admin_console_auth', false);
+      const afterFail = checkAuthRateLimit('admin_console_auth');
+      setPinError(
+        afterFail.allowed
+          ? `Incorrect password (${afterFail.remainingAttempts} attempt${afterFail.remainingAttempts === 1 ? '' : 's'} remaining before 60s lockout).`
+          : `Security Lockout: Too many failed attempts. Try again in ${afterFail.retryAfterSeconds}s.`
+      );
     }
   };
 
@@ -365,15 +417,15 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     setPasswordChangeSuccess('');
 
     const stored = getStoredAdminPassword();
-    const isCurrentValid = currentPasswordInput === stored;
+    const isCurrentValid = verifyPasswordWithHash(currentPasswordInput.trim(), stored);
 
     if (!isCurrentValid) {
       setPasswordChangeError('Current password is incorrect.');
       return;
     }
 
-    if (!newPasswordInput || newPasswordInput.trim().length < 4) {
-      setPasswordChangeError('New password must be at least 4 characters.');
+    if (!newPasswordInput || newPasswordInput.trim().length < 6) {
+      setPasswordChangeError('New password must be at least 6 characters.');
       return;
     }
 
@@ -386,7 +438,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose }) => {
     try {
       await sharedDataService.updateAdminPassword(newPasswordInput.trim());
     } catch {}
-    setPasswordChangeSuccess('Admin password updated successfully! Keep this password safe.');
+    setPasswordChangeSuccess('Admin cryptographic password hash updated & synced!');
     setCurrentPasswordInput('');
     setNewPasswordInput('');
     setConfirmPasswordInput('');

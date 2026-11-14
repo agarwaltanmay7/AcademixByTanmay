@@ -19,10 +19,29 @@
           "description": "Centralized Google Drive URL for academic materials.",
           "maxLength": 500
         },
-        "placecomPassword": {
+        "placecomPasswordHash": {
           "type": "string",
-          "description": "Delegated passcode for student Placement Committee access.",
-          "maxLength": 64
+          "description": "Salted cryptographic hash (h256_) of the Placement Committee passcode.",
+          "maxLength": 128
+        },
+        "adminPasswordHash": {
+          "type": "string",
+          "description": "Salted cryptographic hash (h256_) of the Master Admin password.",
+          "maxLength": 128
+        },
+        "classroomPinSalt": {
+          "type": "string",
+          "description": "Cryptographic session salt for 60-second rotating Classroom Attendance PINs.",
+          "maxLength": 128
+        },
+        "productionSecurityLock": {
+          "type": "boolean",
+          "description": "When enabled, disables demo quick-fills and student PIN auto-fills for VAPT CWE-287 compliance."
+        },
+        "activeClassroomChallengeHash": {
+          "type": "string",
+          "description": "One-way cryptographic challenge hash for active lecture PIN verification.",
+          "maxLength": 128
         },
         "placementsGoogleSheetUrl": {
           "type": "string",
